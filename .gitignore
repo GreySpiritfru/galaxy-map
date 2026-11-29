@@ -1,5 +1,9 @@
 CLAUDE.md
+/AGENTS.md
+__pycache__/
 PITFALLS.md
 .claude/
 ship/ship_side.png
 notes/
+.env*
+*.env

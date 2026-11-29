@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Проверка передачи черновика</title>
+<script src="../js/vendor/telegram-web-app.js?v=264"></script>
+<style>
+  body { margin: 24px auto; padding: 0 16px; max-width: 32rem; font: 18px/1.5 system-ui; color: var(--tg-theme-text-color, #222); background: var(--tg-theme-bg-color, white); }
+  button { min-height: 48px; font: inherit; padding: 6px 16px; }
+</style>
+<main><h1>Проверка черновика</h1><p id="status" role="status"></p><button id="send" hidden></button></main>
+<script type="module">
+const params = new URLSearchParams(location.search);
+const run = params.get('run');
+const step = params.get('step');
+const status = document.querySelector('#status');
+const button = document.querySelector('#send');
+const tg = window.Telegram?.WebApp;
+const encoder = new TextEncoder();
+const storageKey = 'wiki-transfer-probe-v1';
+
+function offer(label, action) {
+  button.hidden = false;
+  button.textContent = label;
+  button.onclick = async () => {
+    button.disabled = true;
+    try { await action(); }
+    catch { status.textContent = 'Передача не удалась. Вернись в чат и нажми кнопку ещё раз.'; }
+    finally { button.disabled = false; }
+  };
+}
+
+function transmit(part, text, hash, mode) {
+  const json = JSON.stringify({t: 'wiki_probe', run, part, text, hash, mode});
+  if (encoder.encode(json).length > 4096) throw new Error('Packet too large');
+  status.textContent = 'Отправляем часть ' + part + ' из 2…';
+  tg.sendData(json);
+}
+
+async function first() {
+  const old = JSON.parse(localStorage.getItem(storageKey) || 'null');
+  let draft = old;
+  if (old?.run !== run) {
+    const parts = ['Первая строка. '.repeat(100), 'Вторая строка. '.repeat(100) + crypto.randomUUID()];
+    const digest = await crypto.subtle.digest('SHA-256', encoder.encode(parts.join('')));
+    const hash = Array.from(new Uint8Array(digest), x => x.toString(16).padStart(2, '0')).join('');
+    draft = {run, parts, hash};
+    localStorage.setItem(storageKey, JSON.stringify(draft));
+  }
+  transmit(1, draft.parts[0], draft.hash, 'button');
+}
+
+function openProbe() {
+  if (!tg || !tg.platform || tg.platform === 'unknown' || !/^[a-f0-9]{24}$/.test(run || '')) {
+    status.textContent = 'Открой проверку кнопкой в личке Картографа.';
+    return;
+  }
+  tg.ready();
+  if (step === '1') {
+    status.textContent = 'Картограф проверит передачу двух частей вымышленного текста.';
+    offer('Отправить первую часть', first);
+    return;
+  }
+  if (step !== '2' && step !== 'manual') throw new Error('Unknown step');
+  const draft = JSON.parse(localStorage.getItem(storageKey) || 'null');
+  if (draft?.run !== run || !draft.parts?.[1]) {
+    status.textContent = 'На этом устройстве нет нужного черновика. Вернись на исходное устройство или начни заново командой /wiki_probe.';
+    return;
+  }
+  if (step === '2') transmit(2, draft.parts[1], draft.hash, 'auto');
+  else {
+    status.textContent = 'Вторая часть готова к ручной отправке.';
+    offer('Отправить вторую часть', () => transmit(2, draft.parts[1], draft.hash, 'button'));
+  }
+}
+
+try { openProbe(); }
+catch { status.textContent = 'Не удалось открыть или отправить черновик. Вернись в чат и выбери ручную отправку.'; }
+</script>
+</html>

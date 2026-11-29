@@ -47,6 +47,7 @@ import math
 import os
 import re
 import sys
+from pathlib import Path
 
 try:
     from PIL import Image
@@ -59,8 +60,7 @@ except ImportError:
 
 Image.MAX_IMAGE_PIXELS = None
 
-MOD_ROOT = (r"C:\Users\User\Documents\Paradox Interactive\Stellaris"
-            r"\mod\(Merge)_phenome_(1)")
+MOD_ROOT = Path.home() / "Documents/Paradox Interactive/Stellaris/mod/(Merge)_phenome_(1)"
 
 # Масштаб сцены галактики к координатам карты.
 #
@@ -123,7 +123,7 @@ SETS = {
 }
 
 # Доля чёрных полей с КАЖДОЙ стороны холста слоя: у квадрантов IBS содержимое
-# 8192px внутри 8800px (по 304px полей), см. геометрию в CLAUDE.md. Поля
+# 8192px внутри 8800px (по 304px полей). Поля
 # отрезаются до масштабирования, иначе на стыке квадрантов шов.
 PAD_RATIO = {fn: 304 / 8800 for fn in (
     "IBS_real_galaxy_map_alpha.dds", "IBS_real_galaxy_map_beta.dds",
@@ -240,7 +240,30 @@ def read_save(save_path):
 #                 "blend": "additive" (как ParticleAdditive в моде, по умолчанию)
 #                          | "alpha" } ]
 # ---------------------------------------------------------------------------
-GAME_ROOT = r"E:\SteamLibrary\steamapps\common\Stellaris"
+def stellaris_root():
+    """Путь к игре для базовых звёзд и туманностей; мод задаётся через --mod."""
+    override = os.environ.get("STELLARIS_GAME_ROOT")
+    if override:
+        return Path(override).expanduser()
+    if os.name == "nt":
+        from ctypes import windll
+        default = Path(os.environ.get("ProgramFiles(x86)") or os.environ["ProgramFiles"]) / "Steam"
+        # У Steam часто есть отдельная библиотека на другом локальном диске.
+        drives = windll.kernel32.GetLogicalDrives()
+        libraries = [default]
+        for n in range(26):
+            if drives & (1 << n):
+                root = f"{chr(65 + n)}:\\"
+                if windll.kernel32.GetDriveTypeW(root) == 3:  # DRIVE_FIXED
+                    libraries.append(Path(root) / "SteamLibrary")
+    else:
+        default = Path.home() / ".local/share/Steam"
+        libraries = [default, Path.home() / ".steam/steam"]
+    game = Path("steamapps/common/Stellaris")
+    return next((lib / game for lib in libraries if (lib / game).is_dir()), default / game)
+
+
+GAME_ROOT = stellaris_root()
 CUSTOM_NEBULAE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "nebulae.json")
 
 
@@ -672,12 +695,13 @@ def main():
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--set", default="ibs", choices=sorted(SETS),
                     help="какую галактику мода собирать")
-    ap.add_argument("--mod", default=MOD_ROOT, help="корень модпака")
+    ap.add_argument("--mod", default=MOD_ROOT, help="корень модпака. Для нестандартной "
+                    "папки самой игры задай переменную STELLARIS_GAME_ROOT.")
     ap.add_argument("--out", default=os.path.join("images", "galaxy"))
     ap.add_argument("--grid", type=int, default=2,
                     help="2 = 4096px (безопасно), 3 = 6144px, 4 = 8192px. "
                          "Больше сетка — кратно больше памяти под текстуры на "
-                         "телефоне, см. CLAUDE.md")
+                         "телефоне.")
     ap.add_argument("--quality", type=int, default=80)
     ap.add_argument("--svg", default="map.svg", help="откуда сверить viewBox")
     ap.add_argument("--with-parallax", action="store_true",
