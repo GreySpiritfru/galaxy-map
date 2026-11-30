@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Правка статьи · Феном</title>
+<link rel="stylesheet" href="./editor.css?v=1">
+<script src="../js/vendor/telegram-web-app.js?v=265"></script>
+</head><body><main>
+<header><span>Справочник Фенома</span><h1>Редактор статей</h1></header>
+<p id="status" role="status">Загружаю справочник…</p>
+<section id="form" hidden>
+<label>Статья<select id="article"></select></label>
+<label id="titleRow" hidden>Название новой статьи<input id="title" maxlength="150" autocomplete="off"></label>
+<label id="moduleRow" hidden>Раздел<select id="module"></select></label>
+<div id="blocks"></div>
+<footer><button id="save" class="primary">Передать на проверку</button></footer>
+</section>
+<button id="resend" class="primary" hidden>Передать часть</button>
+</main><script type="module" src="./editor.js?v=1"></script></body></html>

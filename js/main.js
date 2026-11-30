@@ -1,10 +1,10 @@
 // Точка входа: подключает все модули страницы. Порядок между articles.js/
 // onboarding.js/map.js значения не имеет — каждый сам вешает свои обработчики
 // на уже существующую в HTML разметку (модули выполняются после её разбора).
-import './articles.js?v=264';
-import './onboarding.js?v=264';
-import './map.js?v=264';
-import './navigation.js?v=264';
+import './articles.js?v=265';
+import './onboarding.js?v=265';
+import './map.js?v=265';
+import './navigation.js?v=265';
 
 if (window.Telegram && window.Telegram.WebApp) {
   Telegram.WebApp.ready();

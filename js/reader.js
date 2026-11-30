@@ -16,9 +16,9 @@
    (articles/img/<хеш>.webp).
    ============================================================ */
 
-import { fetchT } from './net.js?v=264';
-import { resolveModule } from './records.js?v=264';
-import { wireImageGallery } from './viewer.js?v=264';
+import { fetchT } from './net.js?v=265';
+import { resolveModule } from './records.js?v=265';
+import { wireImageGallery } from './viewer.js?v=265';
 
 const INDEX_URL = 'articles/index.json';
 const ANCHOR_RE = /^[A-Za-z0-9_-]{1,40}$/;
@@ -229,6 +229,13 @@ function dateRu(iso) {
   return m ? `${m[3]}.${m[2]}.${m[1]}` : '';
 }
 
+function editArticleLink(entry) {
+  if (!entry.own || !/^[0-9a-f]{6,64}$/.test(entry.hash)) return null;
+  const link = linkEl('https://t.me/phenome2_bot?start=wiki_' + entry.hash, 'Предложить правку');
+  link.dataset.external = '1';
+  return link;
+}
+
 /* Статья по адресу — готовый <article> (ещё не вставленный) или null, если
    своей копии нет. scroller — контейнер с прокруткой: в нём ищутся якоря по
    ссылкам «#…» внутри статьи. */
@@ -250,6 +257,11 @@ export async function renderMirror(url, scroller) {
   // Своя статья (articles/own/) — оригинал здесь же: без «Копия … · оригинал», только дата правки.
   foot.textContent = entry.own ? (when ? `Обновлено ${when}` : '') : when ? `Копия от ${when} · ` : 'Копия · ';
   const src = entry.own ? '' : safeHref(doc.source);
+  const edit = editArticleLink(entry);
+  if (edit) {
+    if (foot.textContent) foot.append(' · ');
+    foot.appendChild(edit);
+  }
   if (src) {
     // Именно на сайт автора, а не в нашу же копию.
     const orig = linkEl(src, 'оригинал ↗');
@@ -308,6 +320,13 @@ export async function renderModule(url, selector, scroller) {
   const box = document.createElement('div');
   box.className = 'mirror-article node-module-body';
   build(found.blocks, box);
+  const edit = editArticleLink(entry);
+  if (edit) {
+    const foot = document.createElement('p');
+    foot.className = 'mirror-source';
+    foot.appendChild(edit);
+    box.appendChild(foot);
+  }
   wireLinks(box, url, scroller);
   return box;
 }
