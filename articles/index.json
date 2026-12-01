@@ -37,6 +37,17 @@
    "title": "Люциан Вэллард",
    "updated": "2026-12-01"
   },
+  "https://greyspiritfru.github.io/galaxy-map/articles/own/character-zidan-al-motang": {
+   "file": "articles/own/character-zidan-al-motang.json",
+   "frozen": true,
+   "hash": "05ecada0e564b4e7",
+   "images": [
+    "articles/img/09b0c6ae5cb62096.webp",
+    "articles/img/3f851a4432f93fa4.webp"
+   ],
+   "title": "Зидан Аль Мотанг",
+   "updated": "2026-12-01"
+  },
   "https://greyspiritfru.github.io/galaxy-map/articles/own/gux71": {
    "file": "articles/own/gux71.json",
    "hash": "883b1b1f91693629",
