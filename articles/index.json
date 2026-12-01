@@ -37,6 +37,16 @@
    "title": "Люциан Вэллард",
    "updated": "2026-12-01"
   },
+  "https://greyspiritfru.github.io/galaxy-map/articles/own/character-vieruodis": {
+   "file": "articles/own/character-vieruodis.json",
+   "frozen": true,
+   "hash": "fec5995a8ffaf390",
+   "images": [
+    "articles/img/5550709a6a938b8e.webp"
+   ],
+   "title": "Виеруодис",
+   "updated": "2026-12-01"
+  },
   "https://greyspiritfru.github.io/galaxy-map/articles/own/character-zidan-al-motang": {
    "file": "articles/own/character-zidan-al-motang.json",
    "frozen": true,
