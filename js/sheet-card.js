@@ -5,16 +5,16 @@
    Сверху — имя, прозвища, Раса / Возраст / Роль / Сюжет и арт; дальше пункты
    шаблона 1.4–4.2 (названия из шаблона, длинные — «Читать полностью»);
    «Остальное из анкеты» — преамбула, неизвестные пункты, повторы; «Арты» —
-   все картинки анкеты; внизу — ссылка на оригинал. Ничего не теряется:
+   все картинки анкеты. Ничего не теряется:
    разбор (js/sheet-parser.js) — индекс поверх исходника, нераспознанное — в
    «Остальном из анкеты». Блока «Анкета целиком» (исходник ещё раз) с v=243 нет —
    владелец: всё уже написано выше. Не узнан ни один пункт — null, окно
    показывает анкету целиком, как раньше.
    Текст — тем же белым списком, что статьи (js/reader.js build).
    ============================================================ */
-import { parseSheet, sheetImages, sheetText, SHEET_TEMPLATE, ZW } from './sheet-parser.js?v=266';
-import { build, wireLinks } from './reader.js?v=266';
-import { viewImages } from './viewer.js?v=266';
+import { parseSheet, sheetImages, sheetText, SHEET_TEMPLATE, ZW } from './sheet-parser.js?v=268';
+import { build, wireLinks } from './reader.js?v=268';
+import { viewImages } from './viewer.js?v=268';
 
 const LONG = 700;   // знаков в пункте — дальше свёрнуто
 const hasFigure = b => b && typeof b === 'object' && ['figure', 'img'].includes(b.t);
@@ -58,10 +58,15 @@ export function renderSheetCard(doc, url, char, parent, scroller) {
   const imgs = sheetImages(doc);
   const srcs = [...new Set([...imgs, ...(imgs.length ? [] : [char.image])].filter(Boolean))];
   const imageSizes = new Map();
+  const captions = new Map();
   function collectSizes(nodes) {
     for (const n of nodes || []) {
       if (!n || typeof n !== 'object') continue;
       if (n.src && n.w > 0 && n.h > 0) imageSizes.set(n.src, {w: n.w, h: n.h});
+      if (doc.characterSheet && hasFigure(n) && n.src && n.cap?.length) {
+        const earlier = captions.get(n.src);
+        captions.set(n.src, earlier ? [...earlier, {t:'br'}, ...n.cap] : n.cap);
+      }
       if (Array.isArray(n.c)) collectSizes(n.c);
       if (Array.isArray(n.cap)) collectSizes(n.cap);
     }
@@ -101,22 +106,19 @@ export function renderSheetCard(doc, url, char, parent, scroller) {
   const rest = [
     ...parsed.preamble,
     ...parsed.rest.flatMap(s => s.blocks),
-    ...parsed.segments.filter(s => s.key).flatMap(s => s.blocks.filter(b => hasFigure(b) && b.cap && b.cap.length).map(b => ({t: 'blockquote', c: b.cap}))),
+    ...(!doc.characterSheet ? parsed.segments.filter(s => s.key).flatMap(s => s.blocks.filter(b => hasFigure(b) && b.cap && b.cap.length).map(b => ({t: 'blockquote', c: b.cap}))) : []),
     ...['name', 'race', 'age'].flatMap(key => (fields[key] || []).flatMap((f, i) =>
-      i > 0 || f.blocks.some(b => hasFigure(b) && b.cap && b.cap.length) ? [{t: 'h3', c: [f.templateTitle]}, ...f.blocks] : [])),
+      i > 0 || (!doc.characterSheet && f.blocks.some(b => hasFigure(b) && b.cap && b.cap.length)) ? [{t: 'h3', c: [f.templateTitle]}, ...f.blocks] : [])),
   ].filter(b => !hasFigure(b));
   const restOn = rest.some(b => sheetText(b).replace(ZW, '').trim());
   const restNode = restOn ? el('details', {class: 'sheet-rest'}, el('summary', {}, 'Остальное из анкеты'), blocks(rest)) : null;
 
-  const gallery = srcs.length > 1 ? el('section', {class: 'pc-arts'}, el('h2', {}, 'Арты'),
+  const gallery = srcs.length > 1 || captions.size ? el('section', {class: 'pc-arts'}, el('h2', {}, 'Арты'),
     el('div', {class: 'pc-gallery'}, srcs.slice(1).map((src, i) => el('button', {type: 'button',
       'aria-label': `Арт ${i + 2} из ${srcs.length}, открыть`, onclick: () => viewImages(galleryImages, i + 1)},
-      el('img', {src, alt: '', loading: 'lazy'}))))) : null;
-  const src = el('p', {class: 'pc-source'}, 'Анкета: ');
-  const orig = el('a', {href: /^https:\/\//i.test(doc.source || '') ? doc.source : url, 'data-mirror-link': '1', 'data-external': '1'}, 'оригинал ↗');
-  src.append(orig);
-
-  const card = el('article', {class: 'pc-card'}, top, body, restNode, gallery, src);
+      el('img', {src, alt: '', loading: 'lazy'})))),
+    srcs.filter(src => captions.has(src)).map(src => blocks([{t:'p', c:captions.get(src)}]))) : null;
+  const card = el('article', {class: 'pc-card'}, top, body, restNode, gallery);
   wireLinks(card, url, scroller);
   return card;
 }

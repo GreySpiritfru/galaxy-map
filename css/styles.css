@@ -3731,8 +3731,6 @@ svg.nodes-mode.far-links .hotspot.nodes-only { display: inline; }
 .sheet-rest { margin-top: 22px; }
 .sheet-rest > summary { color: #AFEEEE; cursor: pointer; padding: 12px 0; font-weight: 600; }
 .sheet-rest .pc-text { margin-top: 6px; }
-.pc-source { margin: 22px 0 0; font-size: 13px; color: rgba(232,232,238,0.6); }
-.pc-source a { color: #AFEEEE; }
 @media (max-width: 380px) { .pc-top { grid-template-columns: 1fr 48%; } }
 
 /* Просмотр картинок на весь экран (js/viewer.js) — поверх всех окон и модала. */

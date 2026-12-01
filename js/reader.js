@@ -16,10 +16,10 @@
    (articles/img/<хеш>.webp).
    ============================================================ */
 
-import { fetchT } from './net.js?v=266';
-import { resolveModule } from './records.js?v=266';
-import { wireImageGallery } from './viewer.js?v=266';
-import { mapArticleUrl, openMapArticle } from './wiki-editor-entry.js?v=266';
+import { fetchT } from './net.js?v=268';
+import { resolveModule } from './records.js?v=268';
+import { wireImageGallery } from './viewer.js?v=268';
+import { mapArticleUrl, openMapArticle } from './wiki-editor-entry.js?v=268';
 
 const INDEX_URL = 'articles/index.json';
 const ANCHOR_RE = /^[A-Za-z0-9_-]{1,40}$/;
@@ -251,7 +251,7 @@ function editArticleLink(entry, moduleId = '') {
 /* Статья по адресу — готовый <article> (ещё не вставленный) или null, если
    своей копии нет. scroller — контейнер с прокруткой: в нём ищутся якоря по
    ссылкам «#…» внутри статьи. */
-export async function renderMirror(url, scroller) {
+export async function renderMirror(url, scroller, { hideFooter = false } = {}) {
   const entry = await mirrorOf(url);
   if (!entry) return null;
   const doc = await loadDoc(entry);
@@ -262,7 +262,7 @@ export async function renderMirror(url, scroller) {
   art.appendChild(h1);
   build(doc.c, art);
   // Своя статья — не копия: без строки «Копия от … · оригинал».
-  if (entry.local) { wireLinks(art, '', scroller); return art; }
+  if (entry.local || hideFooter) { wireLinks(art, '', scroller); return art; }
   const foot = document.createElement('p');
   foot.className = 'mirror-source';
   const when = dateRu(doc.updated || entry.updated);

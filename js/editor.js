@@ -18,9 +18,9 @@
    он НЕ является (адрес можно переписать руками): право на правку проверяет
    бот при получении данных, по своей таблице привязок на сервере.
    ============================================================ */
-import { modalContent, escapeHtml, openIframeModal, openModal } from './modal.js?v=266';
-import { whenRegistryReady } from './open-record.js?v=266';
-import { openMapArticle } from './wiki-editor-entry.js?v=266';
+import { modalContent, escapeHtml, openIframeModal, openModal } from './modal.js?v=268';
+import { whenRegistryReady } from './open-record.js?v=268';
+import { openMapArticle, openMapSheet } from './wiki-editor-entry.js?v=268';
 
 const params = new URLSearchParams(location.search);
 const EDIT_MODE = params.get('edit') === '1';
@@ -29,7 +29,6 @@ const MINE = new Set((params.get('mine') || '').split(',').map(s => s.trim()).fi
 const ALL = MINE.has('*');
 
 // Лимиты — те же, что проверяет бот (map_editor.py). Менять в обоих местах.
-const TEXT_MAX = 60;
 const URL_MAX = 300;
 const LINKS_MAX = 10;
 const TITLE_MAX = 80;
@@ -40,12 +39,6 @@ const COLOR_MAX = 40;
 const RECRUIT_MAX = 300;
 // Больше sendData не примет.
 const SEND_MAX_BYTES = 4096;
-
-const TEXT_FIELDS = [
-  ['name', 'Имя'],
-  ['race', 'Раса'],
-  ['role', 'Роль'],
-];
 
 const FIELD_LABELS = {
   character: {
@@ -603,11 +596,6 @@ export function showEditor(char) {
   const graph = hooks.graph;
   const selfNode = graph.get(char.id);
 
-  // Привязать персонажа можно к любой мировой точке: делить их в списке на
-  // сюжеты/локации/события больше незачем (23.09.2026).
-  const parents = [...graph.values()].filter(n => n.kind === 'world' && n.onMap !== false);
-  const option = (n) => `<option value="${escapeHtml(n.id)}"${draft.parent === n.id ? ' selected' : ''}>${escapeHtml(nodeLabel(n))}</option>`;
-
   // Союз двусторонний (см. graph.js): если связь записана у ДРУГОГО
   // персонажа, снять её отсюда нельзя — показываем отмеченной и неактивной.
   const incoming = new Set(selfNode ? selfNode.links.map(n => n.id) : []);
@@ -624,12 +612,13 @@ export function showEditor(char) {
   const groupKeys = [...groups.keys()].sort((a, b) => (b === draft.parent) - (a === draft.parent));
 
   const loc = submapLocationFor(draft);
+  const parent = graph.get(draft.parent);
   const place = !draft.parent
     ? `<div class="editor-place">
          <div>Карта галактики: <b>${draft.x == null ? 'не указано' : `${draft.x}, ${draft.y}`}</b></div>
          <button type="button" class="editor-btn" data-act="pick-map">📍 Указать на карте</button>
        </div>`
-    : `<div class="editor-hint">На карте галактики персонаж стоит рядом со своей привязкой.</div>`;
+    : `<div class="editor-hint">На карте галактики персонаж стоит рядом с «${escapeHtml(parent ? fullTitle(parent) : draft.parent)}».</div>`;
   const submapPlace = loc
     ? `<div class="editor-place">
          <div>Карта «${escapeHtml(nodeLabel(loc))}»: <b>${draft.submapX == null ? 'не указано' : `${draft.submapX}, ${draft.submapY}`}</b></div>
@@ -648,39 +637,11 @@ export function showEditor(char) {
 
       <fieldset class="editor-section">
         <legend>Анкета</legend>
-        ${TEXT_FIELDS.map(([key, label]) => `
-          <label class="editor-field">${label}
-            <input name="${key}" maxlength="${TEXT_MAX}" value="${escapeHtml(draft[key])}">
-          </label>`).join('')}
-        <label class="editor-field">Ссылка на анкету
-          <input name="sheetUrl" type="url" maxlength="${URL_MAX}" placeholder="https://…" value="${escapeHtml(draft.sheetUrl)}">
-        </label>
+        <button type="button" class="editor-btn" data-act="sheet">${char.sheetUrl ? 'Редактировать анкету' : 'Заполнить анкету'}</button>
       </fieldset>
 
       <fieldset class="editor-section">
-        <legend>Аватар</legend>
-        <div class="editor-avatar-row">
-          <div class="editor-avatar">
-            ${char.image
-              ? `<img src="${escapeHtml(char.image)}" alt="" onerror="this.remove()">`
-              : ''}
-            <span>${escapeHtml((char.name || '?').trim().charAt(0).toUpperCase())}</span>
-          </div>
-          <div>
-            <div class="editor-hint">${char.image ? 'Текущий аватар.' : 'Аватара пока нет.'} Окно закроется, бот попросит прислать арт в личку. Правки формы сохранятся заодно.</div>
-            <button type="button" class="editor-btn" data-act="avatar">🖼 Сменить аватар</button>
-          </div>
-        </div>
-      </fieldset>
-
-      <fieldset class="editor-section">
-        <legend>Привязка и место</legend>
-        <label class="editor-field">Где персонаж
-          <select name="parent">
-            <option value=""${draft.parent ? '' : ' selected'}>— Отдельно, своё место на карте —</option>
-            ${parents.map(option).join('')}
-          </select>
-        </label>
+        <legend>Место на карте</legend>
         ${place}
         ${submapPlace}
       </fieldset>
@@ -706,45 +667,22 @@ export function showEditor(char) {
   const form = modalContent.querySelector('form');
   const {say, report} = statusHelpers(form);
   wireLinks(form, draft, say, 'союзников');
+  form.addEventListener('input', syncClosingConfirmation);
 
-  form.addEventListener('input', (e) => {
-    const el = e.target;
-    if (el.name !== 'links' && el.name in draft) draft[el.name] = el.value.trim();
-    syncClosingConfirmation();
-  });
-  // Смена привязки меняет, какие поля места вообще показывать — перерисовка.
-  form.querySelector('select[name="parent"]').addEventListener('change', () => showEditor(char));
-
-  const problemOf = (set) => {
-    const problem = textProblem('character', set, ['name', 'race', 'role', 'sheetUrl'], ['name', 'race', 'role']);
-    if (problem) return problem;
-    if (set.sheetUrl && !/^https:\/\/\S+$/i.test(set.sheetUrl)) return 'Ссылка на анкету должна начинаться с https:// и быть без пробелов.';
-    if ('name' in set) {
-      if (!set.name) return 'Имя не может быть пустым.';
-      const wanted = normalizeName(set.name);
-      if (others.some(n => normalizeName(n.data.name) === wanted)) return `Имя «${set.name}» уже занято другим персонажем.`;
-    }
-    return '';
-  };
-
-  // next — 'avatar': после сохранения полей бот ещё и попросит арт. Всё одной
-  // отправкой: sendData закрывает окно, второй раз отправить уже не выйдет.
-  const submit = (next) => {
+  const submit = () => {
     const set = changesOf('character', char, draft);
-    const hasSet = Object.keys(set).length > 0;
-    if (!hasSet && !next) { say('Изменений нет.'); return; }
-    const problem = hasSet ? problemOf(set) : '';
-    if (problem) { say(problem, true); return; }
-    const payload = hasSet ? {v: 1, t: 'char', id: char.id, set} : {v: 1, t: next, id: char.id};
-    if (hasSet && next) payload.next = next;
+    if (!Object.keys(set).length) { say('Изменений нет.'); return; }
+    const payload = {v: 1, t: 'char', id: char.id, set};
     const before = fieldsOf('character', char);
-    report(sendToBot(payload, hasSet ? () => rememberPending('character', char.id, before, set) : null));
+    report(sendToBot(payload, () => rememberPending('character', char.id, before, set)));
   };
 
   form.addEventListener('click', (e) => {
     const act = e.target.closest('[data-act]')?.dataset.act;
     if (!act) return;
-    if (act === 'pick-map') {
+    if (act === 'sheet') {
+      openMapSheet(char.id);
+    } else if (act === 'pick-map') {
       hooks.pickOnMap(char, (p) => { draft.x = Math.round(p.x); draft.y = Math.round(p.y); syncClosingConfirmation(); });
     } else if (act === 'pick-submap') {
       hooks.pickOnSubmap(char, loc, (p) => { draft.submapX = Math.round(p.x); draft.submapY = Math.round(p.y); syncClosingConfirmation(); });
@@ -756,8 +694,6 @@ export function showEditor(char) {
       drafts.delete('character:' + char.id);
       syncClosingConfirmation();
       showEditor(char);
-    } else if (act === 'avatar') {
-      submit('avatar');
     } else if (act === 'del') {
       // showEditor получает ДАННЫЕ персонажа (не узел графа) — имя лежит прямо тут.
       armDelete(form, char.name || char.id);
@@ -772,7 +708,7 @@ export function showEditor(char) {
 
   form.addEventListener('submit', (e) => {
     e.preventDefault();
-    submit(null);
+    submit();
   });
 }
 

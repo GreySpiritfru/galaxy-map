@@ -1,5 +1,5 @@
-import {build} from '../js/reader.js?v=266';
-import {resolveModule} from '../js/records.js?v=266';
+import {build} from '../js/reader.js?v=268';
+import {resolveModule} from '../js/records.js?v=268';
 
 const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -210,12 +210,13 @@ function transfer(i) {
   retry.onclick = () => { try { send(i); } catch (e) { status(e.message); } };
   if (!params.has('manual')) retry.click();
 }
-async function save() {
+async function save(buildRequest = request) {
   if (busy) return;
   busy = true;
   try {
-    if (!live) throw Error('Открой /wiki_editor в личке Картографа для отправки.');
-    const bytes = encoder.encode(JSON.stringify(await request()));
+    if (!live) throw Error(draft.character ? 'Открой редактор кнопкой карты в личке Картографа.'
+      : 'Открой /wiki_editor в личке Картографа для отправки.');
+    const bytes = encoder.encode(JSON.stringify(await buildRequest()));
     const digest = await hash(bytes), n = Math.ceil(bytes.length / 2800);
     if (n > 512) throw Error('Правка превышает 1,4 МБ. Предложи её отдельными разделами.');
     const packets = [];
@@ -243,6 +244,17 @@ async function start() {
     draft.revise = revise;
   }
   if (params.has('part') || draft?.packets) return transfer(Number(params.get('part') || 1));
+  if (params.has('character') || draft?.character) {
+    const {openSheetEditor} = await import('./sheet-editor.js?v=4');
+    const character = params.get('character') || draft.character;
+    await openSheetEditor({character, draft, get, live, correcting,
+      store(next) { draft = next; return store(); }, send: save, status});
+    if (params.get('from') === 'map') {
+      $('back').hidden = false;
+      $('back').onclick = () => history.back();
+    }
+    return;
+  }
   const [index, mod, conf] = await Promise.all([get('articles/index.json'), get('modules.json'), get('wiki.json')]);
   wikiConfig = conf;
   catalog = Object.values(index.articles).filter(e => e.own && /^articles\/(own|tt)\/[\w.@/-]+\.json$/.test(e.file) && !e.file.includes('..'))
@@ -279,7 +291,7 @@ async function start() {
     draft.module = $('module').value; draft.changes = {}; draft.add = {};
     selectModule(); store();
   };
-  $('save').onclick = save;
+  $('save').onclick = () => save();
   $('form').hidden = false;
   status(correcting ? 'Сверь свой черновик с текущим текстом статьи и отправь исправленную версию.' :
     live ? 'Измени нужные абзацы. На место картинки вставь «Фото» и прикрепи её позже в чате.' :

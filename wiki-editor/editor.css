@@ -25,3 +25,26 @@ img { max-width:100%; max-height:22rem; object-fit:contain }
 footer { position:sticky; bottom:0; padding:.7rem 0 max(.7rem,env(safe-area-inset-bottom)); background:#101820 }
 footer button { width:100% }
 #status { color:#c6d3df; overflow-wrap:anywhere }
+
+.sheet-edit-top { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,44%); align-items:start; gap:1rem; padding:.75rem 0 1.15rem }
+.sheet-edit-name { font-size:clamp(1.35rem,6vw,2rem); line-height:1.15; margin:.1rem 0 .45rem; overflow-wrap:anywhere }
+.sheet-edit-sub { color:#abc0d1; margin:0; overflow-wrap:anywhere }
+.sheet-edit-portrait { display:grid; place-items:center; aspect-ratio:3/4; min-width:0; color:#abc0d1; border-radius:8px; overflow:hidden; background:#192733 }
+.sheet-edit-portrait img { width:100%; height:100%; object-fit:cover }
+.sheet-edit-section { border-top:1px solid #344451 }
+.sheet-edit-section summary { display:flex; flex-wrap:wrap; align-items:center; min-height:48px; gap:.3rem .6rem; padding:.55rem .1rem; font-weight:650; cursor:pointer }
+.sheet-edit-section summary::before { content:''; width:.5rem; height:.5rem; border-right:1px solid currentColor; border-bottom:1px solid currentColor; transform:rotate(-45deg); margin:0 .4rem 0 .05rem }
+.sheet-edit-section[open] summary::before { transform:rotate(45deg) }
+.sheet-edit-preview { flex:1 1 32%; min-width:2.5rem; max-width:100%; color:#abc0d1; font-weight:400; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; text-align:right }
+.sheet-edit-section > input,.sheet-edit-section > select,.sheet-edit-section > textarea { margin:0 0 .65rem }
+.sheet-edit-arts { border-top:1px solid #344451; margin:0 0 1rem }
+.sheet-edit-arts h2 { font-size:1.17rem; margin:.75rem 0 }
+.sheet-edit-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%, 8.5rem),1fr)); gap:.55rem }
+.sheet-edit-grid:not(:empty) { margin:0 0 .55rem }
+.sheet-edit-art { display:flex; flex-direction:column; gap:.4rem; min-width:0; padding:.45rem; background:#182530; border-radius:8px }
+.sheet-edit-art img { width:100%; height:7rem; object-fit:cover; border-radius:5px }
+.sheet-edit-art button { padding:.35rem; margin-top:auto }
+.sheet-edit-avatar { border-top:1px solid #344451; margin:0 0 1rem }
+.sheet-edit-avatar h2 { font-size:1.17rem; margin:.75rem 0 }
+.sheet-edit-avatar-row { display:flex; align-items:center; gap:.6rem }
+.sheet-edit-avatar-row img { width:48px; height:48px; border-radius:50%; object-fit:cover }
