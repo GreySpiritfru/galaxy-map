@@ -1,5 +1,5 @@
-import {build} from '../js/reader.js?v=265';
-import {resolveModule} from '../js/records.js?v=265';
+import {build} from '../js/reader.js?v=266';
+import {resolveModule} from '../js/records.js?v=266';
 
 const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -151,10 +151,10 @@ async function get(path) {
   return response.json();
 }
 function option(select, value, text) { select.add(new Option(text, value)); }
-async function openArticle(article, preserve = false) {
+async function openArticle(article, preserve = false, initialModule = '') {
   const entry = catalog.find(e => e.id === article);
   const doc = preserve ? draft.doc : entry ? await get(entry.file + '?h=' + encodeURIComponent(entry.hash)) : {c:[]};
-  if (!preserve) draft = {article, title:'', module:'', doc, changes:{}, add:{}};
+  if (!preserve) draft = {article, title:'', module:initialModule, doc, changes:{}, add:{}};
   $('article').value = article;
   $('titleRow').hidden = !!article;
   $('title').value = draft.title;
@@ -255,7 +255,17 @@ async function start() {
     const fresh = catalog.find(e => e.id === draft.article);
     if (fresh) draft.doc = await get(fresh.file + '?h=' + encodeURIComponent(fresh.hash));
   }
-  await openArticle(draft?.article ?? selected?.id ?? '', !!draft);
+  const fromMap = params.get('from') === 'map';
+  const picked = fromMap ? params.get('article') || '' : selected?.id || '';
+  const section = fromMap ? params.get('module') || '' : '';
+  if (!draft && ((picked && !catalog.some(e => e.id === picked)) || (section && modules[section]?.articleId !== picked))) {
+    throw Error('Эта статья или её раздел изменились. Вернись в поиск карты и выбери их снова.');
+  }
+  await openArticle(draft?.article ?? picked, !!draft, section);
+  if (fromMap) {
+    $('back').hidden = false;
+    $('back').onclick = () => history.back();
+  }
   $('title').oninput = () => { draft.title = $('title').value; store(); };
   $('article').onchange = async () => {
     const id = $('article').value;

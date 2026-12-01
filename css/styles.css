@@ -669,6 +669,7 @@ body:has(.modal-backdrop.open, .phenom-overlay.open, .system-overlay.open, .flap
   cursor: pointer;
 }
 .editor-item:active { background: rgba(175,238,238,0.16); }
+.editor-wiki-item { min-height: 48px; padding-inline: 12px; }
 .editor-item-avatar {
   position: relative;
   flex: 0 0 auto;

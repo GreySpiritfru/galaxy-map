@@ -15,13 +15,13 @@
    (нижний, он же умеет тайловую карту), stories.js (средний) и characters.js
    (верхний, персонаж; с 24.09.2026 — раньше он был статьёй в модале).
    ============================================================ */
-import { escapeHtml } from './modal.js?v=265';
-import { REF_ARTICLES } from './articles.js?v=265';
-import { renderMirror, renderModule, mirrorDoc, scrollToAnchor, anchorOf, openExternal } from './reader.js?v=265';
-import { renderSheetCard } from './sheet-card.js?v=265';
-import { wireImageGallery } from './viewer.js?v=265';
-import { frameHtml, safeHttps } from './net.js?v=265';
-import { loadRolls, rollsOf, rollRowHtml, d20Faces, average, NPC_SIDE, NPC_DEFAULT } from './rolls.js?v=265';
+import { escapeHtml } from './modal.js?v=266';
+import { REF_ARTICLES } from './articles.js?v=266';
+import { renderMirror, renderModule, mirrorDoc, scrollToAnchor, anchorOf, openExternal } from './reader.js?v=266';
+import { renderSheetCard } from './sheet-card.js?v=266';
+import { wireImageGallery } from './viewer.js?v=266';
+import { frameHtml, safeHttps } from './net.js?v=266';
+import { loadRolls, rollsOf, rollRowHtml, d20Faces, average, NPC_SIDE, NPC_DEFAULT } from './rolls.js?v=266';
 
 /* Куда идти новичку: шаблон анкеты и контакты админов — посты инфоканала.
    Одни и те же в обучении (js/tour.js) и в плашке набора ниже. */
@@ -576,7 +576,7 @@ function appendModules(desc, view, scroller) {
       if (!sec.isConnected) return;
       body.innerHTML = '<p class="node-module-broken">Этот раздел статьи сейчас не найден — статью могли изменить. Целиком она открывается по ссылке ниже.</p>';
     };
-    renderModule(m.url, m.selector, scroller).then(box => {
+    renderModule(m.url, m.selector, scroller, m.moduleId).then(box => {
       if (!sec.isConnected) return;
       if (!box) { broken(); return; }
       // Раздел сам начинается с заголовка («1. Передняя оболочка.») — второй сверху не нужен.

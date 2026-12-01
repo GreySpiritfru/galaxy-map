@@ -16,9 +16,10 @@
    (articles/img/<хеш>.webp).
    ============================================================ */
 
-import { fetchT } from './net.js?v=265';
-import { resolveModule } from './records.js?v=265';
-import { wireImageGallery } from './viewer.js?v=265';
+import { fetchT } from './net.js?v=266';
+import { resolveModule } from './records.js?v=266';
+import { wireImageGallery } from './viewer.js?v=266';
+import { mapArticleUrl, openMapArticle } from './wiki-editor-entry.js?v=266';
 
 const INDEX_URL = 'articles/index.json';
 const ANCHOR_RE = /^[A-Za-z0-9_-]{1,40}$/;
@@ -229,8 +230,19 @@ function dateRu(iso) {
   return m ? `${m[3]}.${m[2]}.${m[1]}` : '';
 }
 
-function editArticleLink(entry) {
+function editArticleLink(entry, moduleId = '') {
   if (!entry.own || !/^[0-9a-f]{6,64}$/.test(entry.hash)) return null;
+  if (new URLSearchParams(location.search).get('edit') === '1') {
+    const link = document.createElement('a');
+    const article = entry.file.slice(9, -5);
+    link.href = mapArticleUrl(article, moduleId);
+    link.addEventListener('click', (event) => {
+      event.preventDefault();
+      openMapArticle(article, moduleId);
+    });
+    link.textContent = 'Предложить правку';
+    return link;
+  }
   const link = linkEl('https://t.me/phenome2_bot?start=wiki_' + entry.hash, 'Предложить правку');
   link.dataset.external = '1';
   return link;
@@ -311,7 +323,7 @@ export async function mirrorDoc(url) {
    тем же белым списком, что статья целиком. Готовый <div> или null: копии
    нет, или границы не нашлись (статью на Teletype поменяли) — тогда окно
    пишет «раздел недоступен», чужой текст не подставляется. */
-export async function renderModule(url, selector, scroller) {
+export async function renderModule(url, selector, scroller, moduleId = '') {
   const entry = await mirrorOf(url);
   if (!entry) return null;
   const doc = await loadDoc(entry);
@@ -320,7 +332,7 @@ export async function renderModule(url, selector, scroller) {
   const box = document.createElement('div');
   box.className = 'mirror-article node-module-body';
   build(found.blocks, box);
-  const edit = editArticleLink(entry);
+  const edit = editArticleLink(entry, moduleId);
   if (edit) {
     const foot = document.createElement('p');
     foot.className = 'mirror-source';

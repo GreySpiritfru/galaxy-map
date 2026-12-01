@@ -18,7 +18,9 @@
    он НЕ является (адрес можно переписать руками): право на правку проверяет
    бот при получении данных, по своей таблице привязок на сервере.
    ============================================================ */
-import { modalContent, escapeHtml, openIframeModal, openModal } from './modal.js?v=265';
+import { modalContent, escapeHtml, openIframeModal, openModal } from './modal.js?v=266';
+import { whenRegistryReady } from './open-record.js?v=266';
+import { openMapArticle } from './wiki-editor-entry.js?v=266';
 
 const params = new URLSearchParams(location.search);
 const EDIT_MODE = params.get('edit') === '1';
@@ -90,14 +92,8 @@ let hooks = null;
 export function initEditor(h) {
   hooks = h;
   const fab = document.getElementById('editorFab');
-  if (fab && EDIT_MODE && MINE.size) {
-    const mine = [...MINE].map(id => h.graph.get(id)).filter(Boolean);
-    const marks = mine.filter(n => n.kind === 'world').length;
-    const chars = mine.length - marks;
-    fab.textContent = ALL ? '✏️ Редактор'
-      : marks && chars ? '✏️ Моё на карте'
-      : marks ? (marks === 1 ? '✏️ Мой маркер' : '✏️ Мои маркеры')
-      : (chars === 1 ? '✏️ Мой персонаж' : '✏️ Мои персонажи');
+  if (fab && EDIT_MODE) {
+    fab.textContent = '✏️ Редактор';
     fab.hidden = false;
     fab.addEventListener('click', showEditorList);
   }
@@ -321,13 +317,22 @@ function setClosingConfirmation(on) {
   } catch (e) {}
 }
 
-function syncClosingConfirmation() {
-  let dirty = false;
+function hasUnsavedChanges() {
   for (const {kind, data, draft} of drafts.values()) {
-    if (Object.keys(changesOf(kind, data, draft)).length) { dirty = true; break; }
+    if (Object.keys(changesOf(kind, data, draft)).length) return true;
   }
-  setClosingConfirmation(dirty);
+  return false;
 }
+
+function syncClosingConfirmation() {
+  setClosingConfirmation(hasUnsavedChanges());
+}
+
+window.addEventListener('wiki-editor-open', event => {
+  if (hasUnsavedChanges() && !window.confirm('Открыть статью? Несохранённые изменения карты могут потеряться.')) {
+    event.preventDefault();
+  }
+});
 
 /* remember — запомнить правку как отправленную. Вызывается ДО sendData: окно
    закрывается сразу, и код после него может уже не выполниться. */
@@ -450,18 +455,58 @@ function linkChip(n, draft, incoming, label) {
 /* ============================================================
    Список «✏️ Мои персонажи» / «✏️ Редактор»
    ============================================================ */
+function articleRow(article, module, title, subtitle = '') {
+  return `<button type="button" class="editor-item editor-wiki-item" data-article="${escapeHtml(article)}"
+    data-module="${escapeHtml(module)}" data-search="${escapeHtml(normalizeName(title + ' ' + subtitle))}">
+    <span class="editor-item-text"><span class="editor-item-name">${escapeHtml(title)}</span>
+    ${subtitle ? `<span class="editor-item-sub">${escapeHtml(subtitle)}</span>` : ''}</span></button>`;
+}
+
+function openArticleRow(btn) {
+  openMapArticle(btn.dataset.article, btn.dataset.module);
+}
+
+function wikiRows(reg, node = null) {
+  const articles = new Map();
+  for (const entry of reg.entryByUrl.values()) {
+    if (entry.own) articles.set(entry.file.slice(9, -5), entry.title);
+  }
+  const refs = node && reg.byId.get(node.id)?.content.moduleRefs || [];
+  if (node) {
+    const direct = node.data.article;
+    const art = direct?.ref ? reg.refAlias[direct.ref] : null;
+    const file = reg.entryByUrl.get((direct?.url || '').split('#')[0])?.file;
+    const id = art?.id || file?.slice(9, -5);
+    const rows = refs.filter(r => articles.has(r.recordId)).map(r => {
+      const section = reg.modules[r.moduleId];
+      return articleRow(r.recordId, section ? r.moduleId : '', section?.title || articles.get(r.recordId),
+        section ? articles.get(r.recordId) : '');
+    });
+    if (id && articles.has(id)) rows.push(articleRow(id, '', articles.get(id)));
+    return [...new Set(rows)].join('');
+  }
+  const sorted = [...articles].sort((a,b) => a[1].localeCompare(b[1], 'ru'));
+  const sections = Object.entries(reg.modules).filter(([,m]) => articles.has(m.articleId))
+    .sort((a,b) => a[1].title.localeCompare(b[1].title, 'ru'));
+  const locations = new Map();
+  for (const point of reg.records) {
+    for (const ref of point.content.moduleRefs) {
+      if (!ref.moduleId) continue;
+      if (!locations.has(ref.moduleId)) locations.set(ref.moduleId, new Set());
+      locations.get(ref.moduleId).add(point.title);
+    }
+  }
+  return sorted.map(([id,title]) => articleRow(id, '', title)).join('') +
+    sections.map(([id,m]) => articleRow(m.articleId, id, m.title,
+      [...locations.get(id) || [], articles.get(m.articleId)].join(' · '))).join('');
+}
+
 export function showEditorList() {
-  if (!hooks || !EDIT_MODE || !MINE.size) return;
+  if (!hooks || !EDIT_MODE) return;
   const nodes = [...hooks.graph.values()];
   const byTitle = (a, b) => fullTitle(a).localeCompare(fullTitle(b), 'ru');
   const chars = nodes.filter(n => n.kind === 'character' && canEdit(n.id)).sort(byTitle);
   const marks = ownMarkers().sort(byTitle);
-  // Править можно одно — список из одной строки был бы лишним тапом.
-  if (chars.length + marks.length === 1 && !canEditNodes()) {
-    if (chars.length) hooks.openCharacterEditor(chars[0]);
-    else showNodeEditor(marks[0]);
-    return;
-  }
   const sections = [['Персонажи', chars]];
   if (marks.length) sections.push(['Мои маркеры', marks]);
   if (canEditNodes()) {
@@ -469,7 +514,6 @@ export function showEditorList() {
     // больше незачем, это одна и та же точка с разными галочками (23.09.2026).
     sections.push(['Точки на карте', nodes.filter(n => n.kind === 'world').sort(byTitle)]);
   }
-  const total = sections.reduce((sum, [, list]) => sum + list.length, 0);
 
   const row = (n) => {
     const title = fullTitle(n);
@@ -490,34 +534,48 @@ export function showEditorList() {
 
   openModal(`
     <div class="editor-list">
-      <div class="modal-title">${ALL ? '✏️ Редактор карты' : marks.length ? '✏️ Моё на карте' : '✏️ Мои персонажи'}</div>
-      <div class="editor-hint">Выбери, что править. Сохранённое сразу видно у тебя, у остальных — через минуту-две.</div>
-      ${total > 8 ? '<input class="editor-search" type="search" placeholder="Поиск по названию" autocomplete="off">' : ''}
+      <div class="modal-title">Редактор карты</div>
+      <input class="editor-search" type="search" aria-label="Поиск по названию" placeholder="Статья, раздел, персонаж или точка" autocomplete="off">
+      <div class="editor-list-section"><div class="editor-list-title">Статьи вики</div>
+        ${articleRow('', '', 'Создать статью')}
+        <div data-wiki-list>Загружаю статьи…</div></div>
       ${sections.filter(([, list]) => list.length).map(([label, list]) => `
         <div class="editor-list-section">
-          ${sections.length > 1 ? `<div class="editor-list-title">${label}</div>` : ''}
+          <div class="editor-list-title">${label}</div>
           ${list.map(row).join('')}
-        </div>`).join('') || '<div class="editor-hint">Пока нечего править — попроси владельца группы открыть тебе правку персонажа или создай маркер: напиши боту «создать маркер Название».</div>'}
+        </div>`).join('')}
+      <div class="editor-hint" data-no-match hidden>Ничего не найдено</div>
     </div>`);
 
   const list = modalContent.querySelector('.editor-list');
   list.addEventListener('click', (e) => {
     const btn = e.target.closest('.editor-item');
+    if (btn?.hasAttribute('data-article')) { openArticleRow(btn); return; }
     const node = btn && hooks.graph.get(btn.dataset.id);
     if (!node) return;
     if (node.kind === 'character') hooks.openCharacterEditor(node);
     else showNodeEditor(node);
   });
-  list.querySelector('.editor-search')?.addEventListener('input', (e) => {
-    const q = normalizeName(e.target.value);
+  const search = list.querySelector('.editor-search');
+  function filterList() {
+    const q = normalizeName(search.value);
+    let count = 0;
     list.querySelectorAll('.editor-list-section').forEach(section => {
       let visible = 0;
       section.querySelectorAll('.editor-item').forEach(item => {
-        item.hidden = !!q && !item.dataset.search.includes(q);
+        item.hidden = q ? !item.dataset.search.includes(q) : !!item.dataset.module;
         if (!item.hidden) visible++;
       });
       section.hidden = !visible;
+      count += visible;
     });
+    list.querySelector('[data-no-match]').hidden = count > 0;
+  }
+  search.addEventListener('input', filterList);
+  whenRegistryReady().then(reg => {
+    if (!list.isConnected) return;
+    list.querySelector('[data-wiki-list]').innerHTML = wikiRows(reg);
+    filterList();
   });
 }
 
@@ -804,6 +862,7 @@ export function showNodeEditor(node) {
   modalContent.innerHTML = `
     <form class="editor" autocomplete="off">
       <div class="editor-title">✏️ ${full ? 'Точка' : 'Маркер'}: ${escapeHtml(node.data.title || node.id)}</div>
+      <fieldset class="editor-section" data-wiki-materials hidden><legend>Статьи и разделы вики</legend><div></div></fieldset>
       ${pendingHint(node.kind, node.id)}
       ${full && node.data.draft ? `<div class="editor-hint">Маркер игрока, ещё не подтверждён: описание и арт придут карточкой от бота.</div>
         <label class="editor-check">
@@ -935,6 +994,18 @@ export function showNodeEditor(node) {
   const form = modalContent.querySelector('form');
   const {say, report} = statusHelpers(form);
   wireLinks(form, draft, say, 'связей');
+  whenRegistryReady().then(reg => {
+    if (!form.isConnected) return;
+    const rows = wikiRows(reg, node);
+    if (!rows) return;
+    const field = form.querySelector('[data-wiki-materials]');
+    field.querySelector('div').innerHTML = rows;
+    field.hidden = false;
+    field.addEventListener('click', e => {
+      const btn = e.target.closest('[data-article]');
+      if (btn) openArticleRow(btn);
+    });
+  });
 
   const CHECKS = ['draft', 'story', 'beacon', 'completed', 'wide', 'pinned', 'location', 'alliance'];
   form.addEventListener('input', (e) => {
