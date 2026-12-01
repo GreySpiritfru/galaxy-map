@@ -527,6 +527,13 @@ html, body {
   justify-content: flex-end;
   gap: 10px;
 }
+.editor-sheet-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.editor-sheet-actions button { min-height: 48px; }
+#editor-sheet-import { margin-top: 12px; }
 
 /* Полоска выбора места: над окнами локаций (250/251), под модалом (300) она
    не нужна — модал на время выбора закрыт. */

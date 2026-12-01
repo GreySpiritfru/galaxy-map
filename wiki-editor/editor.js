@@ -1,5 +1,6 @@
-import {build} from '../js/reader.js?v=270';
-import {resolveModule} from '../js/records.js?v=270';
+import {build} from '../js/reader.js?v=271';
+import {resolveModule} from '../js/records.js?v=271';
+import {hashWikiBytes, packWikiRequest} from '../js/wiki-editor-entry.js?v=271';
 
 const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -33,14 +34,10 @@ function normalized(obj) {
   if (!obj || typeof obj !== 'object') return obj;
   return Object.fromEntries(Object.keys(obj).sort().map(k => [k, normalized(obj[k])]));
 }
-async function hash(bytes) {
-  return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)),
-    byte => byte.toString(16).padStart(2, '0')).join('');
-}
 async function signature(node) {
   const v = {t:node.t, c:node.c || []};
   if (node.t === 'figure') Object.assign(v, {src:node.src || '', cap:node.cap || []});
-  return hash(encoder.encode(JSON.stringify(normalized(v))));
+  return hashWikiBytes(encoder.encode(JSON.stringify(normalized(v))));
 }
 function plain(node) {
   if (typeof node === 'string') return node;
@@ -216,15 +213,7 @@ async function save(buildRequest = request) {
   try {
     if (!live) throw Error(draft.character ? 'Открой редактор кнопкой карты в личке Картографа.'
       : 'Открой /wiki_editor в личке Картографа для отправки.');
-    const bytes = encoder.encode(JSON.stringify(await buildRequest()));
-    const digest = await hash(bytes), n = Math.ceil(bytes.length / 2800);
-    if (n > 512) throw Error('Правка превышает 1,4 МБ. Предложи её отдельными разделами.');
-    const packets = [];
-    for (let i = 0; i < n; i++) {
-      const data = btoa(String.fromCharCode(...bytes.subarray(i * 2800, (i + 1) * 2800)));
-      packets.push(JSON.stringify({t:'wiki_article', run, i:i+1, n, hash:digest, data}));
-    }
-    draft.packets = packets;
+    draft.packets = (await packWikiRequest(await buildRequest(), run)).map(packet => JSON.stringify(packet));
     if (!store()) { delete draft.packets; return; }
     transfer(1);
   } catch (e) { status(e.message); $('status').scrollIntoView(); }
@@ -245,7 +234,7 @@ async function start() {
   }
   if (params.has('part') || draft?.packets) return transfer(Number(params.get('part') || 1));
   if (params.has('character') || draft?.character) {
-    const {openSheetEditor} = await import('./sheet-editor.js?v=6');
+    const {openSheetEditor} = await import('./sheet-editor.js?v=7');
     const character = params.get('character') || draft.character;
     await openSheetEditor({character, draft, get, live, correcting,
       store(next) { draft = next; return store(); }, send: save, status});

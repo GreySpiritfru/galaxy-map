@@ -39,3 +39,20 @@ export function openMapSheet(character) {
 function newRun() {
   return Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(16).padStart(2, '0')).join('');
 }
+
+export async function hashWikiBytes(bytes) {
+  return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)),
+    byte => byte.toString(16).padStart(2, '0')).join('');
+}
+
+export async function packWikiRequest(request, run = newRun()) {
+  const bytes = new TextEncoder().encode(JSON.stringify(request));
+  const chunkSize = 2800;
+  const n = Math.ceil(bytes.length / chunkSize);
+  if (n > 512) throw Error('Правка превышает 1,4 МБ. Предложи её отдельными разделами.');
+  const hash = await hashWikiBytes(bytes);
+  return Array.from({length: n}, (_, i) => {
+    const data = btoa(String.fromCharCode(...bytes.subarray(i * chunkSize, (i + 1) * chunkSize)));
+    return {t:'wiki_article', run, i:i+1, n, hash, data};
+  });
+}

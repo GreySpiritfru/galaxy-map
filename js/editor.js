@@ -18,9 +18,10 @@
    он НЕ является (адрес можно переписать руками): право на правку проверяет
    бот при получении данных, по своей таблице привязок на сервере.
    ============================================================ */
-import { modalContent, escapeHtml, openIframeModal, openModal } from './modal.js?v=270';
-import { whenRegistryReady } from './open-record.js?v=270';
-import { openMapArticle, openMapSheet } from './wiki-editor-entry.js?v=270';
+import { modalContent, escapeHtml, openIframeModal, openModal } from './modal.js?v=271';
+import { whenRegistryReady } from './open-record.js?v=271';
+import { mirrorOf } from './reader.js?v=271';
+import { openMapArticle, openMapSheet, packWikiRequest } from './wiki-editor-entry.js?v=271';
 
 const params = new URLSearchParams(location.search);
 const EDIT_MODE = params.get('edit') === '1';
@@ -409,7 +410,7 @@ function fullTitle(node) {
 }
 
 function statusHelpers(form) {
-  const status = form.querySelector('.editor-status');
+  const status = form.querySelector(':scope > .editor-status');
   const say = (text, isError) => {
     status.textContent = text;
     status.classList.toggle('is-error', !!isError);
@@ -421,6 +422,74 @@ function statusHelpers(form) {
     else say(`Не в Telegram — боту ушло бы: ${res.preview}`);
   };
   return {say, report};
+}
+
+function teletypeSheetUrl(value) {
+  try {
+    const url = new URL(value.trim());
+    const path = decodeURIComponent(url.pathname).replace(/\/+$/, '');
+    if (url.protocol === 'https:' && url.host === 'teletype.in' && !url.username && !url.password &&
+        /^\/@[\p{L}\p{N}_.-]+\/[\p{L}\p{N}_-]+$/u.test(path)) {
+      return 'https://teletype.in' + path;
+    }
+  } catch {}
+  return '';
+}
+
+function wireSheetImport(form, char) {
+  const toggle = form.querySelector('[data-sheet-import]');
+  const panel = form.querySelector('#editor-sheet-import');
+  const input = panel.querySelector('input');
+  const submit = panel.querySelector('[data-import-send]');
+  const cancel = panel.querySelector('[data-import-cancel]');
+  const status = panel.querySelector('.editor-status');
+  const setOpen = open => {
+    panel.hidden = !open;
+    toggle.setAttribute('aria-expanded', String(open));
+    status.textContent = '';
+    status.classList.remove('is-error');
+    (open ? input : toggle).focus();
+  };
+  toggle.addEventListener('click', () => setOpen(panel.hidden));
+  cancel.addEventListener('click', () => setOpen(false));
+  input.addEventListener('keydown', event => {
+    if (event.key === 'Enter' && !event.isComposing) {
+      event.preventDefault();
+      submit.focus();
+    }
+  });
+  submit.addEventListener('click', async () => {
+    const url = teletypeSheetUrl(input.value);
+    status.classList.toggle('is-error', !url);
+    if (!url) {
+      status.textContent = 'Вставь ссылку на анкету в Teletype.';
+      input.focus();
+      return;
+    }
+    if (hasUnsavedChanges() && !window.confirm('Отправить импорт? Несохранённые изменения карты могут потеряться.')) return;
+    submit.disabled = true;
+    cancel.disabled = true;
+    toggle.disabled = true;
+    status.textContent = 'Готовлю заявку…';
+    try {
+      const current = char.sheetUrl ? await mirrorOf(char.sheetUrl) : null;
+      const [packet] = await packWikiRequest({
+        kind: 'sheet', character: char.id, import: url, replace: Boolean(char.sheetUrl),
+        base: {url: char.sheetUrl || '', hash: current?.hash || '', source: char.sheetSource || ''},
+      });
+      const res = sendToBot(packet);
+      if (!res.ok) throw Error(res.error || 'Открой карту из лички Картографа, чтобы отправить заявку.');
+      status.textContent = 'Заявка отправлена Картографу. Ответ придёт в личку.';
+    } catch (error) {
+      syncClosingConfirmation();
+      status.textContent = error.message;
+      status.classList.add('is-error');
+      submit.disabled = false;
+    } finally {
+      cancel.disabled = false;
+      toggle.disabled = false;
+    }
+  });
 }
 
 // Отметки союзников/связей: собираем заново из формы при каждом клике.
@@ -640,7 +709,23 @@ export function showEditor(char) {
 
       <fieldset class="editor-section">
         <legend>Анкета</legend>
-        <button type="button" class="editor-btn" data-act="sheet">${char.sheetUrl ? 'Редактировать анкету' : 'Заполнить анкету'}</button>
+        <div class="editor-sheet-actions">
+          <button type="button" class="editor-btn" data-act="sheet">${char.sheetUrl ? 'Редактировать анкету' : 'Заполнить анкету'}</button>
+          <button type="button" class="editor-btn editor-btn--ghost" data-sheet-import aria-expanded="false" aria-controls="editor-sheet-import">${char.sheetUrl ? 'Обновить из Teletype' : 'Импортировать из Teletype'}</button>
+        </div>
+        <div id="editor-sheet-import" hidden>
+          <label class="editor-field">Ссылка на анкету в Teletype
+            <input type="text" inputmode="url" maxlength="${URL_MAX}" value="${escapeHtml(char.sheetSource || teletypeSheetUrl(char.sheetUrl || ''))}" placeholder="https://teletype.in/@…" spellcheck="false">
+          </label>
+          <p class="editor-hint">${char.sheetUrl
+            ? 'После одобрения текст, портрет и арты анкеты заменятся копией из Teletype. Правки из редактора анкеты будут перезаписаны.'
+            : 'Картограф отправит копию анкеты на проверку. Она появится на карте после одобрения.'}</p>
+          <div class="editor-sheet-actions">
+            <button type="button" class="editor-btn editor-btn--primary" data-import-send>${char.sheetUrl ? 'Отправить замену на проверку' : 'Отправить импорт на проверку'}</button>
+            <button type="button" class="editor-btn editor-btn--ghost" data-import-cancel>Отмена</button>
+          </div>
+          <div class="editor-status" role="status"></div>
+        </div>
       </fieldset>
 
       <fieldset class="editor-section">
@@ -689,6 +774,7 @@ export function showEditor(char) {
 
   const form = modalContent.querySelector('form');
   const {say, report} = statusHelpers(form);
+  wireSheetImport(form, char);
   wireLinks(form, draft, say, 'союзников');
   form.addEventListener('input', syncClosingConfirmation);
   form.querySelector('select[name="parent"]').addEventListener('change', e => {

@@ -16,10 +16,10 @@
    (articles/img/<хеш>.webp).
    ============================================================ */
 
-import { fetchT } from './net.js?v=270';
-import { resolveModule } from './records.js?v=270';
-import { wireImageGallery } from './viewer.js?v=270';
-import { mapArticleUrl, openMapArticle } from './wiki-editor-entry.js?v=270';
+import { fetchT } from './net.js?v=271';
+import { resolveModule } from './records.js?v=271';
+import { wireImageGallery } from './viewer.js?v=271';
+import { mapArticleUrl, openMapArticle } from './wiki-editor-entry.js?v=271';
 
 const INDEX_URL = 'articles/index.json';
 const ANCHOR_RE = /^[A-Za-z0-9_-]{1,40}$/;
