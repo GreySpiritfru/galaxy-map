@@ -18,9 +18,9 @@
    он НЕ является (адрес можно переписать руками): право на правку проверяет
    бот при получении данных, по своей таблице привязок на сервере.
    ============================================================ */
-import { modalContent, escapeHtml, openIframeModal, openModal } from './modal.js?v=268';
-import { whenRegistryReady } from './open-record.js?v=268';
-import { openMapArticle, openMapSheet } from './wiki-editor-entry.js?v=268';
+import { modalContent, escapeHtml, openIframeModal, openModal } from './modal.js?v=269';
+import { whenRegistryReady } from './open-record.js?v=269';
+import { openMapArticle, openMapSheet } from './wiki-editor-entry.js?v=269';
 
 const params = new URLSearchParams(location.search);
 const EDIT_MODE = params.get('edit') === '1';

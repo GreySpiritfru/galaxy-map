@@ -1,5 +1,5 @@
-import {build} from '../js/reader.js?v=268';
-import {resolveModule} from '../js/records.js?v=268';
+import {build} from '../js/reader.js?v=269';
+import {resolveModule} from '../js/records.js?v=269';
 
 const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -245,7 +245,7 @@ async function start() {
   }
   if (params.has('part') || draft?.packets) return transfer(Number(params.get('part') || 1));
   if (params.has('character') || draft?.character) {
-    const {openSheetEditor} = await import('./sheet-editor.js?v=4');
+    const {openSheetEditor} = await import('./sheet-editor.js?v=5');
     const character = params.get('character') || draft.character;
     await openSheetEditor({character, draft, get, live, correcting,
       store(next) { draft = next; return store(); }, send: save, status});
