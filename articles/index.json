@@ -22,6 +22,21 @@
    "title": "Бездна",
    "updated": "2026-11-12"
   },
+  "https://greyspiritfru.github.io/galaxy-map/articles/own/character-lyutsian-edvard-vellard": {
+   "file": "articles/own/character-lyutsian-edvard-vellard.json",
+   "frozen": true,
+   "hash": "9747977f3c87b2d8",
+   "images": [
+    "articles/img/068fd55abfa443b8.webp",
+    "articles/img/3db68eaca758bdc8.webp",
+    "articles/img/4d5564332539bbff.webp",
+    "articles/img/5508900d1a346a03.webp",
+    "articles/img/f45ad6b62c832067.webp",
+    "articles/img/ff42364400808c15.webp"
+   ],
+   "title": "Люциан Вэллард",
+   "updated": "2026-12-01"
+  },
   "https://greyspiritfru.github.io/galaxy-map/articles/own/gux71": {
    "file": "articles/own/gux71.json",
    "hash": "883b1b1f91693629",
