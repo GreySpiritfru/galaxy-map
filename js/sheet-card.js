@@ -12,9 +12,9 @@
    показывает анкету целиком, как раньше.
    Текст — тем же белым списком, что статьи (js/reader.js build).
    ============================================================ */
-import { parseSheet, sheetImages, sheetText, SHEET_TEMPLATE, ZW } from './sheet-parser.js?v=269';
-import { build, wireLinks } from './reader.js?v=269';
-import { viewImages } from './viewer.js?v=269';
+import { parseSheet, sheetImages, sheetText, SHEET_TEMPLATE, ZW } from './sheet-parser.js?v=270';
+import { build, wireLinks } from './reader.js?v=270';
+import { viewImages } from './viewer.js?v=270';
 
 const LONG = 700;   // знаков в пункте — дальше свёрнуто
 const hasFigure = b => b && typeof b === 'object' && ['figure', 'img'].includes(b.t);
@@ -87,8 +87,11 @@ export function renderSheetCard(doc, url, char, parent, scroller, edit) {
 
   const alias = sheetAliases(value('name', fieldText(fields.name)), title);
   const fact = (key, label, text) => {
-    if (edit) return el('div', {class: 'pc-edit-fact'}, el('dt', {}, label),
-      el('dd', fieldAttrs(key, label), text));
+    if (edit) {
+      const editable = key !== 'parent';
+      return el('div', {class: editable ? 'pc-edit-fact editable' : 'pc-edit-fact'}, el('dt', {}, label),
+        el('dd', editable ? fieldAttrs(key, label) : {}, text));
+    }
     return text ? [el('dt', {}, label), el('dd', {class: text.length > 70 ? 'clamp' : null,
       onclick(e) { e.currentTarget.classList.remove('clamp'); }}, text)] : null;
   };
@@ -104,7 +107,7 @@ export function renderSheetCard(doc, url, char, parent, scroller, edit) {
       alias || edit ? el('div', {class: 'pc-alias', ...fieldAttrs('name', 'Имя/Прозвище', 'Добавить прозвище')}, alias) : null,
       el('dl', {class: 'pc-facts'}, fact('race', 'Раса', value('race', fieldText(fields.race) || char.race)),
         fact('age', 'Возраст', value('age', fieldText(fields.age))), fact('role', 'Роль', value('role', char.role)),
-        parent || edit ? fact('parent', parent?.story ? 'Сюжет' : parent ? 'Где' : 'Сюжет или место', parent?.title) : null)),
+        parent ? fact('parent', parent.story ? 'Сюжет' : 'Где', parent.title) : null)),
     edit ? el('div', {}, portrait, el('div', {'data-sheet-portrait-actions': '', hidden: ''})) : portrait);
 
   const field = f => {

@@ -1,6 +1,6 @@
-import {normalizeUrl} from '../js/reader.js?v=269';
-import {parseSheet, sheetImages, sheetText, SHEET_TEMPLATE, ZW} from '../js/sheet-parser.js?v=269';
-import {renderSheetCard, sheetAliases} from '../js/sheet-card.js?v=269';
+import {normalizeUrl} from '../js/reader.js?v=270';
+import {parseSheet, sheetImages, sheetText, SHEET_TEMPLATE, ZW} from '../js/sheet-parser.js?v=270';
+import {renderSheetCard, sheetAliases} from '../js/sheet-card.js?v=270';
 
 const $ = id => document.getElementById(id);
 const shortFields = new Set(['displayName', 'race', 'role']);
@@ -30,7 +30,7 @@ function initialFields(doc, char) {
   const values = Object.fromEntries(SHEET_TEMPLATE.fields.map(({key}) => [key, (parsed.fields[key] || [])
     .flatMap(f => f.blocks.map(b => sheetText(b).replace(ZW, '').trim())).filter(Boolean).join('\n\n')]));
   return {...values, race: values.race || char.race || '', displayName: char.name || '',
-    role: char.role || '', parent: char.parent || ''};
+    role: char.role || ''};
 }
 
 function grow(input) {
@@ -75,11 +75,8 @@ export async function openSheetEditor({character, draft, get, live, correcting, 
   const content = $('blocks');
   content.className = 'sheet-edit';
   const value = key => work.changes[key] ?? values[key];
-  const places = new Map(world.map(p => [p.id, p]));
-  const placeTitle = id => {
-    const place = places.get(id);
-    return place?.title ? [place.code, place.title].filter(Boolean).join('. ') : id;
-  };
+  const place = char.parent ? world.find(p => p.id === char.parent) : null;
+  const parent = place ? {title:[place.code, place.title || place.id].filter(Boolean).join('. '), story:place.story} : null;
   const gallery = () => work.gallery.map(art => art.src ? {src:art.src} : {caption:art.caption});
   const limit = Math.max(45, originalArt.length);
   let photo = null;
@@ -93,7 +90,6 @@ export async function openSheetEditor({character, draft, get, live, correcting, 
 
   function displayValue(key) {
     if (key === 'name') return sheetAliases(value(key), value('displayName'));
-    if (key === 'parent') return placeTitle(value(key));
     return value(key);
   }
 
@@ -103,7 +99,6 @@ export async function openSheetEditor({character, draft, get, live, correcting, 
     const header = host.parentElement.querySelector(':scope > h2, :scope > dt');
     const shown = [...host.childNodes];
     const wasChanged = key in work.changes;
-    const isPlace = key === 'parent';
     const ready = () => {
       host.setAttribute('role', 'button');
       host.setAttribute('aria-label', `Изменить «${label}»`);
@@ -115,52 +110,41 @@ export async function openSheetEditor({character, draft, get, live, correcting, 
       if (host.classList.contains('pc-editing')) return;
       event.preventDefault();
       event.stopPropagation();
-      const input = el(isPlace ? 'select' : 'textarea', '', 'pc-field-input');
+      const input = el('textarea', '', 'pc-field-input');
       input.setAttribute('aria-label', label);
-      if (isPlace) {
-        input.add(new Option('Отдельно на карте', ''));
-        [...places.keys()].sort((a,b) => placeTitle(a).localeCompare(placeTitle(b), 'ru'))
-          .forEach(id => input.add(new Option(placeTitle(id), id)));
-      } else {
-        input.rows = 1;
-        input.maxLength = shortFields.has(key) ? 60 : 25000;
-      }
+      input.rows = 1;
+      input.maxLength = shortFields.has(key) ? 60 : 25000;
       input.value = value(key);
       host.removeAttribute('role');
       host.removeAttribute('aria-label');
       host.tabIndex = -1;
       host.classList.add('pc-editing');
       host.replaceChildren(input);
+      grow(input);
+      let width = input.clientWidth;
       let observer;
-      if (!isPlace) {
-        grow(input);
-        let width = input.clientWidth;
-        if (typeof ResizeObserver === 'function') {
-          observer = new ResizeObserver(() => {
-            if (!input.isConnected) { observer.disconnect(); return; }
-            if (input.clientWidth !== width) {
-              width = input.clientWidth;
-              grow(input);
-            }
-          });
-          observer.observe(input);
-        }
+      if (typeof ResizeObserver === 'function') {
+        observer = new ResizeObserver(() => {
+          if (!input.isConnected) { observer.disconnect(); return; }
+          if (input.clientWidth !== width) {
+            width = input.clientWidth;
+            grow(input);
+          }
+        });
+        observer.observe(input);
       }
       input.focus();
-      if (isPlace && typeof input.showPicker === 'function') {
-        try { input.showPicker(); } catch { /* The focused native control can still be opened. */ }
-      }
-      input.addEventListener(isPlace ? 'change' : 'input', () => {
+      input.addEventListener('input', () => {
         const next = input.value.trim();
         if (next === values[key]) delete work.changes[key];
         else work.changes[key] = next;
         store(work);
-        if (!isPlace) grow(input);
+        grow(input);
       });
       input.addEventListener('blur', () => {
         observer?.disconnect();
         host.classList.remove('pc-editing');
-        if (!(key in work.changes) && !['name', 'parent'].includes(key)) {
+        if (!(key in work.changes) && key !== 'name') {
           host.replaceChildren(...(wasChanged ? originalNodes(key) : shown));
         }
         else if (host.classList.contains('pc-text')) host.replaceChildren(...displayValue(key).split(/\n\s*\n/u)
@@ -169,10 +153,6 @@ export async function openSheetEditor({character, draft, get, live, correcting, 
         if (key === 'displayName') {
           const alias = content.querySelector('[data-sheet-edit-field="name"]');
           if (alias && !alias.classList.contains('pc-editing')) alias.textContent = displayValue('name');
-        }
-        if (isPlace && header) {
-          const place = places.get(value(key));
-          header.textContent = place ? (place.story ? 'Сюжет' : 'Где') : 'Сюжет или место';
         }
         ready();
       }, {once:true});
@@ -242,38 +222,10 @@ export async function openSheetEditor({character, draft, get, live, correcting, 
     }));
   }
 
-  function avatarControls() {
-    const box = el('section', '', 'pc-sec pc-edit-avatar');
-    box.append(el('h2', 'Аватар маркера'));
-    const toggle = button('', () => {
-      work.avatar = !work.avatar;
-      store(work);
-      draw();
-    });
-    const draw = () => {
-      toggle.replaceChildren();
-      const src = artUrl(char.image);
-      if (src) {
-        const img = el('img');
-        img.src = src;
-        img.alt = '';
-        toggle.append(img);
-      }
-      toggle.append(work.avatar ? 'Отменить замену' : 'Заменить аватар');
-      toggle.setAttribute('aria-pressed', String(Boolean(work.avatar)));
-    };
-    draw();
-    box.append(toggle);
-    return box;
-  }
-
   function render() {
     const position = content.querySelector('.pc-gallery')?.scrollLeft || 0;
-    const chosen = value('parent');
-    const parent = chosen ? {title:placeTitle(chosen), story:places.get(chosen)?.story} : null;
     const card = renderSheetCard(doc, char.sheetUrl, char, parent, content,
       {changes:work.changes, gallery:work.gallery, imageUrl:artUrl, limit});
-    card.querySelector('.pc-arts').before(avatarControls());
     for (const img of card.querySelectorAll('.pc-text img[src]')) {
       const src = artUrl(img.getAttribute('src'));
       if (src) img.src = src;
@@ -300,13 +252,16 @@ export async function openSheetEditor({character, draft, get, live, correcting, 
   $('save').onclick = () => send(() => {
     const proposedGallery = gallery();
     const changedArt = JSON.stringify(proposedGallery) !== JSON.stringify(work.baseGallery);
-    if (!Object.keys(work.changes).length && !changedArt && !work.avatar) throw Error('В анкете пока нет изменений.');
-    if ('displayName' in work.changes && !work.changes.displayName) throw Error('Введи имя персонажа.');
-    return {kind: 'sheet', character, base: work.base, fields: work.changes,
-      ...(changedArt ? {gallery: proposedGallery} : {}), ...(work.avatar ? {avatar: true} : {})};
+    const fields = {...work.changes};
+    delete fields.parent; // A draft saved before the controls moved can still contain this field.
+    if (!Object.keys(fields).length && !changedArt) throw Error('В анкете пока нет изменений.');
+    if ('displayName' in fields && !fields.displayName) throw Error('Введи имя персонажа.');
+    return {kind: 'sheet', character, base: work.base, fields, ...(changedArt ? {gallery: proposedGallery} : {})};
   });
   $('form').hidden = false;
-  status(rebasedGallery ? 'Галерея обновилась. Проверь порядок артов перед повторной отправкой.' : correcting
+  const message = rebasedGallery ? 'Галерея обновилась. Проверь порядок артов перед повторной отправкой.' : correcting
     ? 'Сверь правки с текущей анкетой перед повторной отправкой.' : live ? ''
-    : 'Для отправки открой редактор кнопкой карты в личке Картографа.');
+    : 'Для отправки открой редактор кнопкой карты в личке Картографа.';
+  const moved = work.avatar || 'parent' in work.changes ? 'Аватар и расположение теперь меняются в общей «Правке» персонажа.' : '';
+  status([message, moved].filter(Boolean).join(' '));
 }

@@ -1,26 +1,26 @@
 /* ============================================================
    Загрузка и инициализация карты галактики
    ============================================================ */
-import { createPanZoom, prefersReducedMotion } from './panzoom.js?v=269';
-import { closeModal } from './modal.js?v=269';
-import { openSystem, slugify, closeSystem, isSystemOpen, getOpenSystem, setSystemDecorator, setSystemTabs, setSystemPickHandler, trySystemPick, isSystemPicking } from './system-view.js?v=269';
-import { openWorldWindow, setSubmapCharacters, closePhenom, isPhenomOpen, setSubmapPickHandler, openSubmapView, focusSubmap, focusSubmapChar, setSubmapRecordHandler } from './phenom.js?v=269';
-import { initEditor, canEdit, showNodeEditor, applyPendingEdits, showPendingToast } from './editor.js?v=269';
-import { openStory, setCharacterNavigator, closeStory, isStoryOpen } from './stories.js?v=269';
-import { openCharacter, closeCharacter } from './characters.js?v=269';
-import { buildNodes, layoutNodes, layoutGraphView, siblingLinks, WIDE_ASPECT } from './graph.js?v=269';
-import { markerEl } from './node-window.js?v=269';
-import { registerTourHooks, startTour, tourSeen } from './tour.js?v=269';
-import { hideSplash } from './splash.js?v=269';
-import { fetchT, showLoadError } from './net.js?v=269';
-import { noteRecord, setRestorer } from './navigation.js?v=269';
-import { buildRecords, resolveAddress } from './records.js?v=269';
-import { setRegistry, setRecordOpener, openRecord, getRegistry } from './open-record.js?v=269';
-import { decodeAddress } from './address.js?v=269';
-import { findInRecord } from './find-in-text.js?v=269';
-import { showPlanshet, isPlanshetShown, planshetSurface, togglePlanshetMenu, openPlanshetSearch, setPlanshetData, warmPlanshet } from './planshet.js?v=269';
-import { REF_ARTICLES } from './articles.js?v=269';
-import { LOCAL_ARTICLES } from './reader.js?v=269';
+import { createPanZoom, prefersReducedMotion } from './panzoom.js?v=270';
+import { closeModal } from './modal.js?v=270';
+import { openSystem, slugify, closeSystem, isSystemOpen, getOpenSystem, setSystemDecorator, setSystemTabs, setSystemPickHandler, trySystemPick, isSystemPicking } from './system-view.js?v=270';
+import { openWorldWindow, setSubmapCharacters, closePhenom, isPhenomOpen, setSubmapPickHandler, openSubmapView, focusSubmap, focusSubmapChar, setSubmapRecordHandler } from './phenom.js?v=270';
+import { initEditor, canEdit, showNodeEditor, applyPendingEdits, showPendingToast } from './editor.js?v=270';
+import { openStory, setCharacterNavigator, closeStory, isStoryOpen } from './stories.js?v=270';
+import { openCharacter, closeCharacter } from './characters.js?v=270';
+import { buildNodes, layoutNodes, layoutGraphView, siblingLinks, WIDE_ASPECT } from './graph.js?v=270';
+import { markerEl } from './node-window.js?v=270';
+import { registerTourHooks, startTour, tourSeen } from './tour.js?v=270';
+import { hideSplash } from './splash.js?v=270';
+import { fetchT, showLoadError } from './net.js?v=270';
+import { noteRecord, setRestorer } from './navigation.js?v=270';
+import { buildRecords, resolveAddress } from './records.js?v=270';
+import { setRegistry, setRecordOpener, openRecord, getRegistry } from './open-record.js?v=270';
+import { decodeAddress } from './address.js?v=270';
+import { findInRecord } from './find-in-text.js?v=270';
+import { showPlanshet, isPlanshetShown, planshetSurface, togglePlanshetMenu, openPlanshetSearch, setPlanshetData, warmPlanshet } from './planshet.js?v=270';
+import { REF_ARTICLES } from './articles.js?v=270';
+import { LOCAL_ARTICLES } from './reader.js?v=270';
 
 const SVG_PATH = 'map.svg';
 
@@ -182,7 +182,7 @@ function finishMapPick(p) {
 
   // Замер кадра на живом устройстве — только с ?fps=1 в адресе (js/fps.js).
   if (new URLSearchParams(location.search).has('fps')) {
-    import('./fps.js?v=269').then(m => m.startFpsMeter(svg)).catch(() => {});
+    import('./fps.js?v=270').then(m => m.startFpsMeter(svg)).catch(() => {});
   }
 
   /* Декоративный "космос" для маски — вместо плоской заливки одним цветом.

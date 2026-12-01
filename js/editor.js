@@ -18,9 +18,9 @@
    он НЕ является (адрес можно переписать руками): право на правку проверяет
    бот при получении данных, по своей таблице привязок на сервере.
    ============================================================ */
-import { modalContent, escapeHtml, openIframeModal, openModal } from './modal.js?v=269';
-import { whenRegistryReady } from './open-record.js?v=269';
-import { openMapArticle, openMapSheet } from './wiki-editor-entry.js?v=269';
+import { modalContent, escapeHtml, openIframeModal, openModal } from './modal.js?v=270';
+import { whenRegistryReady } from './open-record.js?v=270';
+import { openMapArticle, openMapSheet } from './wiki-editor-entry.js?v=270';
 
 const params = new URLSearchParams(location.search);
 const EDIT_MODE = params.get('edit') === '1';
@@ -284,6 +284,7 @@ function changesOf(kind, data, draft) {
   // Координаты уходят только парой: бот не примет одну без другой (новое место
   // могло совпасть со старым по одной из осей).
   if ('x' in set || 'y' in set) { set.x = draft.x; set.y = draft.y; }
+  if (kind === 'character' && 'parent' in set) { set.submapX = draft.submapX; set.submapY = draft.submapY; }
   if ('submapX' in set || 'submapY' in set) { set.submapX = draft.submapX; set.submapY = draft.submapY; }
   if ('systemX' in set || 'systemY' in set) { set.systemX = draft.systemX; set.systemY = draft.systemY; }
   return set;
@@ -595,6 +596,8 @@ export function showEditor(char) {
   const draft = draftFor('character', char);
   const graph = hooks.graph;
   const selfNode = graph.get(char.id);
+  const parents = [...graph.values()].filter(n => n.kind === 'world' && (n.onMap !== false || n.id === draft.parent));
+  const option = n => `<option value="${escapeHtml(n.id)}"${draft.parent === n.id ? ' selected' : ''}>${escapeHtml(nodeLabel(n))}</option>`;
 
   // Союз двусторонний (см. graph.js): если связь записана у ДРУГОГО
   // персонажа, снять её отсюда нельзя — показываем отмеченной и неактивной.
@@ -641,7 +644,27 @@ export function showEditor(char) {
       </fieldset>
 
       <fieldset class="editor-section">
-        <legend>Место на карте</legend>
+        <legend>Аватар маркера</legend>
+        <div class="editor-avatar-row">
+          <div class="editor-avatar">
+            ${char.image ? `<img src="${escapeHtml(char.image)}" alt="" onerror="this.remove()">` : ''}
+            <span>${escapeHtml((char.name || '?').trim().charAt(0).toUpperCase())}</span>
+          </div>
+          <div>
+            <div class="editor-hint">Картограф попросит прислать фото в личку.</div>
+            <button type="button" class="editor-btn" data-act="avatar">Сменить аватар</button>
+          </div>
+        </div>
+      </fieldset>
+
+      <fieldset class="editor-section">
+        <legend>Привязка и место</legend>
+        <label class="editor-field">Где персонаж
+          <select name="parent">
+            <option value=""${draft.parent ? '' : ' selected'}>Отдельно на карте</option>
+            ${parents.map(option).join('')}
+          </select>
+        </label>
         ${place}
         ${submapPlace}
       </fieldset>
@@ -668,13 +691,26 @@ export function showEditor(char) {
   const {say, report} = statusHelpers(form);
   wireLinks(form, draft, say, 'союзников');
   form.addEventListener('input', syncClosingConfirmation);
+  form.querySelector('select[name="parent"]').addEventListener('change', e => {
+    draft.parent = e.target.value;
+    const nextLoc = submapLocationFor(draft);
+    if (nextLoc?.id !== loc?.id) {
+      const positions = draft.submapPositions ||= new Map();
+      if (loc) positions.set(loc.id, [draft.submapX, draft.submapY]);
+      [draft.submapX, draft.submapY] = positions.get(nextLoc?.id) || [null, null];
+    }
+    syncClosingConfirmation();
+    showEditor(char);
+  });
 
-  const submit = () => {
+  const submit = (next) => {
     const set = changesOf('character', char, draft);
-    if (!Object.keys(set).length) { say('Изменений нет.'); return; }
-    const payload = {v: 1, t: 'char', id: char.id, set};
+    const hasSet = Object.keys(set).length > 0;
+    if (!hasSet && !next) { say('Изменений нет.'); return; }
+    const payload = hasSet ? {v: 1, t: 'char', id: char.id, set} : {v: 1, t: next, id: char.id};
+    if (hasSet && next) payload.next = next;
     const before = fieldsOf('character', char);
-    report(sendToBot(payload, () => rememberPending('character', char.id, before, set)));
+    report(sendToBot(payload, hasSet ? () => rememberPending('character', char.id, before, set) : null));
   };
 
   form.addEventListener('click', (e) => {
@@ -682,6 +718,8 @@ export function showEditor(char) {
     if (!act) return;
     if (act === 'sheet') {
       openMapSheet(char.id);
+    } else if (act === 'avatar') {
+      submit('avatar');
     } else if (act === 'pick-map') {
       hooks.pickOnMap(char, (p) => { draft.x = Math.round(p.x); draft.y = Math.round(p.y); syncClosingConfirmation(); });
     } else if (act === 'pick-submap') {

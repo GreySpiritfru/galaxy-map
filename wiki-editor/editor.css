@@ -33,7 +33,7 @@ footer button { width:100% }
 .sheet-edit .pc-top { grid-template-columns:minmax(0,1fr) 54% }
 @media (max-width:380px) { .sheet-edit .pc-top { grid-template-columns:minmax(0,1fr) 48% } }
 .sheet-edit .pc-card { overflow-wrap:anywhere }
-.sheet-edit [data-sheet-edit-field],.sheet-edit .pc-edit-fact dt,.sheet-edit .pc-sec:has([data-sheet-edit-field]) h2 { cursor:text }
+.sheet-edit [data-sheet-edit-field],.sheet-edit .pc-edit-fact.editable dt,.sheet-edit .pc-sec:has([data-sheet-edit-field]) h2 { cursor:text }
 .sheet-edit [data-sheet-edit-field]:empty::before { content:attr(data-placeholder); color:#a0a0af }
 .sheet-edit [data-sheet-edit-field]:focus-visible { outline:2px solid #afe; outline-offset:3px; border-radius:3px }
 .sheet-edit .pc-edit-fact { min-height:48px }
@@ -42,7 +42,6 @@ footer button { width:100% }
   border:1px solid transparent; border-radius:3px; background:rgba(255,255,255,.025);
   font:inherit; font-size:max(16px,1em); line-height:inherit; color:inherit;
   resize:none; overflow:hidden; outline:1px solid rgba(175,238,238,.5) }
-.sheet-edit select.pc-field-input { min-height:48px; background:#1b1b25 }
 .sheet-edit .pc-field-input:focus-visible { outline:1px solid rgba(175,238,238,.8); outline-offset:0 }
 .sheet-edit [data-sheet-photo],.sheet-edit [data-sheet-add-art] { cursor:pointer }
 .sheet-edit [data-sheet-photo][aria-expanded=true] { outline:2px solid #afe; outline-offset:-2px; border-radius:12px }
@@ -51,8 +50,6 @@ footer button { width:100% }
 .sheet-edit .pc-gallery [data-sheet-add-art] { padding:.55rem .8rem; align-self:center;
   border:1px solid rgba(255,255,255,.14); border-radius:8px; color:#e8e8ee }
 .pc-photo-actions { display:flex; flex-wrap:wrap; gap:.4rem; margin:.6rem 0 0 }
-.pc-photo-actions button,.pc-edit-avatar button { border-radius:8px; padding:.42rem .65rem; background:rgba(255,255,255,.06) }
+.pc-photo-actions button { border-radius:8px; padding:.42rem .65rem; background:rgba(255,255,255,.06) }
 [data-sheet-portrait-actions] button { width:100%; padding-inline:.25rem }
 .pc-photo-actions input { margin-top:0 }
-.pc-edit-avatar button { display:flex; align-items:center; gap:.6rem }
-.pc-edit-avatar img { width:34px; height:34px; border-radius:50%; object-fit:cover }
