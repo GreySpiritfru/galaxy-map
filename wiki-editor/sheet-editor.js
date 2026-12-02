@@ -1,3 +1,4 @@
+import {draftBackup, isDraftObject} from './draft-backup.js?v=9';
 import {normalizeUrl} from '../js/reader.js?v=272';
 import {parseSheet, sheetImages, sheetText, SHEET_TEMPLATE, ZW} from '../js/sheet-parser.js?v=272';
 import {renderSheetCard, sheetAliases} from '../js/sheet-card.js?v=272';
@@ -248,6 +249,46 @@ export async function openSheetEditor({character, draft, get, live, correcting, 
     drawPhotoActions(card);
   }
 
+  function backupFields(changes) {
+    return Object.fromEntries(Object.entries(changes).filter(([key, text]) =>
+      Object.hasOwn(values, key) && typeof text === 'string' && text.length <= (shortFields.has(key) ? 60 : 25000)));
+  }
+
+  draftBackup({
+    snapshot: () => ({kind: 'sheet', character, changes: backupFields(work.changes), gallery: gallery()}),
+    dirty: () => Object.keys(backupFields(work.changes)).length || galleryChanged(gallery()),
+    prepare(data) {
+      if (data.kind !== 'sheet') throw Error('Этот файл от статьи. Открой редактор нужной статьи.');
+      if (data.character !== character) throw Error('Этот файл от другой анкеты. Открой нужного персонажа.');
+      if (!isDraftObject(data.changes) || !Array.isArray(data.gallery) || data.gallery.length > limit) {
+        throw Error('В файле повреждены данные черновика анкеты.');
+      }
+      const changes = backupFields(data.changes);
+      if (Object.keys(changes).length !== Object.keys(data.changes).length) {
+        throw Error('В файле есть неизвестные или повреждённые поля анкеты.');
+      }
+      const existing = new Set(originalArt.map(art => art.src));
+      const nextGallery = data.gallery.map(art => {
+        if (isDraftObject(art) && Object.keys(art).length === 1) {
+          if (typeof art.src === 'string' && artUrl(art.src) && existing.has(art.src)) return {src: art.src};
+          if (typeof art.caption === 'string' && art.caption.length <= 300) return {caption: art.caption};
+        }
+        throw Error('Фото из файла не соответствует текущей галерее анкеты.');
+      });
+      return () => {
+        Object.assign(work, {base, baseGallery: originalArt, changes, gallery: nextGallery});
+        delete work.packets;
+        delete work.gasPacket;
+        $('new-draft').hidden = true;
+        photo = null;
+        const saved = store(work);
+        render();
+        return 'Черновик восстановлен.' +
+          (nextGallery.some(art => 'caption' in art) ? ' Не забудь прикрепить новые фото в чате после отправки.' : '') +
+          (saved ? '' : ' Не удалось сохранить его на устройстве.');
+      };
+    },
+  });
   render();
   $('save').onclick = () => send(() => {
     const proposedGallery = gallery();

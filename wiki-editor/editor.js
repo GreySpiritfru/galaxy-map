@@ -1,3 +1,4 @@
+import {draftBackup, isDraftObject} from './draft-backup.js?v=9';
 import {build} from '../js/reader.js?v=272';
 import {resolveModule} from '../js/records.js?v=272';
 import {captureWikiGasConfig, hashWikiBytes, packWikiRequest, restartMapWikiDraft} from '../js/wiki-editor-entry.js?v=272';
@@ -118,11 +119,11 @@ function render() {
     additions(row, ''); box.append(row);
   }
 }
-function selectModule() {
-  const module = modules[draft.module];
+function articleBlocks(moduleId) {
+  const module = modules[moduleId];
   let nodes = draft.doc.c;
   const conf = wikiConfig.groups.flatMap(g => g.articles || []).find(c => c.id === draft.article);
-  protectedIds = new Set();
+  const protectedIds = new Set();
   let inIndex = false;
   function inspect(seq, alias) {
     for (const [i, b] of seq.entries()) {
@@ -140,7 +141,10 @@ function selectModule() {
     if (part.status !== 'ok') throw Error('Границы раздела изменились. Открой статью целиком.');
     nodes = part.blocks;
   }
-  current = flatten(nodes);
+  return {current: flatten(nodes), protectedIds};
+}
+function selectModule() {
+  ({current, protectedIds} = articleBlocks(draft.module));
   render();
 }
 async function get(path) {
@@ -168,6 +172,62 @@ async function openArticle(article, preserve = false, initialModule = '') {
 }
 function dirty() {
   return !!draft.title || Object.keys(draft.changes).length || Object.values(draft.add).some(v => v.length);
+}
+function articleEdits(changes, add, blocks, protectedIds) {
+  const anchors = new Map(blocks.filter(node => node?.id && !protectedIds.has(node.id))
+    .map(node => [node.id, node.t]));
+  if (!blocks.length) anchors.set('', '');
+  const edits = Object.entries(changes).flatMap(([id, edit]) => {
+    if (!writable.has(anchors.get(id)) || !isDraftObject(edit)) return [];
+    if (edit.kind === 'del') return [[id, {kind: 'del'}]];
+    if (edit.kind === 'set' && typeof edit.text === 'string') return [[id, {kind: 'set', text: edit.text}]];
+    return [];
+  });
+  const additions = Object.entries(add).flatMap(([id, rows]) => {
+    if (!anchors.has(id) || !Array.isArray(rows)) return [];
+    const valid = rows.filter(row => isDraftObject(row) && ['p', 'h3', 'photo'].includes(row.type) &&
+      typeof row.text === 'string').map(({type, text}) => ({type, text}));
+    return valid.length ? [[id, valid]] : [];
+  });
+  return {changes: Object.fromEntries(edits), add: Object.fromEntries(additions)};
+}
+function prepareArticleBackup(data) {
+  if (data.kind !== 'article') throw Error('Этот файл от анкеты. Открой нужного персонажа.');
+  if (typeof data.article !== 'string' || typeof data.module !== 'string' ||
+      typeof data.title !== 'string' || data.title.length > 150 ||
+      !isDraftObject(data.changes) || !isDraftObject(data.add)) {
+    throw Error('В файле повреждены данные черновика статьи.');
+  }
+  if (data.article !== draft.article) {
+    const entry = catalog.find(e => e.id === data.article);
+    if (data.article && !entry) throw Error('Статьи из черновика больше нет в справочнике.');
+    throw Error('Этот файл от другой статьи. Выбери «' + (entry?.title || 'Новая статья') + '» и загрузи файл снова.');
+  }
+  if (data.module && (!Object.hasOwn(modules, data.module) || modules[data.module].articleId !== draft.article)) {
+    throw Error('Раздел из черновика больше недоступен в этой статье.');
+  }
+  const view = articleBlocks(data.module);
+  const next = articleEdits(data.changes, data.add, view.current, view.protectedIds);
+  const skipped = Object.keys(data.changes).length !== Object.keys(next.changes).length ||
+    Object.entries(data.add).some(([id, rows]) => !Array.isArray(rows) ||
+      rows.length !== (Object.hasOwn(next.add, id) ? next.add[id].length : 0));
+  const title = draft.article ? '' : data.title;
+  if (skipped && !title && !Object.keys(next.changes).length && !Object.keys(next.add).length) {
+    throw Error('Правки из черновика не подходят к открытому тексту статьи.');
+  }
+  return () => {
+    Object.assign(draft, next, {title, module: data.module});
+    delete draft.packets;
+    delete draft.gasPacket;
+    $('new-draft').hidden = true;
+    $('title').value = title;
+    $('module').value = draft.module;
+    ({current, protectedIds} = view);
+    const saved = store();
+    render();
+    return 'Черновик восстановлен.' + (skipped ? ' Некоторые правки пропущены: проверь текст статьи.' : '') +
+      (saved ? '' : ' Не удалось сохранить его на устройстве.');
+  };
 }
 async function request() {
   const ops = [];
@@ -294,7 +354,7 @@ async function start() {
     };
   }
   if (params.has('character') || draft?.character) {
-    const {openSheetEditor} = await import('./sheet-editor.js?v=8');
+    const {openSheetEditor} = await import('./sheet-editor.js?v=9');
     const character = params.get('character') || draft.character;
     await openSheetEditor({character, draft, get, live, correcting,
       store(next) { draft = next; return store(); }, send: save, status});
@@ -340,6 +400,11 @@ async function start() {
     draft.module = $('module').value; draft.changes = {}; draft.add = {};
     selectModule(); store();
   };
+  draftBackup({
+    snapshot: () => ({kind: 'article', article: draft.article, module: draft.module, title: draft.title,
+      ...articleEdits(draft.changes, draft.add, current, protectedIds)}),
+    prepare: prepareArticleBackup, dirty,
+  });
   $('save').onclick = () => save();
   $('form').hidden = false;
   status(correcting ? 'Сверь свой черновик с текущим текстом статьи и отправь исправленную версию.' :
