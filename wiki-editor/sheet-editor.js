@@ -1,6 +1,6 @@
-import {normalizeUrl} from '../js/reader.js?v=271';
-import {parseSheet, sheetImages, sheetText, SHEET_TEMPLATE, ZW} from '../js/sheet-parser.js?v=271';
-import {renderSheetCard, sheetAliases} from '../js/sheet-card.js?v=271';
+import {normalizeUrl} from '../js/reader.js?v=272';
+import {parseSheet, sheetImages, sheetText, SHEET_TEMPLATE, ZW} from '../js/sheet-parser.js?v=272';
+import {renderSheetCard, sheetAliases} from '../js/sheet-card.js?v=272';
 
 const $ = id => document.getElementById(id);
 const shortFields = new Set(['displayName', 'race', 'role']);

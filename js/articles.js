@@ -5,8 +5,8 @@
    кнопки «Справочник» на карте — убраны: статьи в библиотеке планшета и в
    «Материалах» окон (перенос планшета, шаг 5).
    ============================================================ */
-import { setModalArticle, isArticleOpen, openIframeModal } from './modal.js?v=271';
-import { openRecord } from './open-record.js?v=271';
+import { setModalArticle, isArticleOpen, openIframeModal } from './modal.js?v=272';
+import { openRecord } from './open-record.js?v=272';
 
 export const REF_ARTICLES = {
   phenom: 'https://teletype.in/@greyspirit/4tRzyNaVfEQ#fvQz',

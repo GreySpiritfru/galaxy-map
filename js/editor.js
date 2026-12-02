@@ -18,13 +18,14 @@
    он НЕ является (адрес можно переписать руками): право на правку проверяет
    бот при получении данных, по своей таблице привязок на сервере.
    ============================================================ */
-import { modalContent, escapeHtml, openIframeModal, openModal } from './modal.js?v=271';
-import { whenRegistryReady } from './open-record.js?v=271';
-import { mirrorOf } from './reader.js?v=271';
-import { openMapArticle, openMapSheet, packWikiRequest } from './wiki-editor-entry.js?v=271';
+import { modalContent, escapeHtml, openIframeModal, openModal } from './modal.js?v=272';
+import { whenRegistryReady } from './open-record.js?v=272';
+import { mirrorOf } from './reader.js?v=272';
+import { captureWikiGasConfig, openMapArticle, openMapSheet, packWikiRequest } from './wiki-editor-entry.js?v=272';
 
 const params = new URLSearchParams(location.search);
 const EDIT_MODE = params.get('edit') === '1';
+if (EDIT_MODE) captureWikiGasConfig();
 const MINE = new Set((params.get('mine') || '').split(',').map(s => s.trim()).filter(Boolean));
 // `mine=*` бот ставит владельцу группы — ему можно править всё.
 const ALL = MINE.has('*');

@@ -1,19 +1,52 @@
+export function captureWikiGasConfig() {
+  try {
+    const raw = new URLSearchParams(location.hash.slice(1)).get('gas') ||
+      sessionStorage.getItem('wiki-gas-config');
+    if (!raw || !/^[A-Za-z0-9_-]+$/.test(raw)) return null;
+    const {u, t} = JSON.parse(atob(raw.replaceAll('-', '+').replaceAll('_', '/')));
+    if (typeof u !== 'string' || !/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u) ||
+        typeof t !== 'string' || !/^\d+\.[0-9a-f]{64}$/.test(t)) return null;
+    try { sessionStorage.setItem('wiki-gas-config', raw); } catch { /* The fragment still works. */ }
+    return {u, t, raw};
+  } catch {
+    return null;
+  }
+}
+
 // A map reply-keyboard launch can submit the first packet in the same WebView.
 export function mapArticleUrl(article, module = '') {
   return mapDraftUrl({article, module}, [article, module]);
 }
 
+function mapDraftStorage(scope, keyParts) {
+  return {
+    storage: /^[a-f0-9]{32}$/.test(scope) ? localStorage : sessionStorage,
+    key: 'wiki-map-draft:' + JSON.stringify([scope, ...keyParts]),
+  };
+}
+
+export function restartMapWikiDraft() {
+  const url = new URL(location.href);
+  const params = url.searchParams;
+  const character = params.get('character');
+  const parts = character ? ['character', character] : [params.get('article') || '', params.get('module') || ''];
+  const {storage, key} = mapDraftStorage(params.get('draftScope') || '', parts);
+  const run = newRun();
+  storage.setItem(key, run);
+  params.set('run', run);
+  location.replace(url.href);
+}
+
 function mapDraftUrl(selection, keyParts) {
   const url = new URL('wiki-editor/', location.href);
   const scope = new URLSearchParams(location.search).get('draftScope') || '';
-  const key = 'wiki-map-draft:' + JSON.stringify([scope, ...keyParts]);
   let run;
   try {
-    const storage = /^[a-f0-9]{32}$/.test(scope) ? localStorage : sessionStorage;
+    const {storage, key} = mapDraftStorage(scope, keyParts);
     run = storage.getItem(key);
     const draft = JSON.parse(localStorage.getItem('wiki-editor:' + run) || 'null');
     if (!/^[a-f0-9]{24}$/.test(run || '') || !draft || draft.packets ||
-        Object.entries(selection).some(([field, value]) => draft[field] !== value)) {
+        (!draft.gasPacket && Object.entries(selection).some(([field, value]) => draft[field] !== value))) {
       run = newRun();
       storage.setItem(key, run);
     }
@@ -21,6 +54,9 @@ function mapDraftUrl(selection, keyParts) {
     run = newRun();
   }
   url.search = new URLSearchParams({run, from:'map', ...selection});
+  if (/^[a-f0-9]{32}$/.test(scope)) url.searchParams.set('draftScope', scope);
+  const gas = captureWikiGasConfig();
+  if (gas) url.hash = 'gas=' + gas.raw;
   return url.href;
 }
 

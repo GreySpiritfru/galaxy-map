@@ -1,6 +1,6 @@
-import {build} from '../js/reader.js?v=271';
-import {resolveModule} from '../js/records.js?v=271';
-import {hashWikiBytes, packWikiRequest} from '../js/wiki-editor-entry.js?v=271';
+import {build} from '../js/reader.js?v=272';
+import {resolveModule} from '../js/records.js?v=272';
+import {captureWikiGasConfig, hashWikiBytes, packWikiRequest, restartMapWikiDraft} from '../js/wiki-editor-entry.js?v=272';
 
 const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -8,6 +8,7 @@ const run = params.get('run') || '';
 const key = 'wiki-editor:' + run;
 const tg = window.Telegram?.WebApp;
 const encoder = new TextEncoder();
+const gas = captureWikiGasConfig();
 const writable = new Set(['p', 'blockquote', 'ul', 'ol', 'figure']);
 let draft, catalog, modules, wikiConfig, current, protectedIds, busy = false;
 const live = /^[a-f0-9]{24}$/.test(run) && tg?.platform && tg.platform !== 'unknown';
@@ -197,27 +198,79 @@ function send(i) {
   if (encoder.encode(packet).length > 4096) throw Error('Часть слишком велика для Telegram.');
   tg.sendData(packet);
 }
-function transfer(i) {
+function transfer(i, notice = '') {
   $('form').hidden = true;
   const n = draft?.packets?.length;
   if (!n || !Number.isInteger(i) || i < 1 || i > n) throw Error('Черновик для передачи не найден на этом устройстве.');
-  status('Передача правки · часть ' + i + ' из ' + n);
+  status(notice || 'Передача правки · часть ' + i + ' из ' + n);
   const retry = $('resend');
   retry.hidden = false;
   retry.onclick = () => { try { send(i); } catch (e) { status(e.message); } };
   if (!params.has('manual')) retry.click();
 }
+async function uploadDraft(raw, size, hash) {
+  if (size > 262144) throw Error('Черновик превышает 256 КБ.');
+  const id = run + '_' + hash.slice(0, 12);
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 25000);
+  try {
+    const resp = await fetch(gas.u, {
+      method: 'POST',
+      headers: {'Content-Type': 'text/plain;charset=UTF-8'},
+      body: JSON.stringify({action: 'put', ticket: gas.t, id, sha256: hash, body: raw}),
+      redirect: 'follow',
+      cache: 'no-store',
+      signal: controller.signal,
+    });
+    const data = await resp.json();
+    if (!resp.ok || data?.ok !== true || data.sha256 !== hash || data.bytes !== size || data.id !== id) {
+      throw Error('Хранилище не подтвердило отправку черновика.');
+    }
+    const packet = JSON.stringify({t: 'wiki_article_gas', run, id, hash, bytes: size});
+    if (encoder.encode(packet).length > 4096) throw Error('Квитанция слишком велика для Telegram.');
+    return packet;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
 async function save(buildRequest = request) {
-  if (busy) return;
+  if (busy || $('form').inert) return;
   busy = true;
+  $('form').inert = true;
+  $('new-draft').disabled = true;
   try {
     if (!live) throw Error(draft.character ? 'Открой редактор кнопкой карты в личке Картографа.'
       : 'Открой /wiki_editor в личке Картографа для отправки.');
-    draft.packets = (await packWikiRequest(await buildRequest(), run)).map(packet => JSON.stringify(packet));
+    const req = await buildRequest();
+    const raw = JSON.stringify(req);
+    const bytes = encoder.encode(raw);
+    let notice = '';
+    if (gas && bytes.length > 2800) {
+      status('Отправляю черновик…');
+      let packet;
+      try {
+        packet = await uploadDraft(raw, bytes.length, await hashWikiBytes(bytes));
+      } catch {
+        notice = 'Быстрая отправка не сработала — передаю частями через Telegram…';
+        status(notice);
+      }
+      if (packet) {
+        draft.gasPacket = packet;
+        if (!store()) return;
+        tg.sendData(draft.gasPacket);
+        return;
+      }
+    }
+    delete draft.gasPacket;
+    draft.packets = (await packWikiRequest(req, run)).map(packet => JSON.stringify(packet));
     if (!store()) { delete draft.packets; return; }
-    transfer(1);
+    transfer(1, notice);
   } catch (e) { status(e.message); $('status').scrollIntoView(); }
-  finally { busy = false; }
+  finally {
+    $('form').inert = false;
+    $('new-draft').disabled = false;
+    busy = false;
+  }
 }
 async function start() {
   tg?.ready(); tg?.expand();
@@ -230,11 +283,18 @@ async function start() {
   const correcting = revise && draft && draft.revise !== revise;
   if (correcting) {
     delete draft.packets;
+    delete draft.gasPacket;
     draft.revise = revise;
   }
   if (params.has('part') || draft?.packets) return transfer(Number(params.get('part') || 1));
+  if (params.get('from') === 'map' && draft?.gasPacket) {
+    $('new-draft').hidden = false;
+    $('new-draft').onclick = () => {
+      try { restartMapWikiDraft(); } catch { status('Не удалось начать новый черновик на этом устройстве.'); }
+    };
+  }
   if (params.has('character') || draft?.character) {
-    const {openSheetEditor} = await import('./sheet-editor.js?v=7');
+    const {openSheetEditor} = await import('./sheet-editor.js?v=8');
     const character = params.get('character') || draft.character;
     await openSheetEditor({character, draft, get, live, correcting,
       store(next) { draft = next; return store(); }, send: save, status});
@@ -271,9 +331,9 @@ async function start() {
   $('article').onchange = async () => {
     const id = $('article').value;
     if (dirty() && !confirm('Перейти к другой статье и сбросить эти изменения?')) { $('article').value = draft.article; return; }
-    $('article').disabled = true;
+    $('form').inert = true;
     try { await openArticle(id); } catch (e) { status(e.message); $('article').value = draft.article; }
-    finally { $('article').disabled = false; }
+    finally { $('form').inert = false; }
   };
   $('module').onchange = () => {
     if (dirty() && !confirm('Открыть другой раздел и сбросить эти изменения?')) { $('module').value = draft.module; return; }
