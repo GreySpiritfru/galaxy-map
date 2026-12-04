@@ -1,7 +1,7 @@
-import {C,el,MAP_SVG,storyFilterButton,filterName,load,fontLink,chipList,chipLabel,FILTER_SVG,searchAll,mentionsOf,row,rows,KIND,viewKind} from './common.js?v=49';
-import {inChip} from './filters.js?v=49';
-import {createHistory} from './history.js?v=49';
-import {sectionMenu,toggleSection,currentSection} from './home.js?v=49';
+import {C,el,MAP_SVG,storyFilterButton,filterName,load,fontLink,chipList,chipLabel,FILTER_SVG,searchAll,mentionsOf,row,rows,KIND,viewKind} from './common.js?v=50';
+import {inChip} from './filters.js?v=50';
+import {createHistory} from './history.js?v=50';
+import {sectionMenu,toggleSection,currentSection} from './home.js?v=50';
 const HELP_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.4 2.3c-.7.3-1 .8-1 1.5v.5"/><circle class="dot" cx="12" cy="16.8" r=".6"/></svg>';
 const LENS = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15.5 15.5 21 21" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
 
@@ -14,7 +14,7 @@ const LENS = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"
    С v=227 шторка и поиск открываются и над картой (js/planshet.js, .over-map): onShip/shipIcon — первый пункт
    шторки «Схема корабля Феном»; onLeave — перейти в «Ноды», когда показать надо ленту (раздел, новость из поиска).
    tools — кнопка вида в ряду сюжетов (v=229: на карте «Меньше подписей», в «Нодах» «Граф связей»; js/planshet.js). */
-export function makeShell({root, renderMain, onChange = () => {}, onHelp, onTour, onShip, shipIcon, onLeave = () => {}, tools, onMenuOpen, onMenuClose, lazyMain = false}) {
+export function makeShell({root, renderMain, onChange = () => {}, onHelp, onTour, onShip, shipIcon, playerActions, onLeave = () => {}, tools, onMenuOpen, onMenuClose, lazyMain = false}) {
   const state = {chip: 'all', stack: [], kind: 'all', q: ''};
   // Обычное текстовое поле: у type="search" Android рисует свой ✕ рядом с нашим (было два крестика).
   const input = el('input', {type: 'text', inputmode: 'search', enterkeyhint: 'search', placeholder: 'Поиск по Феному', 'aria-label': 'Поиск', autocomplete: 'off'});
@@ -110,9 +110,27 @@ export function makeShell({root, renderMain, onChange = () => {}, onHelp, onTour
       sectionMenu(state, pick),
       el('div', {class: 'p-menu-row'}, onShip ? shipButton() : null, tools ? tools() : null, storySelect(),
         onHelp ? el('button', {class: 'p-mini', 'aria-label': 'Как пользоваться картой', onclick() { closeMenu(); onHelp(); }}, icon(HELP_SVG), el('span', {}, 'Обучение')) : null),
+      playerMenu(),
     ].filter(Boolean));
   }
   const icon = svg => { const n = el('span', {class: 'p-mini-icon', 'aria-hidden': 'true'}); n.innerHTML = svg; return n; };
+  function playerMenu() {
+    const buttons = [];
+    const action = (label, svg, run) => el('button', {class: 'p-mini', type: 'button', onclick() {
+      closeMenu();
+      run();
+    }}, icon(svg), el('span', {}, label));
+    if (playerActions?.hasPosts()) {
+      buttons.push(action('Посты', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v14H6zM14 3v5h4M9 12h6m-6 4h6"/></svg>', playerActions.onPosts));
+    }
+    if (playerActions?.hasEditor()) {
+      buttons.push(action('Редактор', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 20 1-5L16 4a2.1 2.1 0 0 1 3 3L8 18zm10-14 3 3"/></svg>', playerActions.onEditor));
+    }
+    if (!buttons.length) return null;
+    return el('div', {class: 'p-menu-player'},
+      el('div', {class: 'p-menu-player-title'}, 'Игроку'),
+      el('div', {class: 'p-menu-player-row'}, buttons));
+  }
   // Фильтр по сюжету — выпадающий список (v=230). Видна подпись выбранного, сам <select> — прозрачный поверх кнопки.
   function storySelect() {
     // v=258: список — общий с фильтром новостей (storyOptions: идущие, потом «Архив»); выбранный — цветом сюжета.
@@ -131,7 +149,7 @@ export function makeShell({root, renderMain, onChange = () => {}, onHelp, onTour
      обратно на кнопку, которой открывали («Феном ▴»), если фокус был внутри шторки. На касаниях не видно. */
   let menuOpener = null;
   function openMenu() {
-    if (!C.records) return;
+    if (!C?.records) return;
     hideSearch(true);
     renderMenu();
     menuOpener = document.activeElement;
@@ -152,8 +170,9 @@ export function makeShell({root, renderMain, onChange = () => {}, onHelp, onTour
     if (menu.hidden || closing) return;
     const inside = menu.contains(document.activeElement);
     const finish = later => {
+      const restoreFocus = inside && (menu.contains(document.activeElement) || document.activeElement === document.body);
       menu.hidden = true;
-      if (inside && menuOpener?.isConnected) menuOpener.focus({preventScroll: true});
+      if (restoreFocus && menuOpener?.isConnected) menuOpener.focus({preventScroll: true});
       if (later || !quiet) onChange();
     };
     const anim = onMenuClose?.(menu);

@@ -11,12 +11,12 @@
    .over-map), шторка — над прозрачной подложкой (тап мимо — закрыть), поиск — своим экраном, как в «Нодах».
    Закрыли и то и другое — поверхность снова прячется. Раздел из шторки и новость из поиска — в «Ноды».
    ============================================================ */
-import { loadMirrorDoc } from './reader.js?v=272';
+import { loadMirrorDoc } from './reader.js?v=273';
 
 const root = document.getElementById('planshet');
 const dock = document.getElementById('controls');
 // Версия модулей planshet/ — та же, что ?v= в их импортах и у planshet.css.
-const PV = 49;
+const PV = 50;
 let shell = null, loading = null;
 // nodesOn — планшет показан режимом «Ноды» (showPlanshet); over — открыт над картой шторкой или поиском.
 let nodesOn = false, over = false;
@@ -26,6 +26,10 @@ let nodesOn = false, over = false;
    раз. Карта не успела/не смогла — через 8 с планшет качает всё сам (planshet/model.js). */
 let giveData;
 const mapData = new Promise(resolve => { giveData = resolve; });
+let playerActions;
+export function setPlanshetPlayer(actions) { playerActions = actions; }
+document.addEventListener('reader-state-change', () => shell?.refreshMenu());
+
 export function setPlanshetData(data) { giveData(data); }
 const dataOrTimeout = () => Promise.race([mapData, new Promise(resolve => setTimeout(() => resolve({}), 8000))]);
 
@@ -168,6 +172,7 @@ function ensure() {
         shipIcon: () => window.__mapShipIcon?.() || Promise.resolve(null),
         onLeave: () => nodesOn ? null : window.__mapToPlanshet?.(),
         tools: viewTools,
+        playerActions,
         lazyMain: true,
         onMenuOpen: growMenu,
         onMenuClose: shrinkMenu,
@@ -193,12 +198,12 @@ export const isPlanshetShown = () => !!root && !root.hidden;
 export const planshetSurface = () => root;
 
 // Шторка «Феном ▴» и поиск — после загрузки данных (до неё разделам нечего показать). Не в «Нодах» — над картой.
-let menuWaiting = false;   // первая загрузка: повторный тап не встаёт в очередь (ночной аудит, п.9)
+let menuWaiting = false, menuReady = false;   // первая загрузка: повторный тап не встаёт в очередь (ночной аудит, п.9)
 export async function togglePlanshetMenu() {
-  if (!shell) {
+  if (!menuReady) {
     if (menuWaiting) return;
     menuWaiting = true;
-    try { await ensure(); await shell.ready; } finally { menuWaiting = false; }
+    try { const s = await ensure(); await s.ready; menuReady = true; } finally { menuWaiting = false; }
   }
   fit();
   if (!nodesOn) over = true;

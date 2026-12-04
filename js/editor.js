@@ -18,10 +18,10 @@
    он НЕ является (адрес можно переписать руками): право на правку проверяет
    бот при получении данных, по своей таблице привязок на сервере.
    ============================================================ */
-import { modalContent, escapeHtml, openIframeModal, openModal } from './modal.js?v=272';
-import { whenRegistryReady } from './open-record.js?v=272';
-import { mirrorOf } from './reader.js?v=272';
-import { captureWikiGasConfig, openMapArticle, openMapSheet, packWikiRequest } from './wiki-editor-entry.js?v=272';
+import { modalContent, escapeHtml, openIframeModal, openModal } from './modal.js?v=273';
+import { whenRegistryReady } from './open-record.js?v=273';
+import { mirrorOf } from './reader.js?v=273';
+import { captureWikiGasConfig, openMapArticle, openMapSheet, packWikiRequest } from './wiki-editor-entry.js?v=273';
 
 const params = new URLSearchParams(location.search);
 const EDIT_MODE = params.get('edit') === '1';
@@ -84,14 +84,10 @@ function ownMarkers() {
    через initEditor — editor.js сам ничего не открывает на карте и не двигает. */
 let hooks = null;
 
+export const isEditMode = () => EDIT_MODE;
+
 export function initEditor(h) {
   hooks = h;
-  const fab = document.getElementById('editorFab');
-  if (fab && EDIT_MODE) {
-    fab.textContent = '✏️ Редактор';
-    fab.hidden = false;
-    fab.addEventListener('click', showEditorList);
-  }
 }
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);

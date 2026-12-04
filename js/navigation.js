@@ -39,14 +39,15 @@
    + записи стопки; по ней, как и раньше, — History API, фокус и ✕/↩.
    Временные слои (Flappy, обучение, статья в модале) — по-прежнему по DOM.
    ============================================================ */
-import { closeModal, isArticleOpen } from './modal.js?v=272';
-import { closeSystem, isSystemOpen, isSystemLoreOpen, showSystemMap, getOpenSystem } from './system-view.js?v=272';
-import { closePhenom, isPhenomOpen } from './phenom.js?v=272';
-import { closeStory, isStoryOpen } from './stories.js?v=272';
-import { closeCharacter, isCharacterOpen } from './characters.js?v=272';
-import { closeTour, isTourOpen } from './tour.js?v=272';
-import { isViewerOpen, closeViewer } from './viewer.js?v=272';
-import { planshetDepth, planshetBack } from './planshet.js?v=272';
+import { closeModal, isArticleOpen } from './modal.js?v=273';
+import { closeSystem, isSystemOpen, isSystemLoreOpen, showSystemMap, getOpenSystem } from './system-view.js?v=273';
+import { closePhenom, isPhenomOpen } from './phenom.js?v=273';
+import { closeStory, isStoryOpen } from './stories.js?v=273';
+import { closeCharacter, isCharacterOpen } from './characters.js?v=273';
+import { closeTour, isTourOpen } from './tour.js?v=273';
+import { isViewerOpen, closeViewer } from './viewer.js?v=273';
+import { isPostsReaderOpen, closePostsReader } from './posts-reader.js?v=273';
+import { planshetDepth, planshetBack } from './planshet.js?v=273';
 
 /* Мини-игра (js/flappy.js, v=195) — модуль грузится только по нажатию, поэтому
    отсюда его не импортируем: смотрим на класс слоя, закрываем событием. */
@@ -89,6 +90,7 @@ export function noteRecord(id, layer, opts) {
 
 // Слой закрыт — его записей больше нет (синхронно: «закрыть и тут же открыть
 // другое» в одном клике не должно оставить старые записи под новыми).
+document.addEventListener('reader-change', () => scheduleSync());
 document.addEventListener('viewer-change', () => scheduleSync());
 /* Планшет («Ноды», js/planshet.js, с 02.11.2026 — прямо в карте): шторка разделов, поиск, своя
    карточка/новость — свои шаги «назад». Он ниже окон карты: закрывается, когда их уже нет. */
@@ -123,6 +125,7 @@ function transientDepth() {
   // закрывают сначала его, а не окно, которое тур открыл под собой.
   if (isTourOpen()) d++;
   if (isArticleOpen()) d++;
+  if (isPostsReaderOpen()) d++;
   return d;
 }
 
@@ -155,6 +158,7 @@ function closeTop() {
   if (isFlappyOpen()) { closeFlappy(); return true; }
   if (isTourOpen()) { closeTour(); return true; }
   if (isArticleOpen()) { if (isSystemLoreOpen()) showSystemMap(); else closeModal(); return true; }
+  if (isPostsReaderOpen()) { closePostsReader(); return true; }
   syncScreens();
   const top = screens[screens.length - 1];
   if (!top) return !!planshetBack();
@@ -249,7 +253,7 @@ window.addEventListener('popstate', () => {
    closeTop() уже знает приоритет между всеми слоями разом, дублировать эту
    логику в articles.js/characters.js/phenom.js/stories.js незачем (было —
    каждый вручную проверял isArticleOpen() перед тем, как закрыть себя). */
-['charToolbarClose', 'phenomClose', 'storyClose'].forEach(id => {
+['charToolbarClose', 'phenomClose', 'storyClose', 'readerCloseBtn'].forEach(id => {
   document.getElementById(id).addEventListener('click', closeTop);
 });
 
@@ -273,6 +277,7 @@ function topCloseButton() {
   if (isFlappyOpen()) return flappyEl.querySelector('.flappy-close');
   if (isTourOpen()) return visibleBtn(document.querySelector('#tourOverlay button'));
   if (isArticleOpen()) return visibleBtn(document.getElementById('systemBack')) || visibleBtn(document.getElementById('modalClose'));
+  if (isPostsReaderOpen()) return document.getElementById('readerCloseBtn');
   if (isCharacterOpen()) return document.getElementById('charToolbarClose');
   if (isStoryOpen()) return document.getElementById('storyClose');
   if (isPhenomOpen()) return document.getElementById('phenomClose');
@@ -368,7 +373,7 @@ function scheduleSync() {
 // даёт один sync(), а не два, и если итоговая глубина не изменилась —
 // история вообще не трогается.
 const observer = new MutationObserver(scheduleSync);
-['modalBackdrop', 'systemOverlay', 'phenomOverlay', 'storyOverlay', 'charOverlay', 'tourOverlay', 'flappyOverlay'].forEach(id => {
+['modalBackdrop', 'systemOverlay', 'phenomOverlay', 'storyOverlay', 'charOverlay', 'tourOverlay', 'flappyOverlay', 'postsReaderOverlay'].forEach(id => {
   observer.observe(document.getElementById(id), { attributes: true, attributeFilter: ['class'] });
 });
 

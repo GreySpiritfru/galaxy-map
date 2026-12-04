@@ -597,7 +597,7 @@ body:has(.modal-backdrop.open, .phenom-overlay.open, .system-overlay.open) .edit
 body:has(.modal-backdrop.open, .phenom-overlay.open, .system-overlay.open) .editor-toast { display: none; }
 /* Панель карты под окнами тоже не нужна (v=202): сквозь полупрозрачные края
    окна её подписи ложились под текст (альбомная ориентация, подсказка «?»). */
-body:has(.modal-backdrop.open, .phenom-overlay.open, .system-overlay.open, .flappy-overlay.open) .map-dock { visibility: hidden; }
+body:has(.modal-backdrop.open, .phenom-overlay.open, .system-overlay.open, .flappy-overlay.open, .posts-reader-overlay.open) .map-dock { visibility: hidden; }
 
 .editor-toast {
   position: absolute;
@@ -3812,3 +3812,138 @@ mark.find-hit.find-cur { animation: findFlash 2.2s ease-out; }
 .node-news-item.said summary span { color: #ff9a9a; }
 .node-news-item p { margin: 0 12px 10px; font-size: 16px; line-height: 1.5; }
 .node-news-item p.node-news-where { color: #9a9aa8; font-size: 14px; }
+
+.posts-reader-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 260;
+  display: none;
+  flex-direction: column;
+  padding-top: var(--safe-top);
+  background: #0b0b10;
+  color: #ececf2;
+}
+.posts-reader-overlay.open { display: flex; }
+.posts-reader-overlay[role="dialog"] [hidden] { display: none; }
+.reader-header {
+  flex: none;
+  background: #12121b;
+  border-bottom: 1px solid rgba(255,255,255,0.08);
+}
+.reader-toolbar, .reader-topics, .reader-confirm, .reader-column {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 720px;
+  margin-inline: auto;
+  padding-inline: clamp(5px, 2vw, 12px);
+}
+.reader-toolbar, .reader-confirm {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-block: 4px;
+}
+.reader-heading {
+  flex: 1;
+  min-width: 0;
+  padding-inline: 5px;
+  overflow-wrap: anywhere;
+}
+.reader-heading h1 { margin: 0; font: 700 22px/1.2 Tektur, sans-serif; }
+#readerStatus { color: #9a9aa8; font-size: 13px; font-variant-numeric: tabular-nums; }
+.posts-reader-overlay .reader-button {
+  min-width: 48px;
+  min-height: 48px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 8px;
+  color: inherit;
+  background: rgba(255,255,255,0.04);
+  font: inherit;
+  cursor: pointer;
+}
+.posts-reader-overlay .reader-button:focus-visible, .reader-feed:focus-visible {
+  outline: 2px solid #AFEEEE;
+  outline-offset: -2px;
+}
+.posts-reader-overlay .reader-button:disabled { color: #9a9aa8; cursor: default; }
+.posts-reader-overlay .reader-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  background: transparent;
+}
+.posts-reader-overlay svg {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.reader-confirm {
+  flex-wrap: wrap;
+  border-top: 1px solid rgba(255,255,255,0.08);
+}
+.reader-confirm span { flex: 1 1 120px; }
+.reader-topics {
+  display: grid;
+  grid-template-columns: minmax(0, .8fr) minmax(0, 1fr) minmax(0, 1.1fr);
+  gap: 4px;
+  padding-block: 4px 6px;
+}
+.reader-topics .reader-button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 3px 1px;
+  overflow-wrap: anywhere;
+  background: transparent;
+  font-size: 14px;
+}
+.reader-topics .reader-button[aria-selected="true"] {
+  color: #AFEEEE;
+  background: rgba(175,238,238,0.15);
+  box-shadow: inset 0 0 0 1px rgba(175,238,238,0.3);
+  border-radius: 10px;
+}
+.reader-topic-count { font-size: 12px; font-variant-numeric: tabular-nums; }
+.reader-topic-count:empty { display: none; }
+.reader-feed { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.reader-column { padding-top: 8px; padding-bottom: calc(12px + var(--safe-bottom)); }
+.reader-posts { display: grid; gap: 8px; }
+.reader-post {
+  padding: 12px;
+  border: 1px solid rgba(255,255,255,0.08);
+  border-radius: 14px;
+  background: rgba(255,255,255,0.04);
+}
+.reader-post-meta, .reader-media {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  color: #9a9aa8;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.reader-post-meta strong { color: #ececf2; font-size: 15px; }
+.reader-post-meta .reader-anonymous { color: #9a9aa8; }
+.reader-post-text {
+  margin-top: 6px;
+  font-size: 16px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.reader-media { margin-top: 8px; }
+.reader-footer { display: grid; justify-items: center; gap: 8px; padding-block: 8px; text-align: center; }
+.reader-footer:empty { display: none; }
+.reader-message { margin: 0; color: #9a9aa8; line-height: 1.5; }

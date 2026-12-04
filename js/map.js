@@ -1,26 +1,29 @@
 /* ============================================================
    Загрузка и инициализация карты галактики
    ============================================================ */
-import { createPanZoom, prefersReducedMotion } from './panzoom.js?v=272';
-import { closeModal } from './modal.js?v=272';
-import { openSystem, slugify, closeSystem, isSystemOpen, getOpenSystem, setSystemDecorator, setSystemTabs, setSystemPickHandler, trySystemPick, isSystemPicking } from './system-view.js?v=272';
-import { openWorldWindow, setSubmapCharacters, closePhenom, isPhenomOpen, setSubmapPickHandler, openSubmapView, focusSubmap, focusSubmapChar, setSubmapRecordHandler } from './phenom.js?v=272';
-import { initEditor, canEdit, showNodeEditor, applyPendingEdits, showPendingToast } from './editor.js?v=272';
-import { openStory, setCharacterNavigator, closeStory, isStoryOpen } from './stories.js?v=272';
-import { openCharacter, closeCharacter } from './characters.js?v=272';
-import { buildNodes, layoutNodes, layoutGraphView, siblingLinks, WIDE_ASPECT } from './graph.js?v=272';
-import { markerEl } from './node-window.js?v=272';
-import { registerTourHooks, startTour, tourSeen } from './tour.js?v=272';
-import { hideSplash } from './splash.js?v=272';
-import { fetchT, showLoadError } from './net.js?v=272';
-import { noteRecord, setRestorer } from './navigation.js?v=272';
-import { buildRecords, resolveAddress } from './records.js?v=272';
-import { setRegistry, setRecordOpener, openRecord, getRegistry } from './open-record.js?v=272';
-import { decodeAddress } from './address.js?v=272';
-import { findInRecord } from './find-in-text.js?v=272';
-import { showPlanshet, isPlanshetShown, planshetSurface, togglePlanshetMenu, openPlanshetSearch, setPlanshetData, warmPlanshet } from './planshet.js?v=272';
-import { REF_ARTICLES } from './articles.js?v=272';
-import { LOCAL_ARTICLES } from './reader.js?v=272';
+import { createPanZoom, prefersReducedMotion } from './panzoom.js?v=273';
+import { closeModal } from './modal.js?v=273';
+import { openSystem, slugify, closeSystem, isSystemOpen, getOpenSystem, setSystemDecorator, setSystemTabs, setSystemPickHandler, trySystemPick, isSystemPicking } from './system-view.js?v=273';
+import { openWorldWindow, setSubmapCharacters, closePhenom, isPhenomOpen, setSubmapPickHandler, openSubmapView, focusSubmap, focusSubmapChar, setSubmapRecordHandler } from './phenom.js?v=273';
+import { initEditor, isEditMode, showEditorList, canEdit, showNodeEditor, applyPendingEdits, showPendingToast } from './editor.js?v=273';
+import { openStory, setCharacterNavigator, closeStory, isStoryOpen } from './stories.js?v=273';
+import { openCharacter, closeCharacter } from './characters.js?v=273';
+import { buildNodes, layoutNodes, layoutGraphView, siblingLinks, WIDE_ASPECT } from './graph.js?v=273';
+import { markerEl } from './node-window.js?v=273';
+import { registerTourHooks, startTour, tourSeen } from './tour.js?v=273';
+import { hideSplash } from './splash.js?v=273';
+import { fetchT, showLoadError } from './net.js?v=273';
+import { noteRecord, setRestorer } from './navigation.js?v=273';
+import { buildRecords, resolveAddress } from './records.js?v=273';
+import { setRegistry, setRecordOpener, openRecord, getRegistry } from './open-record.js?v=273';
+import { decodeAddress } from './address.js?v=273';
+import { findInRecord } from './find-in-text.js?v=273';
+import { setPlanshetPlayer, showPlanshet, isPlanshetShown, planshetSurface, togglePlanshetMenu, openPlanshetSearch, setPlanshetData, warmPlanshet } from './planshet.js?v=273';
+import { REF_ARTICLES } from './articles.js?v=273';
+import { LOCAL_ARTICLES } from './reader.js?v=273';
+import { hasReaderSession, openPostsReader } from './posts-reader.js?v=273';
+
+setPlanshetPlayer({hasPosts: hasReaderSession, onPosts: openPostsReader, hasEditor: isEditMode, onEditor: showEditorList});
 
 const SVG_PATH = 'map.svg';
 
@@ -182,7 +185,7 @@ function finishMapPick(p) {
 
   // Замер кадра на живом устройстве — только с ?fps=1 в адресе (js/fps.js).
   if (new URLSearchParams(location.search).has('fps')) {
-    import('./fps.js?v=272').then(m => m.startFpsMeter(svg)).catch(() => {});
+    import('./fps.js?v=273').then(m => m.startFpsMeter(svg)).catch(() => {});
   }
 
   /* Декоративный "космос" для маски — вместо плоской заливки одним цветом.

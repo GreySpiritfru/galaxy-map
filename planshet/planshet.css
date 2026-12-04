@@ -1,4 +1,4 @@
-@import url('picker.css?v=49');   /* свой список фильтра (planshet/picker.js) — версия = PV */
+@import url('picker.css?v=50');   /* свой список фильтра (planshet/picker.js) — версия = PV */
 /* ============================================================
    Планшет (режим «Ноды») — стили. С 02.11.2026 (v=219) планшет живёт прямо в карте, в #planshet
    (js/planshet.js), а не страницей во фрейме: все правила — внутри #planshet, чтобы не смешиваться со
@@ -613,3 +613,28 @@ body.planshet-on #planshet .p-menu-body { background: rgba(12,12,18,0.97); }
 #planshet .acc-tab > .acc-map::before { content: ''; position: absolute; left: 0; top: 14px; bottom: 14px; width: 1px; background: rgba(255,255,255,0.5); }
 #planshet .acc-tab > .acc-map svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 #planshet .acc-open:active, #planshet .acc-tab > .acc-map:active { background: rgba(255,255,255,0.08); }
+
+#planshet .p-menu-player {
+  margin-top: 4px;
+  padding: 4px;
+  border-radius: 14px;
+  background: rgba(255,255,255,0.04);
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,0.08);
+}
+#planshet .p-menu-player-title {
+  padding: 4px 8px 0;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+#planshet .p-menu-player-row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+#planshet .p-menu-player .p-mini {
+  flex-direction: row;
+  gap: 8px;
+  min-width: 48px;
+  min-height: 48px;
+  border: 0;
+  color: #ececf2;
+  font-size: 12px;
+  font-weight: 600;
+}
