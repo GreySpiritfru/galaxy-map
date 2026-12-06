@@ -171,5 +171,15 @@
     "links": [],
     "x": -175,
     "y": -100
+  },
+  {
+    "id": "baza-simbiotov",
+    "title": "База Симбиотов",
+    "description": "",
+    "image": "",
+    "parent": "",
+    "links": [],
+    "x": -175,
+    "y": -100
   }
 ]
