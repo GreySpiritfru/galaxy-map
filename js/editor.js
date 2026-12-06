@@ -18,10 +18,10 @@
    он НЕ является (адрес можно переписать руками): право на правку проверяет
    бот при получении данных, по своей таблице привязок на сервере.
    ============================================================ */
-import { modalContent, escapeHtml, openIframeModal, openModal } from './modal.js?v=273';
-import { whenRegistryReady } from './open-record.js?v=273';
-import { mirrorOf } from './reader.js?v=273';
-import { captureWikiGasConfig, openMapArticle, openMapSheet, packWikiRequest } from './wiki-editor-entry.js?v=273';
+import { modalContent, escapeHtml, openIframeModal, openModal } from './modal.js?v=274';
+import { whenRegistryReady } from './open-record.js?v=274';
+import { mirrorOf } from './reader.js?v=274';
+import { captureWikiGasConfig, openMapArticle, openMapSheet, packWikiRequest } from './wiki-editor-entry.js?v=274';
 
 const params = new URLSearchParams(location.search);
 const EDIT_MODE = params.get('edit') === '1';
@@ -568,11 +568,18 @@ export function showEditorList() {
   const chars = nodes.filter(n => n.kind === 'character' && canEdit(n.id)).sort(byTitle);
   const marks = ownMarkers().sort(byTitle);
   const sections = [['Персонажи', chars]];
-  if (marks.length) sections.push(['Мои маркеры', marks]);
+  const createLabel = ALL ? 'Создать точку' : 'Создать маркер';
+  const createRow = `<button type="button" class="editor-item editor-wiki-item" data-create-node=""
+    data-search="${ALL ? 'создать точку маркер' : 'создать маркер точку'}">${createLabel}</button>`;
+  if (!ALL) {
+    const hint = marks.some(n => n.data.draft === true)
+      ? '<div class="editor-hint">Прежний маркер ещё не подтверждён</div>' : '';
+    sections.push(['Мои маркеры', marks, createRow + hint]);
+  }
   if (canEditNodes()) {
     // Мировые точки — одним списком: делить их на «сюжеты/локации/события»
     // больше незачем, это одна и та же точка с разными галочками (23.09.2026).
-    sections.push(['Точки на карте', nodes.filter(n => n.kind === 'world').sort(byTitle)]);
+    sections.push(['Точки на карте', nodes.filter(n => n.kind === 'world').sort(byTitle), createRow]);
   }
 
   const row = (n) => {
@@ -599,9 +606,10 @@ export function showEditorList() {
       <div class="editor-list-section"><div class="editor-list-title">Статьи вики</div>
         ${articleRow('', '', 'Создать статью')}
         <div data-wiki-list>Загружаю статьи…</div></div>
-      ${sections.filter(([, list]) => list.length).map(([label, list]) => `
+      ${sections.filter(([, list, action]) => list.length || action).map(([label, list, action]) => `
         <div class="editor-list-section">
           <div class="editor-list-title">${label}</div>
+          ${action || ''}
           ${list.map(row).join('')}
         </div>`).join('')}
       <div class="editor-hint" data-no-match hidden>Ничего не найдено</div>
@@ -611,6 +619,7 @@ export function showEditorList() {
   list.addEventListener('click', (e) => {
     const btn = e.target.closest('.editor-item');
     if (btn?.hasAttribute('data-article')) { openArticleRow(btn); return; }
+    if (btn?.hasAttribute('data-create-node')) { showCreateNodeEditor(); return; }
     const node = btn && hooks.graph.get(btn.dataset.id);
     if (!node) return;
     if (node.kind === 'character') hooks.openCharacterEditor(node);
@@ -886,6 +895,18 @@ function resetDelete(form) {
    Кнопки «Изменить описание»/«Сменить картинку» закрывают карту (сохранив
    заодно поля формы), и бот ждёт текст или фото следующим сообщением в личке.
    ============================================================ */
+function nodeProblemOf(set) {
+  if ('title' in set && !set.title) return 'Название не может быть пустым.';
+  const problem = textProblem('world', set, ['title', 'shortTitle', 'code', 'articleUrl', 'recruit'], ['title', 'shortTitle', 'recruit']);
+  if (problem) return problem;
+  if (set.articleUrl && !/^https:\/\/\S+$/i.test(set.articleUrl)) return 'Ссылка на статью должна начинаться с https:// и быть без пробелов.';
+  if (set.color && !/^(#[0-9a-f]{3,8}|rgba?\([\d\s.,%]+\))$/i.test(set.color)) return 'Цвет: например #ffd76a (или пусто — цвет по умолчанию).';
+  return '';
+}
+
+// Игроку — только это; остальное бот у него не примет (PLAYER_FIELDS в player_markers.py).
+const PLAYER_KEYS = ['title', 'color', 'wide', 'parent', 'links', 'x', 'y', 'systemX', 'systemY'];
+
 export function showNodeEditor(node) {
   if (!hooks || !node || node.kind !== 'world' || !canEdit(node.id)) return;
   const full = canEditNodes();
@@ -1085,18 +1106,6 @@ export function showNodeEditor(node) {
     showNodeEditor(node);
   });
 
-  const problemOf = (set) => {
-    if ('title' in set && !set.title) return 'Название не может быть пустым.';
-    const problem = textProblem(node.kind, set, ['title', 'shortTitle', 'code', 'articleUrl', 'recruit'], ['title', 'shortTitle', 'recruit']);
-    if (problem) return problem;
-    if (set.articleUrl && !/^https:\/\/\S+$/i.test(set.articleUrl)) return 'Ссылка на статью должна начинаться с https:// и быть без пробелов.';
-    if (set.color && !/^(#[0-9a-f]{3,8}|rgba?\([\d\s.,%]+\))$/i.test(set.color)) return 'Цвет: например #ffd76a (или пусто — цвет по умолчанию).';
-    return '';
-  };
-
-  // Игроку — только это; остальное бот у него не примет (PLAYER_FIELDS в player_markers.py).
-  const PLAYER_KEYS = ['title', 'color', 'wide', 'parent', 'links', 'x', 'y', 'systemX', 'systemY'];
-
   // next — 'text' / 'image': после полей бот ждёт описание или картинку;
   // 'send' (игрок) — отправить черновик владельцу на подтверждение.
   const submit = (next) => {
@@ -1104,7 +1113,7 @@ export function showNodeEditor(node) {
     if (!full) Object.keys(set).forEach(key => { if (!PLAYER_KEYS.includes(key)) delete set[key]; });
     const hasSet = Object.keys(set).length > 0;
     if (!hasSet && !next) { say('Изменений нет.'); return; }
-    const problem = hasSet ? problemOf(set) : '';
+    const problem = hasSet ? nodeProblemOf(set) : '';
     if (problem) { say(problem, true); return; }
     const payload = hasSet ? {v: 1, t: 'node', id: node.id, set} : {v: 1, t: next, id: node.id};
     if (hasSet && next) payload.next = next;
@@ -1158,6 +1167,169 @@ export function showNodeEditor(node) {
 
   form.addEventListener('submit', (e) => {
     e.preventDefault();
+    submit(null);
+  });
+}
+
+function showCreateNodeEditor() {
+  const full = canEditNodes();
+  const key = 'new:world';
+  if (!drafts.has(key)) drafts.set(key, {kind: 'world', data: {}, draft: fieldsOf('world', {})});
+  const {data, draft} = drafts.get(key);
+  const targets = [...hooks.graph.values()].filter(n => n.kind === 'world');
+  const systems = hooks.systems || [];
+  const noIncoming = new Set();
+  const system = systems.find(s => s.id === draft.parent);
+  const createLabel = full ? 'Создать точку' : 'Создать маркер';
+  const placeTitle = full ? 'Новая точка' : 'Новый маркер';
+  const option = (id, label) =>
+    `<option value="${escapeHtml(id)}"${draft.parent === id ? ' selected' : ''}>${escapeHtml(label)}</option>`;
+  const input = (name, label, max, extra = '') =>
+    `<label class="editor-field">${label}<input name="${name}" maxlength="${max}" value="${escapeHtml(draft[name])}" ${extra}></label>`;
+  const check = (name, label) =>
+    `<label class="editor-check"><input type="checkbox" name="${name}"${draft[name] ? ' checked' : ''}>${label}</label>`;
+
+  openIframeModal('', null);
+  modalContent.innerHTML = `
+    <form class="editor editor-create-node" autocomplete="off">
+      <div class="editor-title">${placeTitle}</div>
+      <fieldset class="editor-section">
+        <legend>Основное</legend>
+        ${input('title', 'Название', TITLE_MAX, 'required')}
+        ${full ? input('shortTitle', 'Короткое название', SHORT_TITLE_MAX) : ''}
+        ${full ? input('code', 'Номер', CODE_MAX) : ''}
+        ${full ? input('articleUrl', 'Ссылка на статью', URL_MAX, 'type="url" placeholder="https://…"') : ''}
+        ${input('color', 'Цвет маркера', COLOR_MAX, 'placeholder="#ffd76a"')}
+        ${check('wide', 'Широкий маркер')}
+        ${full ? [
+          ['story', 'Сюжет'], ['beacon', 'Маяк'], ['completed', 'Завершено'],
+          ['pinned', 'Закрепить'], ['location', 'Локация'], ['alliance', 'Альянс'],
+        ].map(([name, label]) => check(name, label)).join('') : ''}
+      </fieldset>
+      ${full ? `
+      <fieldset class="editor-section">
+        <legend>Набор игроков</legend>
+        <label class="editor-field">Кого ищем
+          <textarea name="recruit" maxlength="${RECRUIT_MAX}" rows="3">${escapeHtml(draft.recruit)}</textarea>
+        </label>
+      </fieldset>` : ''}
+      <fieldset class="editor-section">
+        <legend>Привязка и место</legend>
+        <label class="editor-field">Где находится
+          <select name="parent">
+            ${option('', 'Отдельно на карте')}
+            ${targets.length ? `<optgroup label="Точки на карте">${targets.map(n => option(n.id, nodeLabel(n))).join('')}</optgroup>` : ''}
+            ${systems.length ? `<optgroup label="Системы">${systems.map(s => option(s.id, s.title)).join('')}</optgroup>` : ''}
+          </select>
+        </label>
+        ${system ? `<div class="editor-place">
+          <div>Место в системе: <b>${draft.systemX == null ? 'не указано' : `${draft.systemX}, ${draft.systemY}`}</b></div>
+          <button type="button" class="editor-btn" data-act="pick-system">Указать в системе</button>
+          ${draft.systemX == null ? '' : '<button type="button" class="editor-btn editor-btn--ghost" data-act="clear-system">Убрать место</button>'}
+        </div>` : !draft.parent ? `<div class="editor-place">
+          <div>Карта галактики: <b>${draft.x == null ? 'рядом с Феномом' : `${draft.x}, ${draft.y}`}</b></div>
+          <button type="button" class="editor-btn" data-act="pick-map">Указать на карте</button>
+          ${draft.x == null ? '' : '<button type="button" class="editor-btn editor-btn--ghost" data-act="clear-map">Убрать место</button>'}
+        </div>` : ''}
+        ${!full && draft.parent ? '<div class="editor-hint">Привязка появится на карте после подтверждения</div>' : ''}
+      </fieldset>
+      <fieldset class="editor-section">
+        <legend>Связи</legend>
+        <div class="editor-links">
+          ${targets.map(n => linkChip(n, draft, noIncoming, nodeLabel(n))).join('')}
+        </div>
+      </fieldset>
+      <fieldset class="editor-section">
+        <legend>Описание и ${full ? 'картинка' : 'арт'}</legend>
+        <div class="editor-hint">${full
+          ? 'После создания бот попросит прислать описание или фото в личку'
+          : 'Бот попросит текст или фото в личку. Для подтверждения понадобятся оба'}</div>
+        <div class="editor-place">
+          <button type="button" class="editor-btn" data-act="text">📝 Создать и описание</button>
+          <button type="button" class="editor-btn" data-act="image">🖼 Создать и ${full ? 'картинку' : 'арт'}</button>
+        </div>
+      </fieldset>
+      <div class="editor-status" role="status"></div>
+      <div class="editor-actions">
+        <button type="button" class="editor-btn editor-btn--ghost" data-act="back">Назад</button>
+        <button type="button" class="editor-btn editor-btn--ghost" data-act="reset">Сбросить</button>
+        <button type="submit" class="editor-btn editor-btn--primary">${createLabel}</button>
+      </div>
+    </form>`;
+
+  const form = modalContent.querySelector('form');
+  const {say, report} = statusHelpers(form);
+  wireLinks(form, draft, say, 'связей');
+
+  form.addEventListener('input', ({target: el}) => {
+    if (el.name !== 'links' && el.name !== 'parent' && Object.prototype.hasOwnProperty.call(draft, el.name)) {
+      draft[el.name] = el.type === 'checkbox' ? el.checked : el.value.trim();
+    }
+    syncClosingConfirmation();
+  });
+  form.addEventListener('change', ({target: el}) => {
+    if (el.name === 'parent') {
+      if (draft.parent !== el.value) draft.systemX = draft.systemY = null;
+      draft.parent = el.value;
+      syncClosingConfirmation();
+      showCreateNodeEditor();
+    } else if (el.type === 'checkbox' && el.name !== 'links') {
+      draft[el.name] = el.checked;
+      syncClosingConfirmation();
+    }
+  });
+
+  function submit(next) {
+    const set = changesOf('world', data, draft);
+    if (!draft.title) { say('Название не может быть пустым.', true); return; }
+    if (targets.some(n => normalizeName(n.data.title || n.data.name || n.id) === normalizeName(draft.title))) {
+      say('Точка с таким названием уже есть на карте.', true);
+      return;
+    }
+    if (!full && /@|tg:\/\/|(?:\bt|telegram)\.me\//i.test(draft.title)) {
+      say('В названии не должно быть @имён и ссылок на Telegram.', true);
+      return;
+    }
+    if (set.parent) { delete set.x; delete set.y; }
+    if (!set.parent?.startsWith('system:')) { delete set.systemX; delete set.systemY; }
+    delete set.draft;
+    if (!full) Object.keys(set).forEach(name => { if (!PLAYER_KEYS.includes(name)) delete set[name]; });
+    const problem = nodeProblemOf(set);
+    if (problem) { say(problem, true); return; }
+    const result = sendToBot({v: 1, t: 'create_node', set, ...(next ? {next} : {})}, null);
+    if (result.ok) drafts.delete(key);
+    else syncClosingConfirmation();
+    report(result);
+  }
+
+  form.addEventListener('click', (event) => {
+    const act = event.target.closest('[data-act]')?.dataset.act;
+    if (act === 'back') {
+      showEditorList();
+    } else if (act === 'reset') {
+      drafts.delete(key);
+      syncClosingConfirmation();
+      showCreateNodeEditor();
+    } else if (act === 'pick-map' || act === 'pick-system') {
+      const title = draft.title || placeTitle;
+      const onPick = (x, y) => (point) => {
+        draft[x] = Math.round(point.x);
+        draft[y] = Math.round(point.y);
+        syncClosingConfirmation();
+      };
+      if (act === 'pick-map') hooks.pickPlace(title, onPick('x', 'y'), showCreateNodeEditor);
+      else hooks.pickInSystem(title, draft.parent, onPick('systemX', 'systemY'), showCreateNodeEditor);
+    } else if (act === 'clear-map' || act === 'clear-system') {
+      if (act === 'clear-map') draft.x = draft.y = null;
+      else draft.systemX = draft.systemY = null;
+      syncClosingConfirmation();
+      showCreateNodeEditor();
+    } else if (act === 'text' || act === 'image') {
+      submit(act);
+    }
+  });
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
     submit(null);
   });
 }
