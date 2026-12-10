@@ -1,4 +1,4 @@
-@import url('picker.css?v=50');   /* свой список фильтра (planshet/picker.js) — версия = PV */
+@import url('picker.css?v=51');   /* свой список фильтра (planshet/picker.js) — версия = PV */
 /* ============================================================
    Планшет (режим «Ноды») — стили. С 02.11.2026 (v=219) планшет живёт прямо в карте, в #planshet
    (js/planshet.js), а не страницей во фрейме: все правила — внутри #planshet, чтобы не смешиваться со
@@ -474,7 +474,8 @@
 /* Поиск — всплывающая панель сверху (кнопка 🔍 в панели «Нод»), один ✕. */
 #planshet .p-search { position: fixed; z-index: 6; top: calc(var(--safe-top, 0px) + 8px); left: 10px; right: 10px;
   max-width: 560px; margin: 0 auto; display: flex; gap: 6px; align-items: center; padding: 6px;
-  border-radius: 16px; background: #12121b; border: 1px solid rgba(175,238,238,.22); box-shadow: 0 8px 32px #0009;
+  border-radius: 16px; background-color: var(--panel-bg, #12121b); border: 1px solid rgba(175,238,238,.22);
+  box-shadow: 0 8px 32px var(--panel-shadow, #0009); transition: background-color var(--panel-fade), box-shadow var(--panel-fade);
   animation: planshetDrop .18s ease-out; }
 #planshet .p-search[hidden] { display: none; }
 #planshet .p-search-field { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; height: 48px; padding: 0 12px;
@@ -513,8 +514,10 @@
 #planshet .p-menu { position: fixed; z-index: 6; left: var(--dock-l, 5px); width: var(--dock-w, calc(100% - 10px)); box-sizing: border-box;
   bottom: var(--dock-top, 80px); overflow: hidden; padding: 0; border-radius: 20px 20px 0 0; background: none; border: 0; }
 #planshet .p-menu-body { box-sizing: border-box; max-height: calc(100dvh - var(--dock-top, 80px) - var(--safe-top, 0px) - 16px); overflow-y: auto;
-  padding: 6px 6px 8px; border-radius: 20px 20px 0 0; background: rgba(16,16,24,0.86); color: #ececf2; }
-body.planshet-on #planshet .p-menu-body { background: rgba(12,12,18,0.97); }
+  padding: 6px 6px 8px; border-radius: 20px 20px 0 0; background-color: var(--panel-bg, rgba(16,16,24,0.86));
+  color: #ececf2; transition: background-color var(--panel-fade), box-shadow var(--panel-fade); }
+#planshet :is(.p-menu-body, .p-search) > * {
+  opacity: var(--panel-ink, 1); transition: opacity var(--panel-fade); }
 /* Тени нет (v=235, владелец): clip-path анимации её обрезал, и она выскакивала в конце. */
 #planshet .p-menu[hidden] { display: none; }
 
@@ -583,7 +586,7 @@ body.planshet-on #planshet .p-menu-body { background: rgba(12,12,18,0.97); }
 /* Выбранное — «линза»; у раздела с артом подложку не видно — только линия, плотнее (без рамки 2 px и полосы слева). */
 #planshet .p-menu .p-mini[aria-pressed="true"] { color: #AFEEEE; background: rgba(175,238,238,0.15); box-shadow: inset 0 0 0 1px rgba(175,238,238,0.3); }
 #planshet .p-menu .tile[aria-pressed="true"] { outline: none; box-shadow: inset 0 0 0 1.5px rgba(175,238,238,0.65); }
-#planshet .p-menu-body { box-shadow: inset 1px 0 rgba(255,255,255,0.08), inset -1px 0 rgba(255,255,255,0.08), inset 0 1px rgba(255,255,255,0.08); }
+#planshet .p-menu-body { box-shadow: inset 1px 0 var(--panel-line, var(--line)), inset -1px 0 var(--panel-line, var(--line)), inset 0 1px var(--panel-line, var(--line)); }
 @media (min-width: 1000px) {
   #planshet .p-menu .p-mini, #planshet .p-menu .p-menu-ship { flex-direction: row; gap: 8px; min-height: 48px; font-size: 14px; }
 }

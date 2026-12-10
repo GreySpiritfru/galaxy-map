@@ -5,8 +5,9 @@
    поверх статьи. Используется отовсюду: map.js (маркеры), system-view.js
    (лор системы), articles.js (статьи-справочники), onboarding.js.
    ============================================================ */
-import { renderMirror, scrollToAnchor, anchorOf } from './reader.js?v=278';
-import { frameHtml } from './net.js?v=278';
+import { renderMirror, scrollToAnchor, anchorOf } from './reader.js?v=279';
+import { frameHtml } from './net.js?v=279';
+import { wakePanel } from './panel-idle.js?v=279';
 
 /* ⚠️ Кавычки экранируются тоже: результат подставляется не только в текст, но и
    в атрибуты (src="…" анкеты, title="…" с именем, value="…" в редакторе), а
@@ -112,6 +113,7 @@ export function openIframeModal(url, toolbarEl, activeBtn) {
   // панели (toolbarEl не передан) он как раньше — единственный способ закрыть.
   modalCloseBtn.hidden = !!toolbarEl;
   modalBackdrop.classList.add('open');
+  wakePanel(toolbarEl || modalCloseBtn);
   modalArmed = false;
   setTimeout(() => { modalArmed = true; }, 300);
 }

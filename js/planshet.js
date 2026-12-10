@@ -11,13 +11,14 @@
    .over-map), шторка — над прозрачной подложкой (тап мимо — закрыть), поиск — своим экраном, как в «Нодах».
    Закрыли и то и другое — поверхность снова прячется. Раздел из шторки и новость из поиска — в «Ноды».
    ============================================================ */
-import { loadMirrorDoc } from './reader.js?v=278';
-import { closePostsReader, isPostsReaderOpen } from './posts-reader.js?v=278';
+import { loadMirrorDoc } from './reader.js?v=279';
+import { closePostsReader, isPostsReaderOpen } from './posts-reader.js?v=279';
+import { wakePanel } from './panel-idle.js?v=279';
 
 const root = document.getElementById('planshet');
 const dock = document.getElementById('controls');
 // Версия модулей planshet/ — та же, что ?v= в их импортах и у planshet.css.
-const PV = 50;
+const PV = 51;
 let shell = null, loading = null;
 // nodesOn — планшет показан режимом «Ноды» (showPlanshet); over — открыт над картой шторкой или поиском.
 let nodesOn = false, over = false;
@@ -70,6 +71,7 @@ const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const body = menu => menu.querySelector('.p-menu-body') || menu;
 let opening = null;
 function growMenu(menu) {
+  wakePanel(menu);
   dock?.classList.add('menu-open');
   if (reduced()) return;
   opening = body(menu).animate([{transform: 'translateY(100%)'}, {transform: 'none'}], {duration: 240, easing: 'cubic-bezier(.2,.8,.25,1)'});

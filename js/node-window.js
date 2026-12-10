@@ -15,13 +15,14 @@
    (нижний, он же умеет тайловую карту), stories.js (средний) и characters.js
    (верхний, персонаж; с 24.09.2026 — раньше он был статьёй в модале).
    ============================================================ */
-import { escapeHtml } from './modal.js?v=278';
-import { REF_ARTICLES } from './articles.js?v=278';
-import { renderMirror, renderModule, mirrorDoc, scrollToAnchor, anchorOf, openExternal } from './reader.js?v=278';
-import { renderSheetCard } from './sheet-card.js?v=278';
-import { wireImageGallery } from './viewer.js?v=278';
-import { frameHtml, safeHttps } from './net.js?v=278';
-import { loadRolls, rollsOf, rollRowHtml, d20Faces, average, NPC_SIDE, NPC_DEFAULT } from './rolls.js?v=278';
+import { escapeHtml } from './modal.js?v=279';
+import { REF_ARTICLES } from './articles.js?v=279';
+import { renderMirror, renderModule, mirrorDoc, scrollToAnchor, anchorOf, openExternal } from './reader.js?v=279';
+import { renderSheetCard } from './sheet-card.js?v=279';
+import { wireImageGallery } from './viewer.js?v=279';
+import { frameHtml, safeHttps } from './net.js?v=279';
+import { loadRolls, rollsOf, rollRowHtml, d20Faces, average, NPC_SIDE, NPC_DEFAULT } from './rolls.js?v=279';
+import { wakePanel } from './panel-idle.js?v=279';
 
 /* Куда идти новичку: шаблон анкеты и контакты админов — посты инфоканала.
    Одни и те же в обучении (js/tour.js) и в плашке набора ниже. */
@@ -1118,6 +1119,7 @@ export function renderNodeLinks(el, view, handlers, opts) {
   if (el.__anim) { cancelAnimationFrame(el.__anim); el.__anim = 0; }
   const ownDock = el.closest('.node-dock');
   if (ownDock) ownDock.classList.remove('is-moving');
+  wakePanel(ownDock);
   el.classList.remove('is-open', 'is-expanding');
   el.style.setProperty('--p', '0');
   const go = {

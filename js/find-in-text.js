@@ -5,7 +5,8 @@
    ▲ ▼ «2 из 7» ✕; на последнем совпадении ▼ ведёт к следующей записи из результатов, на первом ▲ — к предыдущей
    (nav.next / nav.prev от планшета). Строка уходит вместе с окном.
    ============================================================ */
-import { closeTopLayer } from './navigation.js?v=278';
+import { closeTopLayer } from './navigation.js?v=279';
+import { wakePanel } from './panel-idle.js?v=279';
 
 const LAYERS = ['modalBackdrop', 'charOverlay', 'storyOverlay', 'phenomOverlay', 'systemOverlay'];
 const SKIP = 'script, style, button, .node-dock, .tabbar, .lore-toolbar, .find-bar';
@@ -142,6 +143,7 @@ export async function findInRecord(q, nav = {}) {
   more.className = 'find-more';
   bar.append(prev, next, count, more, button('find-close', 'Закрыть поиск по тексту', '✕', cleanup));
   document.body.append(bar);
+  wakePanel(bar);
   // Окно закрыли или в нём открылась другая запись (совпадения пропали со страницы) — строка уходит.
   const observer = new MutationObserver(() => {
     if (!root.classList.contains('open') || !marks[0].isConnected) cleanup();

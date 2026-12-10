@@ -1,27 +1,27 @@
 /* ============================================================
    Загрузка и инициализация карты галактики
    ============================================================ */
-import { createPanZoom, prefersReducedMotion } from './panzoom.js?v=278';
-import { closeModal } from './modal.js?v=278';
-import { openSystem, slugify, closeSystem, isSystemOpen, getOpenSystem, setSystemDecorator, setSystemTabs, setSystemPickHandler, trySystemPick, isSystemPicking } from './system-view.js?v=278';
-import { openWorldWindow, setSubmapCharacters, closePhenom, isPhenomOpen, setSubmapPickHandler, openSubmapView, focusSubmap, focusSubmapChar, setSubmapRecordHandler } from './phenom.js?v=278';
-import { initEditor, isEditMode, showEditorList, canEdit, showNodeEditor, applyPendingEdits, showPendingToast } from './editor.js?v=278';
-import { openStory, setCharacterNavigator, closeStory, isStoryOpen } from './stories.js?v=278';
-import { openCharacter, closeCharacter } from './characters.js?v=278';
-import { buildNodes, layoutNodes, layoutGraphView, siblingLinks, WIDE_ASPECT } from './graph.js?v=278';
-import { markerEl } from './node-window.js?v=278';
-import { registerTourHooks, startTour, tourSeen } from './tour.js?v=278';
-import { hideSplash } from './splash.js?v=278';
-import { fetchT, showLoadError } from './net.js?v=278';
-import { noteRecord, setRestorer } from './navigation.js?v=278';
-import { buildRecords, resolveAddress } from './records.js?v=278';
-import { setRegistry, setRecordOpener, openRecord, getRegistry } from './open-record.js?v=278';
-import { decodeAddress } from './address.js?v=278';
-import { findInRecord } from './find-in-text.js?v=278';
-import { setPlanshetPlayer, showPlanshet, isPlanshetShown, planshetSurface, togglePlanshetMenu, openPlanshetSearch, setPlanshetData, warmPlanshet } from './planshet.js?v=278';
-import { REF_ARTICLES } from './articles.js?v=278';
-import { LOCAL_ARTICLES } from './reader.js?v=278';
-import { hasReaderSession, openPostsReader, isPostsReaderOpen, closePostsReader } from './posts-reader.js?v=278';
+import { createPanZoom, prefersReducedMotion } from './panzoom.js?v=279';
+import { closeModal } from './modal.js?v=279';
+import { openSystem, slugify, closeSystem, isSystemOpen, getOpenSystem, setSystemDecorator, setSystemTabs, setSystemPickHandler, trySystemPick, isSystemPicking } from './system-view.js?v=279';
+import { openWorldWindow, setSubmapCharacters, closePhenom, isPhenomOpen, setSubmapPickHandler, openSubmapView, focusSubmap, focusSubmapChar, setSubmapRecordHandler } from './phenom.js?v=279';
+import { initEditor, isEditMode, showEditorList, canEdit, showNodeEditor, applyPendingEdits, showPendingToast } from './editor.js?v=279';
+import { openStory, setCharacterNavigator, closeStory, isStoryOpen } from './stories.js?v=279';
+import { openCharacter, closeCharacter } from './characters.js?v=279';
+import { buildNodes, layoutNodes, layoutGraphView, siblingLinks, WIDE_ASPECT } from './graph.js?v=279';
+import { markerEl } from './node-window.js?v=279';
+import { registerTourHooks, startTour, tourSeen } from './tour.js?v=279';
+import { hideSplash } from './splash.js?v=279';
+import { fetchT, showLoadError } from './net.js?v=279';
+import { noteRecord, setRestorer } from './navigation.js?v=279';
+import { buildRecords, resolveAddress } from './records.js?v=279';
+import { setRegistry, setRecordOpener, openRecord, getRegistry } from './open-record.js?v=279';
+import { decodeAddress } from './address.js?v=279';
+import { findInRecord } from './find-in-text.js?v=279';
+import { setPlanshetPlayer, showPlanshet, isPlanshetShown, planshetSurface, togglePlanshetMenu, openPlanshetSearch, setPlanshetData, warmPlanshet } from './planshet.js?v=279';
+import { REF_ARTICLES } from './articles.js?v=279';
+import { LOCAL_ARTICLES } from './reader.js?v=279';
+import { hasReaderSession, openPostsReader, isPostsReaderOpen, closePostsReader } from './posts-reader.js?v=279';
 
 setPlanshetPlayer({hasPosts: hasReaderSession, onPosts: openPostsReader, hasEditor: isEditMode, onEditor: showEditorList});
 
@@ -185,7 +185,7 @@ function finishMapPick(p) {
 
   // Замер кадра на живом устройстве — только с ?fps=1 в адресе (js/fps.js).
   if (new URLSearchParams(location.search).has('fps')) {
-    import('./fps.js?v=278').then(m => m.startFpsMeter(svg)).catch(() => {});
+    import('./fps.js?v=279').then(m => m.startFpsMeter(svg)).catch(() => {});
   }
 
   /* Декоративный "космос" для маски — вместо плоской заливки одним цветом.
@@ -664,16 +664,12 @@ function finishMapPick(p) {
   const DRAG_SLOP_PX = 8;
   const controlsEl = document.getElementById('controls');
   let synthetic = false, lastDownAt = -1e9;
-  let dockPointers = 0, dockReleaseTimer;
   controlsEl?.addEventListener('click', (ce) => {
     if (synthetic || ce.detail === 0 || performance.now() - lastDownAt > 1000) return;
     ce.stopPropagation(); ce.preventDefault();
   }, true);
   controlsEl?.addEventListener('pointerdown', (e) => {
     if (e.button && e.button !== 0) return;
-    clearTimeout(dockReleaseTimer);
-    dockPointers += 1;
-    controlsEl.classList.add('dock-interacting');
     /* Пальцем — без мышиных событий совместимости (v=248, облачная перепроверка 03.11): кнопку жмём сами на pointerup,
        а пришедший после него mousedown забирал фокус на кнопку — у поля поиска (🔍) и шторки фокус пропадал, экранная
        клавиатура не открывалась. click после этого браузер всё равно шлёт — его гасит ловушка выше. */
@@ -695,11 +691,6 @@ function finishMapPick(p) {
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', stop);
       window.removeEventListener('pointercancel', stop);
-      dockPointers -= 1;
-      if (dockPointers === 0) {
-        // После короткого тапа оставляем время на полный переход к яркой панели.
-        dockReleaseTimer = setTimeout(() => controlsEl.classList.remove('dock-interacting'), 200);
-      }
       lastDownAt = performance.now();
       if (pan) { pan.end(); return; }
       if (moved || ev.type !== 'pointerup' || !btn || btn.disabled) return;

@@ -4,6 +4,8 @@
 
    SPLASH_MIN_MS — от открытия страницы, а не от вызова: из кэша карта
    готова за ~0.4 с, и заставка мелькнула бы, не успев проявить логотип. */
+import { wakePanel } from './panel-idle.js?v=279';
+
 const SPLASH_MIN_MS = 1000;
 const SPLASH_FADE_MS = 600; // = transition .splash в css (+ запас)
 
@@ -19,7 +21,10 @@ export function hideSplash() {
       if (done) return;
       done = true;
       el.classList.add('is-done');
-      setTimeout(() => el.remove(), SPLASH_FADE_MS + 100);
+      setTimeout(() => {
+        el.remove();
+        wakePanel(document.getElementById('svgWidget'));
+      }, SPLASH_FADE_MS + 100);
     };
     // Кадр на отрисовку карты под заставкой — иначе уход открыл бы пустоту.
     // Кадров может не быть (страница скрыта — Telegram свёрнут): тогда по

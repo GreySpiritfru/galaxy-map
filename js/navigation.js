@@ -39,15 +39,16 @@
    + записи стопки; по ней, как и раньше, — History API, фокус и ✕/↩.
    Временные слои (Flappy, обучение, статья в модале) — по-прежнему по DOM.
    ============================================================ */
-import { closeModal, isArticleOpen } from './modal.js?v=278';
-import { closeSystem, isSystemOpen, isSystemLoreOpen, showSystemMap, getOpenSystem } from './system-view.js?v=278';
-import { closePhenom, isPhenomOpen } from './phenom.js?v=278';
-import { closeStory, isStoryOpen } from './stories.js?v=278';
-import { closeCharacter, isCharacterOpen } from './characters.js?v=278';
-import { closeTour, isTourOpen } from './tour.js?v=278';
-import { isViewerOpen, closeViewer } from './viewer.js?v=278';
-import { postsReaderDepth, postsReaderBack } from './posts-reader.js?v=278';
-import { planshetDepth, planshetBack } from './planshet.js?v=278';
+import { closeModal, isArticleOpen } from './modal.js?v=279';
+import { closeSystem, isSystemOpen, isSystemLoreOpen, showSystemMap, getOpenSystem } from './system-view.js?v=279';
+import { closePhenom, isPhenomOpen } from './phenom.js?v=279';
+import { closeStory, isStoryOpen } from './stories.js?v=279';
+import { closeCharacter, isCharacterOpen } from './characters.js?v=279';
+import { closeTour, isTourOpen } from './tour.js?v=279';
+import { isViewerOpen, closeViewer } from './viewer.js?v=279';
+import { postsReaderDepth, postsReaderBack } from './posts-reader.js?v=279';
+import { planshetDepth, planshetBack } from './planshet.js?v=279';
+import { wakePanel } from './panel-idle.js?v=279';
 
 /* Мини-игра (js/flappy.js, v=195) — модуль грузится только по нажатию, поэтому
    отсюда его не импортируем: смотрим на класс слоя, закрываем событием. */
@@ -305,6 +306,10 @@ const BACK_SVG = '<svg class="ui-x" viewBox="0 0 24 24" aria-hidden="true"><path
 function sync() {
   const d = depth();
   syncFocus(d);
+  if (d < lastDepth) {
+    wakePanel(topCloseButton() || document.querySelector('.posts-reader-overlay.open .reader-header') ||
+      document.getElementById('svgWidget'));
+  }
   if (tg && tg.BackButton) { d > 0 ? tg.BackButton.show() : tg.BackButton.hide(); }
   const goesBack = d > 1;
   morphButtons.forEach(btn => {

@@ -817,13 +817,8 @@ body:has(.modal-backdrop.open, .phenom-overlay.open, .system-overlay.open, .flap
    Феному (маркер — это точка) | переключатель режима | Справочник. Над
    правым краем — круглые инструменты: «?» и инструмент текущего режима
    (🏷️ на карте, ▦ в нодах).
-   Стекло — как у плашек окон: тёмный полупрозрачный фон с размытием. */
+   Тёмный полупрозрачный фон, как у плашек окон. */
 .map-dock {
-  --dock-active-bg: rgba(16,16,24,0.86);
-  --dock-idle-bg: rgba(16,16,24,0.65);
-  --dock-wake-duration: 150ms;
-  --dock-idle-duration: 800ms;
-  --dock-fade: var(--dock-wake-duration) ease;
   position: absolute;
   /* 5 px по краям (v=232, владелец: «таблетку чуть пошире»; было 10). */
   left: calc(5px + var(--safe-left));
@@ -846,22 +841,6 @@ body:has(.modal-backdrop.open, .phenom-overlay.open, .system-overlay.open, .flap
      приближает, как и раньше у кнопок угла). События — только у кнопок и
      капсул. */
   pointer-events: none;
-}
-/* Над текстом ленты подложка плотнее даже в покое. */
-body.planshet-on .map-dock {
-  --dock-active-bg: rgba(12,12,18,0.97);
-  --dock-idle-bg: rgba(12,12,18,0.90);
-}
-/* Отсчёт начинается, когда панель снова свободна или закончилась заставка. */
-body:not(:has(#splash, .tour-overlay.open)) .map-dock:not(.menu-open, .dock-interacting, :has(:focus-visible)) {
-  --dock-bg: var(--dock-idle-bg);
-  --dock-shadow-alpha: 0.18;
-  --dock-line: rgba(255,255,255,0.04);
-  --dock-buttons-opacity: 0.85;
-  --dock-fade: var(--dock-idle-duration) ease 3s;
-}
-@media (prefers-reduced-motion: reduce) {
-  .map-dock { --dock-wake-duration: 0s; --dock-idle-duration: 0s; }
 }
 /* Шире телефона — панель по центру, своей ширины. */
 @media (min-width: 601px) {
@@ -895,13 +874,9 @@ body:not(:has(#splash, .tour-overlay.open)) .map-dock:not(.menu-open, .dock-inte
      4.4%), без размытия 0.8%, как у сплошной. Прозрачность сама по себе
      почти бесплатна. Фон плотнее прежнего стекла (0.78): без размытия линии
      карты просвечивают резче. С v=190 размытия нет нигде в проекте. */
-  background-color: var(--dock-bg, var(--dock-active-bg));
-  box-shadow: 0 8px 26px rgba(0,0,0,var(--dock-shadow-alpha, 0.45)), inset 0 0 0 1px var(--dock-line, var(--ui-line));
-  transition: background-color var(--dock-fade), box-shadow var(--dock-fade);
-}
-.dock-planshet, .dock-modes {
-  opacity: var(--dock-buttons-opacity, 1);
-  transition: opacity var(--dock-fade);
+  background-color: var(--panel-bg);
+  box-shadow: 0 8px 26px var(--panel-shadow), inset 0 0 0 1px var(--panel-line);
+  transition: background-color var(--panel-fade), box-shadow var(--panel-fade);
 }
 
 .dock-bar {
@@ -1390,10 +1365,11 @@ body:not(:has(#splash, .tour-overlay.open)) .map-dock:not(.menu-open, .dock-inte
   max-width: 560px;
   margin: 0 auto;
   padding: 3px 6px 4px;
-  background: rgba(16,16,24,0.95); /* над текстом статьи — как плашка окна */
+  background-color: var(--panel-bg);
   border: none;
   border-radius: 20px;
-  box-shadow: 0 8px 26px rgba(0,0,0,0.45), inset 0 0 0 1px rgba(255,255,255,0.08);
+  box-shadow: 0 8px 26px var(--panel-shadow), inset 0 0 0 1px var(--panel-line);
+  transition: background-color var(--panel-fade), box-shadow var(--panel-fade);
   box-sizing: border-box;
   z-index: 2;
   display: flex;
@@ -1882,9 +1858,11 @@ body:not(:has(#splash, .tour-overlay.open)) .map-dock:not(.menu-open, .dock-inte
   min-height: 42px;
   margin: 0;
   font-size: 24px;
-  background: rgba(12,12,18,0.86);
+  background-color: var(--panel-bg);
   border-radius: 10px;
-  box-shadow: 0 4px 14px rgba(0,0,0,0.35);
+  box-shadow: 0 4px 14px var(--panel-shadow);
+  color: rgba(255,255,255,var(--panel-ink, 1));
+  transition: background-color var(--panel-fade), color var(--panel-fade), box-shadow var(--panel-fade);
   z-index: 3;
 }
 .modal-card--iframe #modalContent {
@@ -2028,7 +2006,8 @@ body:has(#charOverlay.open) #storyOverlay > .phenom-card {
   display: flex;
   flex-direction: column;
   border-radius: 20px;
-  box-shadow: 0 8px 26px rgba(0,0,0,0.45);
+  box-shadow: 0 8px 26px var(--panel-shadow);
+  transition: background-color var(--panel-fade), box-shadow var(--panel-fade);
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 }
 /* Тонкий ободок поверх обеих частей — одной линией, без шва посередине. */
@@ -2038,18 +2017,17 @@ body:has(#charOverlay.open) #storyOverlay > .phenom-card {
   inset: 0;
   z-index: 1;
   border-radius: inherit;
-  box-shadow: inset 0 0 0 1px rgba(255,255,255,0.08);
+  box-shadow: inset 0 0 0 1px var(--panel-line);
+  transition: box-shadow var(--panel-fade);
   pointer-events: none;
 }
-/* v=190: стекла (backdrop-filter) в проекте больше нет нигде — решение
-   игрока после замеров v=185: размытие пересчитывается каждый кадр под
-   движущимся содержимым и почти незаметно на глаз, а полупрозрачный фон без
-   размытия почти бесплатен. Фон плотнее прежнего стекла (0.82): под плашкой
-   прокручивается текст, и при 0.9 он читался сквозь неё и мешал подписям. */
 .node-dock > .node-links,
-.node-dock > .tabbar {
-  background: rgba(16,16,24,0.95);
+.node-dock > .tabbar,
+.node-dock.single {
+  background-color: var(--panel-bg);
 }
+.node-dock > .node-links { transition: background-color var(--panel-fade); }
+.node-dock > .tabbar { transition: background-color var(--panel-fade), box-shadow var(--panel-fade); }
 /* Скругление снизу меняется без анимации: открыли другое окно после
    прокрутки (вкладки были спрятаны) — оно доезжало бы на глазах, и над
    вкладками торчал недорисованный край (v=181, скриншот игрока). */
@@ -2072,7 +2050,6 @@ body:has(#charOverlay.open) #storyOverlay > .phenom-card {
    ширину. Было (v=225–254): ✕ и строка — соседи в ряду с align-items: flex-end: строка 48 px в плашке 56 стояла на
    4 px ниже центра, а раскрытая панель уводила строку наверх, ✕ оставался внизу. Теперь ✕ всегда в линию со
    строкой, а раскрытые разделы — во всю ширину плашки, и под ✕ не остаётся пустой полосы. */
-.node-dock.single { background: rgba(16,16,24,0.95); }
 .node-dock.single > .tabbar {
   position: absolute;
   left: 0;
@@ -2114,14 +2091,16 @@ body:has(#charOverlay.open) #storyOverlay > .phenom-card {
   .node-dock { max-width: 720px; }
 }
 .node-dock::after { z-index: 3; }
-.node-dock.dock-snap > .node-links { transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.22s ease; }
+.node-dock.dock-snap > .node-links {
+  transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.22s ease, background-color var(--panel-fade);
+}
 .phenom-card.strip-hiding > .node-dock { box-shadow: none; }
 .phenom-card.strip-hiding > .node-dock::after { opacity: 0; }
 .phenom-card.strip-hiding > .node-dock > .node-links { pointer-events: none; }
 .phenom-card.strip-hiding > .node-dock > .tabbar {
   border-radius: 20px;
   border-top-color: transparent;
-  box-shadow: 0 8px 26px rgba(0,0,0,0.45), inset 0 0 0 1px rgba(255,255,255,0.08);
+  box-shadow: 0 8px 26px var(--panel-shadow), inset 0 0 0 1px var(--panel-line);
 }
 @media (prefers-reduced-motion: reduce) {
   .node-dock.dock-snap > .node-links,
@@ -3753,8 +3732,9 @@ mark.find-hit.find-cur { animation: findFlash 2.2s ease-out; }
   gap: 2px;
   padding: 0 4px;
   border-radius: 16px;
-  background: rgba(16,16,24,0.92);
-  box-shadow: 0 6px 20px rgba(0,0,0,0.45), inset 0 0 0 1px rgba(255,255,255,0.08);
+  background-color: var(--panel-bg);
+  box-shadow: 0 6px 20px var(--panel-shadow), inset 0 0 0 1px var(--panel-line);
+  transition: background-color var(--panel-fade), box-shadow var(--panel-fade);
   color: #ececf2;
   font: 600 14px/1 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 }
@@ -3779,12 +3759,56 @@ mark.find-hit.find-cur { animation: findFlash 2.2s ease-out; }
    подложек, подписи под значками 12 px / 600, значки 24 px, бирюзовый — только у выбранного. Правила шторки — в конце
    planshet/planshet.css. ===== */
 :root {
-  --ui-panel-text: rgb(12,12,18);   /* плашка окна над текстом — сплошная: при 0.95 текст просвечивал */
   --ui-line: rgba(255,255,255,0.08); --ui-sep: rgba(255,255,255,0.07);
   --ui-text: #ececf2; --ui-muted: #9a9aa8; --ui-act: #AFEEEE;
   --ui-sel-bg: rgba(175,238,238,0.15); --ui-sel-line: rgba(175,238,238,0.3);
   --ui-card: rgba(255,255,255,0.04);
   --r-btn: 10px; --r-card: 14px; --ui-label: 12px;
+  --panel-wake-duration: 150ms;
+  --panel-idle-duration: 800ms;
+}
+/* Плавающие панели затемняют содержимое сильнее над текстом и светлыми страницами. */
+:where(.map-dock, #planshet .p-menu, #planshet .p-search, .node-dock, .lore-toolbar.compact,
+       .find-bar, .modal-card--iframe > #modalClose, .reader-header) {
+  --panel-bg: var(--panel-awake-bg, rgb(12,12,18));
+  --panel-fade: var(--panel-wake-duration) ease;
+  --panel-shadow: rgba(0,0,0,0.45);
+  --panel-line: var(--ui-line);
+}
+#svgWidget :where(.map-dock, .p-menu, .p-search) {
+  --panel-awake-bg: rgba(16,16,24,0.86);
+  --panel-idle-bg: rgba(16,16,24,0.37);
+  --panel-idle-ink: 0.80;
+}
+body.planshet-on #svgWidget :where(.map-dock, .p-menu, .p-search) {
+  --panel-awake-bg: rgba(12,12,18,0.97);
+  --panel-idle-bg: rgba(12,12,18,0.65);
+}
+:where(.system-dock, .map-view .node-dock) {
+  --panel-idle-bg: rgba(12,12,18,0.46);
+}
+:where(.lore-toolbar.compact, .modal-card--iframe > #modalClose) {
+  --panel-awake-bg: rgba(16,16,24,0.95);
+}
+:where(.find-bar) { --panel-awake-bg: rgba(16,16,24,0.92); }
+:where(.reader-header) { --panel-awake-bg: #0b0b10; }
+body:not(:has(.tour-overlay.open)) #svgWidget.panel-idle:not(:has(.map-dock :focus-visible, .p-menu :focus-visible, .p-menu:focus-visible, .p-search :focus))
+  :where(.map-dock, .p-menu, .p-search),
+body:not(:has(.tour-overlay.open)) :where(.node-dock, .lore-toolbar.compact, .find-bar, .modal-card--iframe > #modalClose, .reader-header).panel-idle:not(:focus-visible, :has(:focus-visible)) {
+  --panel-bg: var(--panel-idle-bg, rgba(12,12,18,0.83));
+  --panel-fade: var(--panel-idle-duration) ease;
+  --panel-shadow: rgba(0,0,0,0.15);
+  --panel-line: rgba(255,255,255,0.045);
+  --panel-ink: var(--panel-idle-ink, 0.86);
+}
+@media (prefers-reduced-motion: reduce) {
+  :root { --panel-wake-duration: 0s; --panel-idle-duration: 0s; }
+}
+.dock-planshet, .dock-modes,
+.node-dock .node-strip > *, .node-dock .node-links-cols,
+:is(.node-dock > .tabbar, .lore-toolbar.compact, .find-bar, .reader-toolbar) > * {
+  opacity: var(--panel-ink, 1);
+  transition: opacity var(--panel-fade);
 }
 /* Кнопки берут шрифт страницы (сами не наследуют — было Arial). */
 .tabbar-btn, .tabbar .toolbar-close-btn, .link-chip, .node-crumb, .node-strip-open { font-family: inherit; }
@@ -3793,8 +3817,7 @@ mark.find-hit.find-cur { animation: findFlash 2.2s ease-out; }
 /* Бирюзовый — только выбранное: число у стопки и подписи — цветом текста. */
 .node-stack-n { color: var(--ui-text); }
 .tabbar-btn:not(.active), .link-chip { color: var(--ui-text); }
-.node-dock > .node-links, .node-dock > .tabbar, .node-dock.single { background: var(--ui-panel-text); }
-.map-dock.menu-open .dock-bar { box-shadow: 0 8px 26px rgba(0,0,0,0.45), inset 1px 0 var(--ui-line), inset -1px 0 var(--ui-line), inset 0 -1px var(--ui-line), inset 0 1px var(--ui-sep); }
+.map-dock.menu-open .dock-bar { box-shadow: 0 8px 26px var(--panel-shadow), inset 1px 0 var(--panel-line), inset -1px 0 var(--panel-line), inset 0 -1px var(--panel-line), inset 0 1px var(--panel-line); }
 .view-lens { border-radius: var(--r-btn); }
 .node-dock > .tabbar .tabbar-btn.active { color: var(--ui-act); background: var(--ui-sel-bg); box-shadow: inset 0 0 0 1px var(--ui-sel-line); border-radius: var(--r-btn); }
 /* Маркеры раскрытой плашки — одной карточкой. Без подписей разделов (v=256): между группой мест/статей и персонажами —
@@ -3872,8 +3895,8 @@ body:has(.posts-reader-overlay.open) .view-lens { visibility: hidden; }
   position: absolute;
   inset: 0 0 auto;
   z-index: 2;
-  background: #0b0b10;
-  transition: transform 180ms ease;
+  background-color: var(--panel-bg);
+  transition: transform 180ms ease, background-color var(--panel-fade);
 }
 .reader-header-hidden .reader-header { transform: translateY(-100%); }
 @media (prefers-reduced-motion: reduce) {

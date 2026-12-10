@@ -1,3 +1,5 @@
+import { wakePanel } from './panel-idle.js?v=279';
+
 const SESSION_KEY = 'phenomeReaderSession';
 const STATE_KEY = 'phenomeReaderState';
 const GAS_URL = /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/;
@@ -756,6 +758,7 @@ function showReader() {
   if (!isPostsReaderOpen()) {
     opener = document.activeElement;
     overlay.classList.add('open');
+    wakePanel(overlay.querySelector('.reader-header'));
     document.dispatchEvent(new Event('reader-change'));
   }
 }
