@@ -3,7 +3,9 @@ const STATE_KEY = 'phenomeReaderState';
 const GAS_URL = /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/;
 const ALLOWED_GAS_SHA256 = '4e99f4048edd8cccdab88ae9537659a9df5cc05c177e83a932f2e315d3a5195e';
 const TOPICS = {bezdna: 'Бездна', politics: 'Бундовая', povsednev: 'Повседневность'};
-const PAGE_SIZE = 30;
+const PAGE_SIZES = [10, 20, 50, 100];
+const DEFAULT_PAGE_SIZE = 20;
+const API_MAX_LIMIT = 50;
 const NEW_PASS = 'Новый пропуск можно получить командой «посты» в личке бота.';
 const INVALID_SESSION = new Set(['revoked', 'session_expired', 'invalid_session']);
 
@@ -56,13 +58,11 @@ function readPosition() {
   const saved = readStorage(STATE_KEY);
   return {
     topic: (saved?.topic === 'all' || Object.hasOwn(TOPICS, saved?.topic)) ? saved.topic : 'bezdna',
-    order: saved?.order === 'desc' ? 'desc' : 'asc',
-    scrollByTopic: Object.fromEntries([...Object.keys(TOPICS), 'all'].flatMap(topic =>
-      ['asc', 'desc'].map(order => {
-        const key = topic + ':' + order;
-        const top = saved?.scrollByTopic?.[key] ?? (order === 'desc' ? saved?.scrollByTopic?.[topic] : 0);
-        return [key, Number.isFinite(top) && top > 0 ? top : 0];
-      }))),
+    pageSize: PAGE_SIZES.includes(saved?.pageSize) ? saved.pageSize : DEFAULT_PAGE_SIZE,
+    bottomByTopic: Object.fromEntries([...Object.keys(TOPICS), 'all'].map(topic => {
+      const bottom = saved?.bottomByTopic?.[topic];
+      return [topic, Number.isFinite(bottom) && bottom > 0 ? bottom : 0];
+    })),
   };
 }
 
@@ -94,9 +94,10 @@ const search = byId('readerSearch');
 const clear = byId('readerClear');
 const term = byId('readerTerm');
 const feed = byId('readerFeed');
+const older = byId('readerOlder');
 const list = byId('readerPosts');
-const orderInput = byId('readerOrder');
-const orderToggle = byId('readerOrderToggle');
+const jumpBtn = byId('readerJumpBtn');
+const pageSizeInput = byId('readerPageSize');
 const footer = byId('readerFooter');
 const topicNames = {all: 'Все темы', ...TOPICS};
 const position = readPosition();
@@ -112,6 +113,7 @@ let saveTimer;
 let searchTimer;
 let scrollReference = 0;
 let lastScrollTop = 0;
+let jumpUntil = 0;
 
 function freshCache(session) {
   return {session, manifest: null, manifestRequest: null, pages: new Map()};
@@ -293,8 +295,8 @@ const plural = new Intl.PluralRules('ru');
 function rangeBlock(state, prev, next) {
   const {topic} = prev;
   const stream = state.streams.get(topic);
-  let fromOrd = Math.min(prev.post.ord, next.post.ord) + 1;
-  let toOrd = Math.max(prev.post.ord, next.post.ord) - 1;
+  let fromOrd = prev.post.ord + 1;
+  let toOrd = next.post.ord - 1;
   const count = toOrd - fromOrd + 1;
   const rev = stream.rev;
   const region = element('div', 'reader-gap');
@@ -322,15 +324,14 @@ function rangeBlock(state, prev, next) {
     busy = true;
     controls.replaceChildren(message('Загрузка…'));
     try {
-      const data = await sessionRequest(state.owner.session, {action: 'range', topic, rev, fromOrd, toOrd, order: state.order, limit: 30});
+      const data = await sessionRequest(state.owner.session, {action: 'range', topic, rev, fromOrd, toOrd, order: 'asc', limit: 30});
       if (state.owner !== cache) return;
-      if (state.order === 'asc' && (data.order || 'desc') === 'desc') {
-        useLegacyOrder(state);
-        return;
-      }
-      controls.before(...data.posts.map(post => preview(post, topic, state)));
+      const asc = data.order === 'asc';
+      const items = (asc ? data.posts : data.posts.slice().reverse()).map(post => preview(post, topic, state));
+      if (asc || !loaded) controls.before(...items);
+      else previews.prepend(...items);
       more = data.hasMore;
-      if (state.order === 'asc') fromOrd = data.nextFromOrd;
+      if (asc) fromOrd = data.nextFromOrd;
       else toOrd = data.nextToOrd;
       loaded = true;
       error = false;
@@ -351,12 +352,26 @@ function rangeBlock(state, prev, next) {
 }
 
 function emptyCriteria(topic) {
-  return {topic, chars: [], terms: [], mode: 'any'};
+  return {topic, pageSize: position.pageSize, chars: [], terms: [], mode: 'any'};
 }
+
+const maxScrollTop = () => Math.max(0, feed.scrollHeight - feed.clientHeight);
+const bottomOffset = () => Math.max(0, maxScrollTop() - feed.scrollTop);
 
 function updateHeaderVisibility() {
   overlay.classList.remove('reader-header-hidden');
   scrollReference = lastScrollTop = feed.scrollTop;
+}
+
+function updateJumpButton() {
+  const session = screenMessage ? null : cache.session;
+  const max = maxScrollTop();
+  const visible = !!session && !!active?.rows.length && max > 24;
+  jumpBtn.hidden = !visible;
+  if (!visible) return;
+  const dir = feed.scrollTop > max * 0.5 ? 'up' : 'down';
+  jumpBtn.dataset.dir = dir;
+  jumpBtn.setAttribute('aria-label', dir === 'up' ? 'К старым постам' : 'К новым постам');
 }
 
 function capabilities(topic) {
@@ -366,13 +381,6 @@ function capabilities(topic) {
 
 function renderHeader() {
   const session = screenMessage ? null : cache.session;
-  const order = cache.legacyOrder ? 'desc' : position.order;
-  orderInput.checked = order === 'desc';
-  orderInput.disabled = orderToggle.disabled = !!cache.legacyOrder;
-  orderToggle.hidden = !session;
-  orderToggle.textContent = cache.legacyOrder ? 'Порядок: сначала новые' : order === 'desc'
-    ? 'Порядок: сначала новые · К началу'
-    : 'Порядок: сначала старые · Перейти к новым';
   const searchable = !!session && capabilities(applied.topic);
   byId('readerSearchBox').hidden = !searchable;
   byId('readerHeading').hidden = searchable;
@@ -384,6 +392,7 @@ function renderHeader() {
   search.placeholder = 'Поиск · ' + topicNames[applied.topic];
   clear.hidden = !search.value;
   byId('readerStatus').textContent = session ? session.tag + ' · до ' + date.format(session.exp * 1000) : '';
+  updateJumpButton();
 }
 
 function renderDraft() {
@@ -432,6 +441,7 @@ function setFilter(open) {
       return option;
     }));
     topicInput.value = draft.topic;
+    pageSizeInput.value = String(draft.pageSize);
     byId('readerCharacterOptions').replaceChildren(...(cache.manifest?.characters ?? [])
       .filter(character => !character.historical).map(({id, name}) => {
         const input = document.createElement('input');
@@ -470,8 +480,8 @@ function message(value) {
 function createState(criteria, q) {
   const merged = criteria.topic === 'all';
   return {
-    owner: cache, criteria, q, merged, busy: false, top: 0,
-    order: cache.legacyOrder ? 'desc' : position.order,
+    owner: cache, criteria, q, merged, pageSize: criteria.pageSize, busy: false,
+    bottom: 0, targetBottom: null,
     search: !!(q || criteria.chars.length || criteria.terms.length),
     keys: wordKeys([q, ...criteria.terms].join(' ')),
     characters: new Map((cache.manifest?.characters ?? []).map(({id, name}) => [id, name])),
@@ -487,7 +497,12 @@ function isCurrent(state) {
 
 function renderFooter(state = active) {
   if (!isPostsReaderOpen()) return;
-  if (footer.contains(document.activeElement)) feed.focus({preventScroll: true});
+  if (older.contains(document.activeElement) || footer.contains(document.activeElement)) {
+    feed.focus({preventScroll: true});
+  }
+  const hasRows = !!state?.rows.length;
+  const target = hasRows && !screenMessage ? older : footer;
+  older.replaceChildren();
   footer.replaceChildren();
   if (screenMessage) {
     footer.append(message(screenMessage));
@@ -499,33 +514,32 @@ function renderFooter(state = active) {
     return;
   }
   if (state.busy) {
-    footer.append(message('Загрузка…'));
+    target.append(message('Загрузка…'));
     return;
   }
   for (const [topic, stream] of state.streams) {
     if (!stream.error) continue;
     const label = state.merged ? TOPICS[topic] + ' не ответила · Повторить' : 'Не удалось загрузить посты · Повторить';
-    footer.append(button(label, () => loadResults(state, topic)));
+    target.append(button(label, () => loadResults(state, topic)));
   }
   if ([...state.streams.values()].some(stream => stream.more && !stream.error)) {
-    footer.append(button('Загрузить ещё посты', () => loadResults(state)));
+    target.append(button('Загрузить более старые посты', () => loadResults(state)));
   } else if (![...state.streams.values()].some(stream => stream.error)) {
-    footer.append(message(state.rows.length ? 'Показаны все посты' : state.search ? 'Ничего не найдено' : 'Постов пока нет'));
+    target.append(message(hasRows ? (state.search ? 'Показаны все найденные посты' : 'Начало темы')
+      : state.search ? 'Ничего не найдено' : 'Постов пока нет'));
   }
 }
 
-function comparePosts(a, b, order) {
-  const relative = a.post.created - b.post.created || a.post.id - b.post.id;
-  return order === 'asc' ? relative : -relative;
+function comparePosts(a, b) {
+  return b.post.created - a.post.created || b.post.id - a.post.id;
 }
 
-// Withhold rows beyond the earliest pagination boundary in display order.
+// Withhold older rows beyond the earliest pagination boundary so merged topics stay consistent.
 function mergeRows(state) {
-  const compare = (a, b) => comparePosts(a, b, state.order);
   const available = [...state.streams.values()];
   if (!state.merged) return available[0].rows;
   const limits = available.filter(stream => !stream.error && stream.more && stream.rows.length)
-    .map(stream => stream.rows.at(-1)).sort(compare);
+    .map(stream => stream.rows.at(-1)).sort(comparePosts);
   const frontier = limits[0];
   const heads = available.map(() => 0);
   const rows = [];
@@ -533,22 +547,23 @@ function mergeRows(state) {
     let best = -1;
     for (let i = 0; i < available.length; i++) {
       const candidate = available[i].rows[heads[i]];
-      if (candidate && (best < 0 || compare(candidate, available[best].rows[heads[best]]) < 0)) best = i;
+      if (candidate && (best < 0 || comparePosts(candidate, available[best].rows[heads[best]]) < 0)) best = i;
     }
     if (best < 0) break;
     const row = available[best].rows[heads[best]++];
-    if (frontier && compare(row, frontier) > 0) break;
+    if (frontier && comparePosts(row, frontier) > 0) break;
     rows.push(row);
   }
   return rows;
 }
 
 function renderRows(state) {
+  const display = state.rows.slice().reverse();
   const children = [];
   let previous;
-  for (const row of state.rows) {
+  for (const row of display) {
     const stream = state.streams.get(row.topic);
-    if (state.search && stream.rev && previous?.topic === row.topic && Math.abs(previous.post.ord - row.post.ord) > 1) {
+    if (state.search && stream.rev && previous?.topic === row.topic && row.post.ord - previous.post.ord > 1) {
       const key = row.topic + ':' + previous.post.ord + ':' + row.post.ord;
       if (!state.gaps.has(key)) state.gaps.set(key, rangeBlock(state, previous, row));
       children.push(state.gaps.get(key));
@@ -556,11 +571,27 @@ function renderRows(state) {
     children.push(row.card ??= postCard(row.post, row.topic, state));
     previous = row;
   }
-  // Existing results keep their DOM and scroll position during ordinary pagination.
-  const append = list.children.length <= children.length &&
-    [...list.children].every((node, i) => node === children[i]);
-  if (append) list.append(...children.slice(list.children.length));
-  else list.replaceChildren(...children);
+  const existing = list.children.length;
+  const wasEmpty = existing === 0;
+  const oldHeight = feed.scrollHeight;
+  const oldTop = feed.scrollTop;
+  const prefix = children.length - existing;
+  // Prepending older posts keeps existing DOM cards and anchors the user's current scroll position.
+  const prepend = existing > 0 && prefix >= 0 &&
+    [...list.children].every((node, i) => node === children[prefix + i]);
+  if (prepend) {
+    if (prefix > 0) list.prepend(...children.slice(0, prefix));
+  } else {
+    list.replaceChildren(...children);
+  }
+  if (!children.length) return;
+  if (wasEmpty || state.targetBottom !== null) {
+    const target = state.targetBottom ?? 0;
+    feed.scrollTop = Math.max(0, maxScrollTop() - target);
+  } else if (feed.scrollHeight !== oldHeight) {
+    feed.scrollTop = oldTop + (feed.scrollHeight - oldHeight);
+  }
+  updateJumpButton();
 }
 
 async function sessionRequest(session, body) {
@@ -573,6 +604,7 @@ async function sessionRequest(session, body) {
       screenMessage = 'Пропуск отозван или истёк. ' + NEW_PASS;
       if (!filter.hidden) setFilter(false);
       renderHeader();
+      older.replaceChildren();
       list.replaceChildren();
       renderFooter();
     }
@@ -594,13 +626,6 @@ function reloadArchive(state) {
   void startResults(true);
 }
 
-function useLegacyOrder(state) {
-  if (!isCurrent(state)) return;
-  cache.legacyOrder = true;
-  cache.pages.clear();
-  void startResults();
-}
-
 async function loadResults(state, retryTopic) {
   if (state.busy || state.owner !== cache) return;
   if (!sameSession(state.owner.session, getSession())) {
@@ -609,25 +634,25 @@ async function loadResults(state, retryTopic) {
   }
   state.busy = true;
   if (isCurrent(state)) renderFooter(state);
+  const startCount = state.rows.length;
+  const maxRounds = retryTopic ? 1 : (state.merged ? Math.ceil(state.pageSize / 20) : Math.ceil(state.pageSize / API_MAX_LIMIT));
+  let rounds = 0;
   try {
     do {
       const batch = [...state.streams].filter(([topic, stream]) =>
         retryTopic ? retryTopic === topic : stream.more && !stream.error);
       if (!batch.length) break;
+      const limit = state.merged
+        ? Math.min(API_MAX_LIMIT, Math.max(10, Math.ceil(state.pageSize / 2)))
+        : Math.min(API_MAX_LIMIT, state.pageSize);
       const results = await Promise.allSettled(batch.map(([topic, stream]) => {
-        const limit = state.merged ? 20 : PAGE_SIZE;
-        if (!state.search) return sessionRequest(state.owner.session, {action: 'page', topic, limit, order: state.order, ...stream.cursor});
+        if (!state.search) return sessionRequest(state.owner.session, {action: 'page', topic, limit, order: 'desc', ...stream.cursor});
         const {chars, terms, mode} = state.criteria;
         return sessionRequest(state.owner.session, {
-          action: 'search', topic, q: state.q, chars, terms, mode, scope: 'any', order: state.order, limit, cursor: stream.cursor,
+          action: 'search', topic, q: state.q, chars, terms, mode, scope: 'any', order: 'desc', limit, cursor: stream.cursor,
         });
       }));
       if (state.owner !== cache) return;
-      if (state.order === 'asc' && results.some(result =>
-        result.status === 'fulfilled' && (result.value.order || 'desc') === 'desc')) {
-        useLegacyOrder(state);
-        return;
-      }
       if (results.some(result => result.reason?.message === 'stale_cursor') && !state.recovered) {
         if (isCurrent(state)) reloadArchive(state);
         return;
@@ -645,15 +670,21 @@ async function loadResults(state, retryTopic) {
       state.rows = mergeRows(state);
       if (!isCurrent(state)) break;
       renderRows(state);
-      if (state.restoreTop) {
-        feed.scrollTop = state.restoreTop;
-        updateHeaderVisibility();
-      }
-    } while (!retryTopic && state.restoreTop > feed.scrollTop);
-    if (isCurrent(state)) state.restoreTop = 0;
+      updateHeaderVisibility();
+      rounds++;
+      if (state.targetBottom !== null && maxScrollTop() >= state.targetBottom) state.targetBottom = null;
+    } while (!retryTopic && (state.targetBottom !== null || (rounds < maxRounds && state.rows.length - startCount < state.pageSize)));
+    if (isCurrent(state)) state.targetBottom = null;
   } finally {
     state.busy = false;
-    if (isCurrent(state)) renderFooter(state);
+    if (isCurrent(state)) {
+      const oldHeight = feed.scrollHeight;
+      const oldTop = feed.scrollTop;
+      const anchor = oldTop > 0 && list.children.length > 0;
+      renderFooter(state);
+      if (anchor && feed.scrollHeight !== oldHeight) feed.scrollTop = oldTop + (feed.scrollHeight - oldHeight);
+      updateJumpButton();
+    }
   }
 }
 
@@ -664,6 +695,7 @@ async function startResults(recovered = false, reuse = false) {
   if (!current.session || screenMessage) return;
   if (!reuse || !isCurrent(active)) {
     active = null;
+    older.replaceChildren();
     list.replaceChildren();
     renderFooter();
   }
@@ -671,39 +703,39 @@ async function startResults(recovered = false, reuse = false) {
     await ensureManifest(current);
   } catch {
     if (generation === selection && current === cache && isPostsReaderOpen()) {
+      older.replaceChildren();
       footer.replaceChildren(message('Не удалось загрузить темы'), button('Повторить', () => startResults()));
     }
     return;
   }
   if (generation !== selection || current !== cache || !isPostsReaderOpen()) return;
   const criteria = capabilities(applied.topic) ? applied : emptyCriteria(applied.topic);
-  const key = criteria.topic + ':' + (current.legacyOrder ? 'desc' : position.order);
   const q = capabilities(criteria.topic) ? query : '';
   const filtered = !!(q || criteria.chars.length || criteria.terms.length);
   const previous = active;
   active = filtered ? (reuse && previous?.search ? previous : createState(criteria, q)) :
-    current.pages.get(key) ?? createState(criteria, q);
-  if (!filtered) current.pages.set(key, active);
+    current.pages.get(criteria.topic) ?? createState(criteria, q);
+  if (!filtered) current.pages.set(criteria.topic, active);
   const state = active;
   state.recovered = recovered;
+  state.targetBottom = state.search ? state.bottom : position.bottomByTopic[criteria.topic];
   renderHeader();
   renderRows(state);
-  const top = state.search ? state.top : position.scrollByTopic[key];
-  feed.scrollTop = top;
-  if (top > feed.scrollTop) state.restoreTop = top;
   updateHeaderVisibility();
   renderFooter(state);
+  if (state.rows.length && maxScrollTop() >= state.targetBottom) state.targetBottom = null;
   const canLoad = [...state.streams.values()].some(stream => stream.more && !stream.error);
-  if (canLoad && (!state.rows.length || state.restoreTop)) void loadResults(state);
-  if (!canLoad) state.restoreTop = 0;
+  if (canLoad && (!state.rows.length || state.targetBottom !== null)) void loadResults(state);
+  if (!canLoad) state.targetBottom = null;
+  updateJumpButton();
 }
 
 function savePosition() {
   clearTimeout(saveTimer);
-  if (!active || !isCurrent(active) || !active.rows.length || active.restoreTop) return;
-  active.top = feed.scrollTop;
+  if (!active || !isCurrent(active) || !active.rows.length || active.targetBottom !== null) return;
+  active.bottom = bottomOffset();
   if (!active.search) {
-    position.scrollByTopic[active.criteria.topic + ':' + active.order] = active.top;
+    position.bottomByTopic[active.criteria.topic] = active.bottom;
     writeStorage(STATE_KEY, position);
   }
 }
@@ -760,8 +792,10 @@ export function closePostsReader(restoreFocus = true) {
   if (!filter.hidden) setFilter(false);
   overlay.classList.remove('open');
   updateHeaderVisibility();
+  older.replaceChildren();
   list.replaceChildren();
   footer.replaceChildren();
+  updateJumpButton();
   if (restoreFocus) {
     if (!opener?.isConnected || !opener.getClientRects().length || opener.closest('.p-menu')) {
       opener = byId('planshetBrand');
@@ -821,6 +855,11 @@ function dismissConfirmation() {
 function applyFilter(criteria) {
   savePosition();
   clearTimeout(searchTimer);
+  const sizeChanged = criteria.pageSize !== position.pageSize;
+  if (sizeChanged) {
+    position.pageSize = criteria.pageSize;
+    cache.pages.clear();
+  }
   applied = capabilities(criteria.topic) ? criteria : emptyCriteria(criteria.topic);
   query = capabilities(criteria.topic) && wordKeys(search.value).size ? search.value.trim() : '';
   if (!capabilities(criteria.topic)) search.value = '';
@@ -884,8 +923,19 @@ export function initPostsReader() {
     searchChanged(true);
   });
   topicInput.addEventListener('change', () => { draft.topic = topicInput.value; renderDraft(); });
-  orderInput.addEventListener('change', toggleOrder);
-  orderToggle.addEventListener('click', toggleOrder);
+  pageSizeInput.addEventListener('change', () => {
+    const value = Number(pageSizeInput.value);
+    if (PAGE_SIZES.includes(value)) draft.pageSize = value;
+  });
+  jumpBtn.addEventListener('click', () => {
+    if (!active?.rows.length) return;
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const target = jumpBtn.dataset.dir === 'up' ? 0 : maxScrollTop();
+    jumpUntil = reduced ? 0 : performance.now() + 900;
+    feed.scrollTo({top: target, behavior: reduced ? 'auto' : 'smooth'});
+    updateHeaderVisibility();
+    updateJumpButton();
+  });
   byId('readerTermForm').addEventListener('submit', event => {
     event.preventDefault();
     const value = term.value.trim();
@@ -938,18 +988,22 @@ export function initPostsReader() {
     clearTimeout(saveTimer);
     saveTimer = setTimeout(savePosition, 120);
     const top = feed.scrollTop;
-    if (!filter.hidden || document.activeElement === search || top <= 0 || top < lastScrollTop) {
+    const atBottom = maxScrollTop() - top <= 16;
+    if (!filter.hidden || document.activeElement === search || top <= 0 || atBottom
+        || performance.now() < jumpUntil || top < lastScrollTop) {
       updateHeaderVisibility();
     } else if (top - scrollReference > 32) {
       overlay.classList.add('reader-header-hidden');
       scrollReference = top;
     }
     lastScrollTop = top;
+    updateJumpButton();
   }, {passive: true});
   const dock = document.querySelector('.map-dock');
   const fitDock = () => {
     const box = dock.getBoundingClientRect();
     if (box.height) overlay.style.setProperty('--reader-dock', Math.max(0, innerHeight - box.top) + 'px');
+    updateJumpButton();
   };
   new ResizeObserver(fitDock).observe(dock);
   window.addEventListener('resize', fitDock);
