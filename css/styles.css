@@ -3996,6 +3996,11 @@ body:has(.posts-reader-overlay.open) .view-lens { visibility: hidden; }
 #readerApply { font-weight: 700; box-shadow: inset 0 0 0 1px var(--ui-line); }
 .reader-feed { height: 100%; overflow-y: auto; overscroll-behavior: contain; scroll-padding-block-end: var(--reader-dock); }
 .reader-column { padding: var(--reader-header) 5px calc(12px + var(--reader-dock)); }
+.posts-reader-overlay .reader-order-toggle {
+  width: 100%;
+  margin-top: 5px;
+  box-shadow: inset 0 0 0 1px var(--ui-line);
+}
 .reader-post { padding: 14px 7px; }
 .reader-post-meta, .reader-media, .reader-role {
   display: flex;

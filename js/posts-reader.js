@@ -2,7 +2,7 @@ const SESSION_KEY = 'phenomeReaderSession';
 const STATE_KEY = 'phenomeReaderState';
 const GAS_URL = /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/;
 const ALLOWED_GAS_SHA256 = '4e99f4048edd8cccdab88ae9537659a9df5cc05c177e83a932f2e315d3a5195e';
-const TOPICS = {bezdna: 'Бездна', politics: 'Политическая', povsednev: 'Повседневность'};
+const TOPICS = {bezdna: 'Бездна', politics: 'Бундовая', povsednev: 'Повседневность'};
 const PAGE_SIZE = 30;
 const NEW_PASS = 'Новый пропуск можно получить командой «посты» в личке бота.';
 const INVALID_SESSION = new Set(['revoked', 'session_expired', 'invalid_session']);
@@ -56,10 +56,13 @@ function readPosition() {
   const saved = readStorage(STATE_KEY);
   return {
     topic: (saved?.topic === 'all' || Object.hasOwn(TOPICS, saved?.topic)) ? saved.topic : 'bezdna',
-    scrollByTopic: Object.fromEntries([...Object.keys(TOPICS), 'all'].map(topic => {
-      const top = saved?.scrollByTopic?.[topic];
-      return [topic, Number.isFinite(top) && top > 0 ? top : 0];
-    })),
+    order: saved?.order === 'desc' ? 'desc' : 'asc',
+    scrollByTopic: Object.fromEntries([...Object.keys(TOPICS), 'all'].flatMap(topic =>
+      ['asc', 'desc'].map(order => {
+        const key = topic + ':' + order;
+        const top = saved?.scrollByTopic?.[key] ?? (order === 'desc' ? saved?.scrollByTopic?.[topic] : 0);
+        return [key, Number.isFinite(top) && top > 0 ? top : 0];
+      }))),
   };
 }
 
@@ -92,6 +95,8 @@ const clear = byId('readerClear');
 const term = byId('readerTerm');
 const feed = byId('readerFeed');
 const list = byId('readerPosts');
+const orderInput = byId('readerOrder');
+const orderToggle = byId('readerOrderToggle');
 const footer = byId('readerFooter');
 const topicNames = {all: 'Все темы', ...TOPICS};
 const position = readPosition();
@@ -288,15 +293,16 @@ const plural = new Intl.PluralRules('ru');
 function rangeBlock(state, prev, next) {
   const {topic} = prev;
   const stream = state.streams.get(topic);
-  const fromOrd = next.post.ord + 1;
-  const count = prev.post.ord - fromOrd;
+  let fromOrd = Math.min(prev.post.ord, next.post.ord) + 1;
+  let toOrd = Math.max(prev.post.ord, next.post.ord) - 1;
+  const count = toOrd - fromOrd + 1;
   const rev = stream.rev;
   const region = element('div', 'reader-gap');
   const line = element('div', 'reader-gap-line');
   const previews = element('div', 'reader-previews');
   const controls = element('div', 'reader-range-controls');
   const label = '+' + count + ' ' + ({one: 'пост', few: 'поста'}[plural.select(count)] || 'постов') + ' ▾';
-  let toOrd = prev.post.ord - 1;
+  let more = true;
   let loaded = false;
   let busy = false;
   let error = false;
@@ -316,10 +322,16 @@ function rangeBlock(state, prev, next) {
     busy = true;
     controls.replaceChildren(message('Загрузка…'));
     try {
-      const data = await sessionRequest(state.owner.session, {action: 'range', topic, rev, fromOrd, toOrd, limit: 30});
+      const data = await sessionRequest(state.owner.session, {action: 'range', topic, rev, fromOrd, toOrd, order: state.order, limit: 30});
       if (state.owner !== cache) return;
+      if (state.order === 'asc' && (data.order || 'desc') === 'desc') {
+        useLegacyOrder(state);
+        return;
+      }
       controls.before(...data.posts.map(post => preview(post, topic, state)));
-      toOrd = data.hasMore ? data.nextToOrd : null;
+      more = data.hasMore;
+      if (state.order === 'asc') fromOrd = data.nextFromOrd;
+      else toOrd = data.nextToOrd;
       loaded = true;
       error = false;
     } catch (reason) {
@@ -332,14 +344,14 @@ function rangeBlock(state, prev, next) {
       busy = false;
       controls.replaceChildren();
       if (error) controls.append(message('Не удалось загрузить пропущенные посты'));
-      if (error || toOrd !== null) controls.append(button(error ? 'Повторить' : 'Показать ещё', load));
+      if (error || more) controls.append(button(error ? 'Повторить' : 'Показать ещё', load));
     }
   }
   return region;
 }
 
 function emptyCriteria(topic) {
-  return {topic, chars: [], terms: [], mode: 'any', scope: 'acting'};
+  return {topic, chars: [], terms: [], mode: 'any'};
 }
 
 function updateHeaderVisibility() {
@@ -354,6 +366,13 @@ function capabilities(topic) {
 
 function renderHeader() {
   const session = screenMessage ? null : cache.session;
+  const order = cache.legacyOrder ? 'desc' : position.order;
+  orderInput.checked = order === 'desc';
+  orderInput.disabled = orderToggle.disabled = !!cache.legacyOrder;
+  orderToggle.hidden = !session;
+  orderToggle.textContent = cache.legacyOrder ? 'Порядок: сначала новые' : order === 'desc'
+    ? 'Порядок: сначала новые · К началу'
+    : 'Порядок: сначала старые · Перейти к новым';
   const searchable = !!session && capabilities(applied.topic);
   byId('readerSearchBox').hidden = !searchable;
   byId('readerHeading').hidden = searchable;
@@ -375,7 +394,6 @@ function renderDraft() {
     node.disabled = node.dataset.mode === 'scene' && !canScene;
     node.setAttribute('aria-pressed', String(node.dataset.mode === draft.mode));
   }
-  byId('readerScope').checked = draft.scope === 'any';
   const chips = byId('readerChips');
   const entries = [
     ...draft.chars.map(id => ['chars', id, byId('readerCharacterOptions').querySelectorAll('input')]),
@@ -453,6 +471,7 @@ function createState(criteria, q) {
   const merged = criteria.topic === 'all';
   return {
     owner: cache, criteria, q, merged, busy: false, top: 0,
+    order: cache.legacyOrder ? 'desc' : position.order,
     search: !!(q || criteria.chars.length || criteria.terms.length),
     keys: wordKeys([q, ...criteria.terms].join(' ')),
     characters: new Map((cache.manifest?.characters ?? []).map(({id, name}) => [id, name])),
@@ -495,17 +514,18 @@ function renderFooter(state = active) {
   }
 }
 
-function comparePosts(a, b) {
-  return b.post.created - a.post.created || b.post.id - a.post.id;
+function comparePosts(a, b, order) {
+  const relative = a.post.created - b.post.created || a.post.id - b.post.id;
+  return order === 'asc' ? relative : -relative;
 }
 
-// For each topic, the tail is a lower bound on any fetched post that can be shown
-// safely. Withhold older rows until every responding topic passes that point.
+// Withhold rows beyond the earliest pagination boundary in display order.
 function mergeRows(state) {
+  const compare = (a, b) => comparePosts(a, b, state.order);
   const available = [...state.streams.values()];
   if (!state.merged) return available[0].rows;
   const limits = available.filter(stream => !stream.error && stream.more && stream.rows.length)
-    .map(stream => stream.rows.at(-1)).sort(comparePosts);
+    .map(stream => stream.rows.at(-1)).sort(compare);
   const frontier = limits[0];
   const heads = available.map(() => 0);
   const rows = [];
@@ -513,11 +533,11 @@ function mergeRows(state) {
     let best = -1;
     for (let i = 0; i < available.length; i++) {
       const candidate = available[i].rows[heads[i]];
-      if (candidate && (best < 0 || comparePosts(candidate, available[best].rows[heads[best]]) < 0)) best = i;
+      if (candidate && (best < 0 || compare(candidate, available[best].rows[heads[best]]) < 0)) best = i;
     }
     if (best < 0) break;
     const row = available[best].rows[heads[best]++];
-    if (frontier && comparePosts(row, frontier) > 0) break;
+    if (frontier && compare(row, frontier) > 0) break;
     rows.push(row);
   }
   return rows;
@@ -528,7 +548,7 @@ function renderRows(state) {
   let previous;
   for (const row of state.rows) {
     const stream = state.streams.get(row.topic);
-    if (state.search && stream.rev && previous?.topic === row.topic && previous.post.ord - row.post.ord > 1) {
+    if (state.search && stream.rev && previous?.topic === row.topic && Math.abs(previous.post.ord - row.post.ord) > 1) {
       const key = row.topic + ':' + previous.post.ord + ':' + row.post.ord;
       if (!state.gaps.has(key)) state.gaps.set(key, rangeBlock(state, previous, row));
       children.push(state.gaps.get(key));
@@ -574,6 +594,13 @@ function reloadArchive(state) {
   void startResults(true);
 }
 
+function useLegacyOrder(state) {
+  if (!isCurrent(state)) return;
+  cache.legacyOrder = true;
+  cache.pages.clear();
+  void startResults();
+}
+
 async function loadResults(state, retryTopic) {
   if (state.busy || state.owner !== cache) return;
   if (!sameSession(state.owner.session, getSession())) {
@@ -589,13 +616,18 @@ async function loadResults(state, retryTopic) {
       if (!batch.length) break;
       const results = await Promise.allSettled(batch.map(([topic, stream]) => {
         const limit = state.merged ? 20 : PAGE_SIZE;
-        if (!state.search) return sessionRequest(state.owner.session, {action: 'page', topic, limit, ...stream.cursor});
-        const {chars, terms, mode, scope} = state.criteria;
+        if (!state.search) return sessionRequest(state.owner.session, {action: 'page', topic, limit, order: state.order, ...stream.cursor});
+        const {chars, terms, mode} = state.criteria;
         return sessionRequest(state.owner.session, {
-          action: 'search', topic, q: state.q, chars, terms, mode, scope, limit, cursor: stream.cursor,
+          action: 'search', topic, q: state.q, chars, terms, mode, scope: 'any', order: state.order, limit, cursor: stream.cursor,
         });
       }));
       if (state.owner !== cache) return;
+      if (state.order === 'asc' && results.some(result =>
+        result.status === 'fulfilled' && (result.value.order || 'desc') === 'desc')) {
+        useLegacyOrder(state);
+        return;
+      }
       if (results.some(result => result.reason?.message === 'stale_cursor') && !state.recovered) {
         if (isCurrent(state)) reloadArchive(state);
         return;
@@ -645,17 +677,18 @@ async function startResults(recovered = false, reuse = false) {
   }
   if (generation !== selection || current !== cache || !isPostsReaderOpen()) return;
   const criteria = capabilities(applied.topic) ? applied : emptyCriteria(applied.topic);
+  const key = criteria.topic + ':' + (current.legacyOrder ? 'desc' : position.order);
   const q = capabilities(criteria.topic) ? query : '';
   const filtered = !!(q || criteria.chars.length || criteria.terms.length);
   const previous = active;
   active = filtered ? (reuse && previous?.search ? previous : createState(criteria, q)) :
-    current.pages.get(criteria.topic) ?? createState(criteria, q);
-  if (!filtered) current.pages.set(criteria.topic, active);
+    current.pages.get(key) ?? createState(criteria, q);
+  if (!filtered) current.pages.set(key, active);
   const state = active;
   state.recovered = recovered;
   renderHeader();
   renderRows(state);
-  const top = state.search ? state.top : position.scrollByTopic[criteria.topic];
+  const top = state.search ? state.top : position.scrollByTopic[key];
   feed.scrollTop = top;
   if (top > feed.scrollTop) state.restoreTop = top;
   updateHeaderVisibility();
@@ -670,7 +703,7 @@ function savePosition() {
   if (!active || !isCurrent(active) || !active.rows.length || active.restoreTop) return;
   active.top = feed.scrollTop;
   if (!active.search) {
-    position.scrollByTopic[active.criteria.topic] = active.top;
+    position.scrollByTopic[active.criteria.topic + ':' + active.order] = active.top;
     writeStorage(STATE_KEY, position);
   }
 }
@@ -817,6 +850,18 @@ function searchChanged(immediate = false) {
   else searchTimer = setTimeout(apply, 300);
 }
 
+function toggleOrder() {
+  savePosition();
+  position.order = position.order === 'asc' ? 'desc' : 'asc';
+  const key = applied.topic + ':' + position.order;
+  position.scrollByTopic[key] = 0;
+  cache.pages.delete(key);
+  writeStorage(STATE_KEY, position);
+  feed.scrollTop = 0;
+  renderHeader();
+  void startResults();
+}
+
 export function initPostsReader() {
   getSession();
   filterButton.addEventListener('click', () => setFilter(filter.hidden));
@@ -839,7 +884,8 @@ export function initPostsReader() {
     searchChanged(true);
   });
   topicInput.addEventListener('change', () => { draft.topic = topicInput.value; renderDraft(); });
-  byId('readerScope').addEventListener('change', event => { draft.scope = event.target.checked ? 'any' : 'acting'; });
+  orderInput.addEventListener('change', toggleOrder);
+  orderToggle.addEventListener('click', toggleOrder);
   byId('readerTermForm').addEventListener('submit', event => {
     event.preventDefault();
     const value = term.value.trim();

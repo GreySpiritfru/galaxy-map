@@ -26,15 +26,15 @@
       }
     })();
   </script>
-  <script src="js/vendor/telegram-web-app.js?v=275"></script>
+  <script src="js/vendor/telegram-web-app.js?v=276"></script>
   <!-- Самый тяжёлый файл на странице (~2.7 МБ после пережатия подложки в WebP,
        см. tools/optimize-map-svg.py) — без preload браузер начинает качать его
        только после разбора HTML и выполнения JS до строки с fetch() в map.js;
        так эта загрузка стартует параллельно с остальным. -->
   <link rel="preload" href="map.svg" as="fetch" crossorigin />
   <link rel="preload" href="images/splash-logo.webp" as="image" />
-  <link rel="stylesheet" href="css/styles.css?v=275" />
-  <link rel="stylesheet" href="css/sheet-card.css?v=275" />
+  <link rel="stylesheet" href="css/styles.css?v=276" />
+  <link rel="stylesheet" href="css/sheet-card.css?v=276" />
 </head>
 <body>
 
@@ -319,9 +319,9 @@
   <div class="reader-filter" id="readerFilter" aria-label="Фильтр постов" hidden>
     <div class="reader-filter-body">
       <label class="reader-field">Тема<select id="readerTopics"></select></label>
+      <label class="reader-scope"><input id="readerOrder" type="checkbox">Сначала новые</label>
       <div id="readerCriteria" hidden>
         <div class="reader-modes" id="readerModes" role="group" aria-label="Режим"></div>
-        <label class="reader-scope"><input id="readerScope" type="checkbox">И упоминания</label>
         <div class="reader-chips" id="readerChips"></div>
         <details id="readerCharacters"><summary>Персонажи</summary><div id="readerCharacterOptions"></div></details>
         <form class="reader-term" id="readerTermForm">
@@ -348,6 +348,7 @@
   </div>
   <div class="reader-feed" id="readerFeed" tabindex="0" aria-label="Лента постов">
     <div class="reader-column">
+      <button class="reader-button reader-order-toggle" id="readerOrderToggle" type="button" hidden></button>
       <div class="reader-posts" id="readerPosts"></div>
       <div class="reader-footer" id="readerFooter" aria-live="polite"></div>
     </div>
@@ -355,6 +356,6 @@
 </section>
 <div class="flappy-overlay" id="flappyOverlay" role="dialog" aria-modal="true" aria-label="Мини-игра Flappy Phenome"></div>
 
-<script type="module" src="js/main.js?v=275" onerror="window.__bootFail && window.__bootFail()"></script>
+<script type="module" src="js/main.js?v=276" onerror="window.__bootFail && window.__bootFail()"></script>
 </body>
 </html>
