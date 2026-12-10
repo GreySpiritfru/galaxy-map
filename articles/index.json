@@ -92,6 +92,20 @@
    "title": "Пустынная планета",
    "updated": "2026-11-12"
   },
+  "https://greyspiritfru.github.io/galaxy-map/articles/own/wiki-2f0fde8c838fbc96": {
+   "file": "articles/own/wiki-2f0fde8c838fbc96.json",
+   "hash": "9c4c16b1acbe939c",
+   "images": [
+    "articles/img/086c0c851b3e3ed5.webp",
+    "articles/img/3e7105dc0e78278f.webp",
+    "articles/img/6863972deea0c98f.webp",
+    "articles/img/a7e71681b6acbf9f.webp",
+    "articles/img/afc3f8051831fe27.webp"
+   ],
+   "own": true,
+   "title": "Мехи Объединённой Федерации",
+   "updated": "2026-12-10"
+  },
   "https://telegra.ph/Lira-Vetrogran-06-18": {
    "file": "articles/tg/Lira-Vetrogran-06-18.json",
    "frozen": true,
