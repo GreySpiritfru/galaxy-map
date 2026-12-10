@@ -819,6 +819,11 @@ body:has(.modal-backdrop.open, .phenom-overlay.open, .system-overlay.open, .flap
    (🏷️ на карте, ▦ в нодах).
    Стекло — как у плашек окон: тёмный полупрозрачный фон с размытием. */
 .map-dock {
+  --dock-active-bg: rgba(16,16,24,0.86);
+  --dock-idle-bg: rgba(16,16,24,0.65);
+  --dock-wake-duration: 150ms;
+  --dock-idle-duration: 800ms;
+  --dock-fade: var(--dock-wake-duration) ease;
   position: absolute;
   /* 5 px по краям (v=232, владелец: «таблетку чуть пошире»; было 10). */
   left: calc(5px + var(--safe-left));
@@ -841,6 +846,22 @@ body:has(.modal-backdrop.open, .phenom-overlay.open, .system-overlay.open, .flap
      приближает, как и раньше у кнопок угла). События — только у кнопок и
      капсул. */
   pointer-events: none;
+}
+/* Над текстом ленты подложка плотнее даже в покое. */
+body.planshet-on .map-dock {
+  --dock-active-bg: rgba(12,12,18,0.97);
+  --dock-idle-bg: rgba(12,12,18,0.90);
+}
+/* Отсчёт начинается, когда панель снова свободна или закончилась заставка. */
+body:not(:has(#splash, .tour-overlay.open)) .map-dock:not(.menu-open, .dock-interacting, :has(:focus-visible)) {
+  --dock-bg: var(--dock-idle-bg);
+  --dock-shadow-alpha: 0.18;
+  --dock-line: rgba(255,255,255,0.04);
+  --dock-buttons-opacity: 0.85;
+  --dock-fade: var(--dock-idle-duration) ease 3s;
+}
+@media (prefers-reduced-motion: reduce) {
+  .map-dock { --dock-wake-duration: 0s; --dock-idle-duration: 0s; }
 }
 /* Шире телефона — панель по центру, своей ширины. */
 @media (min-width: 601px) {
@@ -874,8 +895,13 @@ body:has(.modal-backdrop.open, .phenom-overlay.open, .system-overlay.open, .flap
      4.4%), без размытия 0.8%, как у сплошной. Прозрачность сама по себе
      почти бесплатна. Фон плотнее прежнего стекла (0.78): без размытия линии
      карты просвечивают резче. С v=190 размытия нет нигде в проекте. */
-  background: rgba(16,16,24,0.86);
-  box-shadow: 0 8px 26px rgba(0,0,0,0.45);
+  background-color: var(--dock-bg, var(--dock-active-bg));
+  box-shadow: 0 8px 26px rgba(0,0,0,var(--dock-shadow-alpha, 0.45)), inset 0 0 0 1px var(--dock-line, var(--ui-line));
+  transition: background-color var(--dock-fade), box-shadow var(--dock-fade);
+}
+.dock-planshet, .dock-modes {
+  opacity: var(--dock-buttons-opacity, 1);
+  transition: opacity var(--dock-fade);
 }
 
 .dock-bar {
@@ -892,9 +918,6 @@ body:has(.modal-backdrop.open, .phenom-overlay.open, .system-overlay.open, .flap
 }
 /* Шторка открыта — у панели прямые верхние углы: шторка стоит на ней во всю ширину (v=234). */
 .map-dock.menu-open .dock-bar { border-radius: 0 0 20px 20px; }
-/* Над лентой планшета фон плотнее (v=222, Codex по снимку владельца: текст ленты просвечивал сквозь панель). */
-/* По ленте, а не по режиму: над графом панель и шторка полупрозрачные, как над картой (v=238). */
-body.planshet-on .map-dock .dock-bar { background: rgba(12,12,18,0.97); }
 /* Кнопка панели: иконка сверху, подпись снизу — как .tabbar-btn в окнах. */
 .dock-item {
   display: flex;
@@ -3771,7 +3794,6 @@ mark.find-hit.find-cur { animation: findFlash 2.2s ease-out; }
 .node-stack-n { color: var(--ui-text); }
 .tabbar-btn:not(.active), .link-chip { color: var(--ui-text); }
 .node-dock > .node-links, .node-dock > .tabbar, .node-dock.single { background: var(--ui-panel-text); }
-.map-dock .dock-bar { box-shadow: 0 8px 26px rgba(0,0,0,0.45), inset 0 0 0 1px var(--ui-line); }
 .map-dock.menu-open .dock-bar { box-shadow: 0 8px 26px rgba(0,0,0,0.45), inset 1px 0 var(--ui-line), inset -1px 0 var(--ui-line), inset 0 -1px var(--ui-line), inset 0 1px var(--ui-sep); }
 .view-lens { border-radius: var(--r-btn); }
 .node-dock > .tabbar .tabbar-btn.active { color: var(--ui-act); background: var(--ui-sel-bg); box-shadow: inset 0 0 0 1px var(--ui-sel-line); border-radius: var(--r-btn); }
