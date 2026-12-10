@@ -26,15 +26,15 @@
       }
     })();
   </script>
-  <script src="js/vendor/telegram-web-app.js?v=274"></script>
+  <script src="js/vendor/telegram-web-app.js?v=275"></script>
   <!-- Самый тяжёлый файл на странице (~2.7 МБ после пережатия подложки в WebP,
        см. tools/optimize-map-svg.py) — без preload браузер начинает качать его
        только после разбора HTML и выполнения JS до строки с fetch() в map.js;
        так эта загрузка стартует параллельно с остальным. -->
   <link rel="preload" href="map.svg" as="fetch" crossorigin />
   <link rel="preload" href="images/splash-logo.webp" as="image" />
-  <link rel="stylesheet" href="css/styles.css?v=274" />
-  <link rel="stylesheet" href="css/sheet-card.css?v=274" />
+  <link rel="stylesheet" href="css/styles.css?v=275" />
+  <link rel="stylesheet" href="css/sheet-card.css?v=275" />
 </head>
 <body>
 
@@ -301,37 +301,60 @@
 <!-- Мини-игра Flappy Phenome (кнопка 🕹️ в подсказке «?»). Пустой слой: его
      наполняет js/flappy.js, который грузится только по нажатию. Слой здесь, а
      не в модуле, — за ним следит navigation.js (Esc / «назад» закрывают игру). -->
-<div class="posts-reader-overlay" id="postsReaderOverlay" role="dialog" aria-modal="true" aria-label="Посты ролки">
+<section class="posts-reader-overlay" id="postsReaderOverlay" aria-label="Посты ролки">
   <header class="reader-header">
     <div class="reader-toolbar">
-      <button class="reader-button reader-icon" id="readerCloseBtn" type="button" aria-label="Закрыть" title="Закрыть">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+      <button class="reader-button reader-icon" id="readerCloseBtn" type="button" aria-label="Назад">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 4-8 8 8 8"/></svg>
       </button>
-      <div class="reader-heading"><h1>Посты</h1><div id="readerStatus"></div></div>
-      <button class="reader-button reader-icon" id="readerRefreshBtn" type="button" aria-label="Обновить" title="Обновить" hidden>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 5v5h-5M20 10a8 8 0 1 0-.8 7"/></svg>
-      </button>
-      <button class="reader-button reader-icon" id="readerLogoutBtn" type="button" aria-label="Выйти" title="Выйти" hidden>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4H4v16h8m-3-8h12m-4-4 4 4-4 4"/></svg>
-      </button>
+      <div class="reader-searchbox" id="readerSearchBox" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg>
+        <input id="readerSearch" type="text" inputmode="search" enterkeyhint="search" maxlength="160" autocomplete="off" aria-label="Поиск по постам">
+        <button class="reader-button reader-icon" id="readerClear" type="button" aria-label="Очистить поиск" hidden>×</button>
+      </div>
+      <h1 id="readerHeading">Посты</h1>
+      <button class="reader-button" id="readerFilterBtn" type="button" aria-controls="readerFilter" aria-expanded="false" hidden>Фильтр</button>
     </div>
-    <div class="reader-confirm" id="readerLogoutConfirm" hidden>
-      <span>Выйти на этом устройстве?</span>
-      <button class="reader-button" id="readerLogoutSubmit" type="button">Выйти</button>
-      <button class="reader-button" id="readerLogoutCancel" type="button">Отмена</button>
-    </div>
-    <div class="reader-topics" id="readerTopics" role="tablist" aria-label="Темы" hidden></div>
   </header>
-  <div class="reader-feed" id="readerFeed" role="tabpanel" tabindex="0">
+  <div class="reader-filter" id="readerFilter" aria-label="Фильтр постов" hidden>
+    <div class="reader-filter-body">
+      <label class="reader-field">Тема<select id="readerTopics"></select></label>
+      <div id="readerCriteria" hidden>
+        <div class="reader-modes" id="readerModes" role="group" aria-label="Режим"></div>
+        <label class="reader-scope"><input id="readerScope" type="checkbox">И упоминания</label>
+        <div class="reader-chips" id="readerChips"></div>
+        <details id="readerCharacters"><summary>Персонажи</summary><div id="readerCharacterOptions"></div></details>
+        <form class="reader-term" id="readerTermForm">
+          <input id="readerTerm" maxlength="64" autocomplete="off" placeholder="Своё слово или имя" aria-label="Своё слово или имя">
+          <button class="reader-button reader-icon" type="submit" aria-label="Добавить слово">+</button>
+        </form>
+        <p id="readerTermError" class="reader-message" role="status" hidden></p>
+      </div>
+      <div class="reader-service">
+        <span id="readerStatus"></span>
+        <button class="reader-button" id="readerRefreshBtn" type="button">Обновить</button>
+        <button class="reader-button" id="readerLogoutBtn" type="button">Выйти</button>
+      </div>
+      <div class="reader-confirm" id="readerLogoutConfirm" hidden>
+        <span>Выйти на этом устройстве?</span>
+        <button class="reader-button" id="readerLogoutSubmit" type="button">Выйти</button>
+        <button class="reader-button" id="readerLogoutCancel" type="button">Отмена</button>
+      </div>
+    </div>
+    <div class="reader-actions">
+      <button class="reader-button" id="readerReset" type="button">Сбросить</button>
+      <button class="reader-button" id="readerApply" type="button">Показать</button>
+    </div>
+  </div>
+  <div class="reader-feed" id="readerFeed" tabindex="0" aria-label="Лента постов">
     <div class="reader-column">
       <div class="reader-posts" id="readerPosts"></div>
       <div class="reader-footer" id="readerFooter" aria-live="polite"></div>
     </div>
   </div>
-</div>
-
+</section>
 <div class="flappy-overlay" id="flappyOverlay" role="dialog" aria-modal="true" aria-label="Мини-игра Flappy Phenome"></div>
 
-<script type="module" src="js/main.js?v=274" onerror="window.__bootFail && window.__bootFail()"></script>
+<script type="module" src="js/main.js?v=275" onerror="window.__bootFail && window.__bootFail()"></script>
 </body>
 </html>

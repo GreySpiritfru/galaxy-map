@@ -1,27 +1,27 @@
 /* ============================================================
    Загрузка и инициализация карты галактики
    ============================================================ */
-import { createPanZoom, prefersReducedMotion } from './panzoom.js?v=274';
-import { closeModal } from './modal.js?v=274';
-import { openSystem, slugify, closeSystem, isSystemOpen, getOpenSystem, setSystemDecorator, setSystemTabs, setSystemPickHandler, trySystemPick, isSystemPicking } from './system-view.js?v=274';
-import { openWorldWindow, setSubmapCharacters, closePhenom, isPhenomOpen, setSubmapPickHandler, openSubmapView, focusSubmap, focusSubmapChar, setSubmapRecordHandler } from './phenom.js?v=274';
-import { initEditor, isEditMode, showEditorList, canEdit, showNodeEditor, applyPendingEdits, showPendingToast } from './editor.js?v=274';
-import { openStory, setCharacterNavigator, closeStory, isStoryOpen } from './stories.js?v=274';
-import { openCharacter, closeCharacter } from './characters.js?v=274';
-import { buildNodes, layoutNodes, layoutGraphView, siblingLinks, WIDE_ASPECT } from './graph.js?v=274';
-import { markerEl } from './node-window.js?v=274';
-import { registerTourHooks, startTour, tourSeen } from './tour.js?v=274';
-import { hideSplash } from './splash.js?v=274';
-import { fetchT, showLoadError } from './net.js?v=274';
-import { noteRecord, setRestorer } from './navigation.js?v=274';
-import { buildRecords, resolveAddress } from './records.js?v=274';
-import { setRegistry, setRecordOpener, openRecord, getRegistry } from './open-record.js?v=274';
-import { decodeAddress } from './address.js?v=274';
-import { findInRecord } from './find-in-text.js?v=274';
-import { setPlanshetPlayer, showPlanshet, isPlanshetShown, planshetSurface, togglePlanshetMenu, openPlanshetSearch, setPlanshetData, warmPlanshet } from './planshet.js?v=274';
-import { REF_ARTICLES } from './articles.js?v=274';
-import { LOCAL_ARTICLES } from './reader.js?v=274';
-import { hasReaderSession, openPostsReader } from './posts-reader.js?v=274';
+import { createPanZoom, prefersReducedMotion } from './panzoom.js?v=275';
+import { closeModal } from './modal.js?v=275';
+import { openSystem, slugify, closeSystem, isSystemOpen, getOpenSystem, setSystemDecorator, setSystemTabs, setSystemPickHandler, trySystemPick, isSystemPicking } from './system-view.js?v=275';
+import { openWorldWindow, setSubmapCharacters, closePhenom, isPhenomOpen, setSubmapPickHandler, openSubmapView, focusSubmap, focusSubmapChar, setSubmapRecordHandler } from './phenom.js?v=275';
+import { initEditor, isEditMode, showEditorList, canEdit, showNodeEditor, applyPendingEdits, showPendingToast } from './editor.js?v=275';
+import { openStory, setCharacterNavigator, closeStory, isStoryOpen } from './stories.js?v=275';
+import { openCharacter, closeCharacter } from './characters.js?v=275';
+import { buildNodes, layoutNodes, layoutGraphView, siblingLinks, WIDE_ASPECT } from './graph.js?v=275';
+import { markerEl } from './node-window.js?v=275';
+import { registerTourHooks, startTour, tourSeen } from './tour.js?v=275';
+import { hideSplash } from './splash.js?v=275';
+import { fetchT, showLoadError } from './net.js?v=275';
+import { noteRecord, setRestorer } from './navigation.js?v=275';
+import { buildRecords, resolveAddress } from './records.js?v=275';
+import { setRegistry, setRecordOpener, openRecord, getRegistry } from './open-record.js?v=275';
+import { decodeAddress } from './address.js?v=275';
+import { findInRecord } from './find-in-text.js?v=275';
+import { setPlanshetPlayer, showPlanshet, isPlanshetShown, planshetSurface, togglePlanshetMenu, openPlanshetSearch, setPlanshetData, warmPlanshet } from './planshet.js?v=275';
+import { REF_ARTICLES } from './articles.js?v=275';
+import { LOCAL_ARTICLES } from './reader.js?v=275';
+import { hasReaderSession, openPostsReader, isPostsReaderOpen, closePostsReader } from './posts-reader.js?v=275';
 
 setPlanshetPlayer({hasPosts: hasReaderSession, onPosts: openPostsReader, hasEditor: isEditMode, onEditor: showEditorList});
 
@@ -185,7 +185,7 @@ function finishMapPick(p) {
 
   // Замер кадра на живом устройстве — только с ?fps=1 в адресе (js/fps.js).
   if (new URLSearchParams(location.search).has('fps')) {
-    import('./fps.js?v=274').then(m => m.startFpsMeter(svg)).catch(() => {});
+    import('./fps.js?v=275').then(m => m.startFpsMeter(svg)).catch(() => {});
   }
 
   /* Декоративный "космос" для маски — вместо плоской заливки одним цветом.
@@ -2224,9 +2224,14 @@ function finishMapPick(p) {
     viewTweenId = requestAnimationFrame(step);
   }
 
-  function updateViewModeUi() {
-    viewSwitchBtns.forEach(btn => btn.classList.toggle('active', btn.dataset.view === viewMode));
+  function updateViewSelection() {
+    viewSwitchBtns.forEach(btn => btn.classList.toggle('active', !isPostsReaderOpen() && btn.dataset.view === viewMode));
     placeViewLens();
+  }
+  document.addEventListener('reader-change', updateViewSelection);
+
+  function updateViewModeUi() {
+    updateViewSelection();
     // Гасит политическую раскраску StellarMaps (границы/заливки территорий,
     // названия фракций) — см. classifyPoliticalOverlay/`.map-political` выше
     // и `.graphics-mode` в css/styles.css. Камера/позиции узлов при этом не
@@ -2311,9 +2316,9 @@ function finishMapPick(p) {
   function savedMapMode() { return mapModeBeforeNodes; }
 
   /* arrangement — что открыть в «Нодах»: планшет (по умолчанию) или граф. */
-  async function setViewMode(mode, instant, focus, arrangement = 'planshet') {
+  async function setViewMode(mode, instant, focus, arrangement = 'planshet', fromReader = false) {
     if (!viewSwitchBtns.some(b => b.dataset.view === mode)) return;
-    if (mode === viewMode && (mode !== 'nodes' || arrangement === nodesArrangement)) return;
+    if (!fromReader && mode === viewMode && (mode !== 'nodes' || arrangement === nodesArrangement)) return;
     cancelPendingOpen();
     if (prefersReducedMotion()) instant = true;  // без разлёта узлов (v=202)
     /* ⚠️ Ждём граф ТОЛЬКО если он ещё не приехал. Просто `await graphReady`
@@ -2419,7 +2424,11 @@ function finishMapPick(p) {
   }
 
   viewSwitchBtns.forEach(btn => {
-    btn.addEventListener('click', () => setViewMode(btn.dataset.view, false));
+    btn.addEventListener('click', () => {
+      const fromReader = isPostsReaderOpen();
+      if (fromReader) closePostsReader(false);
+      void setViewMode(btn.dataset.view, false, null, 'planshet', fromReader);
+    });
   });
 
   /* ▦ — внутри «Нод»: планшет <-> граф. В граф — прежний перелёт узлов с карты (она под планшетом

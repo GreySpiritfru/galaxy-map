@@ -55,8 +55,8 @@ function sameSession(a, b) {
 function readPosition() {
   const saved = readStorage(STATE_KEY);
   return {
-    topic: Object.hasOwn(TOPICS, saved?.topic) ? saved.topic : 'bezdna',
-    scrollByTopic: Object.fromEntries(Object.keys(TOPICS).map(topic => {
+    topic: (saved?.topic === 'all' || Object.hasOwn(TOPICS, saved?.topic)) ? saved.topic : 'bezdna',
+    scrollByTopic: Object.fromEntries([...Object.keys(TOPICS), 'all'].map(topic => {
       const top = saved?.scrollByTopic?.[topic];
       return [topic, Number.isFinite(top) && top > 0 ? top : 0];
     })),
@@ -79,22 +79,34 @@ async function request(url, body) {
   return data;
 }
 
-const overlay = document.getElementById('postsReaderOverlay');
-const close = document.getElementById('readerCloseBtn');
-const refresh = document.getElementById('readerRefreshBtn');
-const logout = document.getElementById('readerLogoutBtn');
-const confirmation = document.getElementById('readerLogoutConfirm');
-const status = document.getElementById('readerStatus');
-const tabs = document.getElementById('readerTopics');
-const feed = document.getElementById('readerFeed');
-const list = document.getElementById('readerPosts');
-const footer = document.getElementById('readerFooter');
+
+const byId = id => document.getElementById(id);
+const overlay = byId('postsReaderOverlay');
+const close = byId('readerCloseBtn');
+const filter = byId('readerFilter');
+const filterButton = byId('readerFilterBtn');
+const confirmation = byId('readerLogoutConfirm');
+const topicInput = byId('readerTopics');
+const search = byId('readerSearch');
+const clear = byId('readerClear');
+const term = byId('readerTerm');
+const feed = byId('readerFeed');
+const list = byId('readerPosts');
+const footer = byId('readerFooter');
+const topicNames = {all: 'Все темы', ...TOPICS};
 const position = readPosition();
 let cache = freshCache(null);
+let query = '';
+let applied = emptyCriteria(position.topic);
+let draft;
+let active;
 let exchanging = false;
 let screenMessage = '';
 let opener;
 let saveTimer;
+let searchTimer;
+let scrollReference = 0;
+let lastScrollTop = 0;
 
 function freshCache(session) {
   return {session, manifest: null, manifestRequest: null, pages: new Map()};
@@ -121,102 +133,414 @@ function button(label, action) {
 }
 
 const date = new Intl.DateTimeFormat('ru-RU', {day: '2-digit', month: '2-digit'});
-const timestamp = new Intl.DateTimeFormat('ru-RU', {
-  day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit',
-});
+const timeOfDay = new Intl.DateTimeFormat('ru-RU', {hour: '2-digit', minute: '2-digit'});
+const normalize = value => value.normalize('NFKC').replace(/[’‘ʼ\x60＇]/g, "'").toLowerCase().replace(/ё/g, 'е');
+const wordPattern = /[\p{L}\p{N}]+(?:['’‘ʼ\x60＇][\p{L}\p{N}]+)*/gu;
+// Keep the stemmer aligned with GAS reader-ru-v1 so inflected hits can anchor a snippet.
+function russianStem(word) {
+  const vowel = /[аеиоуыэюя]/;
+  const first = word.search(vowel);
+  if (first < 0) return word;
+  const rv = first + 1;
+  const nextRegion = start => {
+    const boundary = word.slice(start).search(/[аеиоуыэюя][^аеиоуыэюя]/);
+    return boundary < 0 ? word.length : start + boundary + 2;
+  };
+  const r2 = nextRegion(nextRegion(0));
+  let tail = word.slice(rv);
+  function remove(suffix, needsAYa) {
+    const match = tail.match(suffix);
+    if (!match || (needsAYa && !/[ая]$/.test(tail.slice(0, match.index)))) return false;
+    tail = tail.slice(0, match.index);
+    return true;
+  }
+  if (!remove(/(?:ившись|ывшись|ивши|ывши|ив|ыв)$/)
+      && !remove(/(?:вшись|вши|в)$/, true)) {
+    remove(/(?:ся|сь)$/);
+    if (remove(/(?:ими|ыми|его|ого|ему|ому|ее|ие|ые|ое|ей|ий|ый|ой|ем|им|ым|ом|их|ых|ую|юю|ая|яя|ою|ею)$/)) {
+      if (!remove(/(?:ивш|ывш|ующ)$/)) remove(/(?:ем|нн|вш|ющ|щ)$/, true);
+    } else if (!remove(/(?:ила|ыла|ена|ейте|уйте|ите|или|ыли|ей|уй|ил|ыл|им|ым|ен|ило|ыло|ено|ят|ует|уют|ит|ыт|ены|ить|ыть|ишь|ую|ю)$/)
+        && !remove(/(?:ете|йте|ешь|нно|ла|на|ли|й|л|ем|н|ло|но|ет|ют|ны|ть)$/, true)) {
+      remove(/(?:иями|ями|ами|ией|иям|ием|иях|ев|ов|ие|ье|еи|ии|ей|ой|ий|ям|ем|ам|ом|ах|ях|ию|ью|ия|ья|а|е|и|й|о|у|ы|ь|ю|я)$/);
+    }
+  }
+  remove(/и$/);
+  const derivation = tail.match(/ость?$/);
+  if (derivation && rv + derivation.index >= r2) tail = tail.slice(0, derivation.index);
+  if (!/нн$/.test(tail) && !remove(/ь$/)) remove(/ейше?$/);
+  if (/нн$/.test(tail)) tail = tail.slice(0, -1);
+  return word.slice(0, rv) + tail;
+}
+function wordKey(word) {
+  const key = normalize(word);
+  return /^[а-я]+$/.test(key) ? russianStem(key) : key;
+}
 
-function postCard(post) {
-  const card = element('article', 'reader-post');
-  const meta = element('header', 'reader-post-meta');
-  const author = element('strong', post.isAnonymous ? 'reader-anonymous' : '', post.author);
-  const time = new Date(post.created * 1000);
-  meta.append(author);
-  if (Number.isFinite(time.getTime())) {
-    const label = element('time', '', timestamp.format(time));
-    label.dateTime = time.toISOString();
+function wordKeys(value) {
+  return new Set((normalize(value).match(wordPattern) || []).map(wordKey));
+}
+
+function matchingSpans(value, keys) {
+  if (!keys.size) return [];
+  return [...value.matchAll(wordPattern)].filter(match => keys.has(wordKey(match[0])));
+}
+
+function highlighted(value, keys) {
+  const fragment = document.createDocumentFragment();
+  let end = 0;
+  for (const match of matchingSpans(value, keys)) {
+    fragment.append(value.slice(end, match.index), element('mark', '', match[0]));
+    end = match.index + match[0].length;
+  }
+  fragment.append(value.slice(end));
+  return fragment;
+}
+
+function textWindow(value, q) {
+  if (!q || value.length <= 480) return value;
+  const hit = matchingSpans(value, wordKeys(q))[0];
+  const index = hit?.index ?? 0;
+  const paragraph = value.lastIndexOf('\n', index - 1) + 1;
+  let start = Math.max(paragraph, index - 140);
+  if (start > paragraph) {
+    const boundary = value.indexOf(' ', start);
+    if (boundary >= 0 && boundary < index) start = boundary + 1;
+  }
+  const nextParagraph = value.indexOf('\n', index);
+  const twoParagraphs = nextParagraph < 0 ? -1 : value.indexOf('\n', nextParagraph + 1);
+  const end = Math.min(value.length, twoParagraphs < 0 ? Infinity : twoParagraphs,
+    Math.max(start + 440, index + (hit?.[0].length ?? 0)));
+  return (start ? '…' : '') + value.slice(start, end).trim() + (end < value.length ? '…' : '');
+}
+
+function postMeta(post, topic, merged, tag = 'header') {
+  const meta = element(tag, 'reader-post-meta');
+  meta.append(element('strong', post.isAnonymous ? 'reader-anonymous' : '', post.author));
+  const when = new Date(post.created * 1000);
+  if (Number.isFinite(when.getTime())) {
+    const label = element('time', '', date.format(when) + ' ' + timeOfDay.format(when) +
+      (merged ? ' · ' + TOPICS[topic] : ''));
+    label.dateTime = when.toISOString();
     meta.append(label);
   }
   if (post.edited) meta.append(element('span', '', 'ред.'));
   if (post.src === 'vk') meta.append(element('span', '', 'VK'));
-  card.append(meta, element('div', 'reader-post-text', post.text));
+  return meta;
+}
+
+function postCard(post, topic, state) {
+  const card = element('article', 'reader-post');
+  const value = post.text ?? '';
+  const snippet = textWindow(value, state.q);
+  const body = element('div', 'reader-post-text');
+  body.append(highlighted(snippet, state.keys));
+  card.append(postMeta(post, topic, state.merged));
+  const names = state.criteria.chars.filter(id => post.acting?.includes(id))
+    .map(id => state.characters.get(id)).filter(Boolean);
+  if (names.length) card.append(element('div', 'reader-role',
+    (names.length === 1 ? 'Персонаж: ' : 'Персонажи: ') + names.join(', ')));
+  card.append(body);
+  if (snippet !== value) {
+    let expanded = false;
+    const toggle = button('Развернуть целиком', () => {
+      expanded = !expanded;
+      toggle.setAttribute('aria-expanded', String(expanded));
+      toggle.textContent = expanded ? 'Свернуть' : 'Развернуть целиком';
+      body.replaceChildren(highlighted(expanded ? value : snippet, state.keys));
+      if (!expanded && card.getBoundingClientRect().top < feed.getBoundingClientRect().top) {
+        card.scrollIntoView({block: 'start'});
+      }
+    });
+    toggle.setAttribute('aria-expanded', 'false');
+    card.append(toggle);
+  }
   if (post.filesCount > 0 || post.media) {
-    const media = element('div', 'reader-media');
-    media.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8" cy="9" r="1.5"/><path d="m3 17 5-4 3 2 4-5 6 6"/></svg>';
-    media.append(post.filesCount > 0 ? 'Фото: ' + post.filesCount : 'Вложение');
-    card.append(media);
+    card.append(element('div', 'reader-media', post.filesCount > 0 ? 'Фото: ' + post.filesCount : 'Вложение'));
   }
   return card;
 }
 
-const tabButtons = Object.entries(TOPICS).map(([topic, label], index) => {
-  const tab = button(label, () => selectTopic(topic));
-  const count = element('span', 'reader-topic-count');
-  tab.append(count);
-  tab.id = 'readerTopic-' + topic;
-  tab.setAttribute('role', 'tab');
-  tab.setAttribute('aria-controls', feed.id);
-  tab.addEventListener('keydown', event => {
-    const next = {ArrowLeft: index - 1, ArrowRight: index + 1, Home: 0, End: tabButtons.length - 1}[event.key];
-    if (next === undefined) return;
-    event.preventDefault();
-    const target = tabButtons[(next + tabButtons.length) % tabButtons.length];
-    selectTopic(target.topic);
-    target.tab.focus();
+function preview(post, topic, state) {
+  const toggle = button('', () => {
+    const expanded = toggle.getAttribute('aria-expanded') === 'true';
+    toggle.setAttribute('aria-expanded', String(!expanded));
+    arrow.textContent = expanded ? '▾' : '▴';
+    if (expanded && toggle.getBoundingClientRect().top < feed.getBoundingClientRect().top) {
+      toggle.scrollIntoView({block: 'nearest'});
+    }
   });
-  tabs.append(tab);
-  return {topic, tab, count};
-});
+  const meta = postMeta(post, topic, false, 'span');
+  const body = element('span', 'reader-preview-text');
+  body.append(highlighted(post.text ?? '', state.keys));
+  const arrow = element('span', 'reader-preview-arrow', '▾');
+  arrow.setAttribute('aria-hidden', 'true');
+  toggle.classList.add('reader-preview');
+  toggle.setAttribute('aria-expanded', 'false');
+  toggle.append(meta, body, arrow);
+  if (post.filesCount > 0 || post.media) {
+    const media = element('span', 'reader-preview-media', post.filesCount > 0 ? 'Фото: ' + post.filesCount : 'Вложение');
+    toggle.append(media);
+  }
+  return toggle;
+}
+
+const plural = new Intl.PluralRules('ru');
+function rangeBlock(state, prev, next) {
+  const {topic} = prev;
+  const stream = state.streams.get(topic);
+  const fromOrd = next.post.ord + 1;
+  const count = prev.post.ord - fromOrd;
+  const rev = stream.rev;
+  const region = element('div', 'reader-gap');
+  const line = element('div', 'reader-gap-line');
+  const previews = element('div', 'reader-previews');
+  const controls = element('div', 'reader-range-controls');
+  const label = '+' + count + ' ' + ({one: 'пост', few: 'поста'}[plural.select(count)] || 'постов') + ' ▾';
+  let toOrd = prev.post.ord - 1;
+  let loaded = false;
+  let busy = false;
+  let error = false;
+  const toggle = button(label, () => {
+    previews.hidden = !previews.hidden;
+    toggle.textContent = previews.hidden ? label : 'Свернуть ▴';
+    toggle.setAttribute('aria-expanded', String(!previews.hidden));
+    if (!previews.hidden && !loaded && !busy) void load();
+  });
+  toggle.setAttribute('aria-expanded', 'false');
+  previews.hidden = true;
+  previews.append(controls);
+  line.append(toggle);
+  region.append(line, previews);
+
+  async function load() {
+    busy = true;
+    controls.replaceChildren(message('Загрузка…'));
+    try {
+      const data = await sessionRequest(state.owner.session, {action: 'range', topic, rev, fromOrd, toOrd, limit: 30});
+      if (state.owner !== cache) return;
+      controls.before(...data.posts.map(post => preview(post, topic, state)));
+      toOrd = data.hasMore ? data.nextToOrd : null;
+      loaded = true;
+      error = false;
+    } catch (reason) {
+      if (reason.message === 'stale_cursor' && isCurrent(state)) {
+        reloadArchive(state);
+        return;
+      }
+      error = true;
+    } finally {
+      busy = false;
+      controls.replaceChildren();
+      if (error) controls.append(message('Не удалось загрузить пропущенные посты'));
+      if (error || toOrd !== null) controls.append(button(error ? 'Повторить' : 'Показать ещё', load));
+    }
+  }
+  return region;
+}
+
+function emptyCriteria(topic) {
+  return {topic, chars: [], terms: [], mode: 'any', scope: 'acting'};
+}
+
+function updateHeaderVisibility() {
+  overlay.classList.remove('reader-header-hidden');
+  scrollReference = lastScrollTop = feed.scrollTop;
+}
+
+function capabilities(topic) {
+  return topic === 'all' ? Object.keys(TOPICS).some(key => capabilities(key)) :
+    !!cache.manifest?.topics?.[topic]?.search;
+}
 
 function renderHeader() {
   const session = screenMessage ? null : cache.session;
-  status.textContent = session ? session.tag + ' · до ' + date.format(session.exp * 1000) : '';
-  tabs.hidden = refresh.hidden = logout.hidden = !session;
-  for (const {topic, tab, count} of tabButtons) {
-    const selected = position.topic === topic;
-    tab.setAttribute('aria-selected', String(selected));
-    tab.tabIndex = selected ? 0 : -1;
-    count.textContent = cache.manifest?.topics?.[topic]?.count ?? '';
-  }
-  if (session) {
-    feed.setAttribute('role', 'tabpanel');
-    feed.setAttribute('aria-labelledby', 'readerTopic-' + position.topic);
-  } else {
-    feed.removeAttribute('role');
-    feed.removeAttribute('aria-labelledby');
-  }
+  const searchable = !!session && capabilities(applied.topic);
+  byId('readerSearchBox').hidden = !searchable;
+  byId('readerHeading').hidden = searchable;
+  filterButton.hidden = !session || !cache.manifest;
+  filterButton.textContent = searchable ? 'Фильтр' : 'Темы';
+  const criteria = filter.hidden ? applied : draft;
+  const count = criteria.chars.length + criteria.terms.length;
+  if (searchable && count) filterButton.textContent += ' · ' + count;
+  search.placeholder = 'Поиск · ' + topicNames[applied.topic];
+  clear.hidden = !search.value;
+  byId('readerStatus').textContent = session ? session.tag + ' · до ' + date.format(session.exp * 1000) : '';
 }
 
-function message(text) {
-  return element('p', 'reader-message', text);
-}
-
-function renderFeed(restore = false) {
-  if (!isPostsReaderOpen()) return;
+function renderDraft() {
+  byId('readerCriteria').hidden = !capabilities(draft.topic);
   renderHeader();
-  const topic = position.topic;
-  const page = cache.pages.get(topic);
+  const canScene = draft.chars.length > 0;
+  for (const node of modes.children) {
+    node.disabled = node.dataset.mode === 'scene' && !canScene;
+    node.setAttribute('aria-pressed', String(node.dataset.mode === draft.mode));
+  }
+  byId('readerScope').checked = draft.scope === 'any';
+  const chips = byId('readerChips');
+  const entries = [
+    ...draft.chars.map(id => ['chars', id, byId('readerCharacterOptions').querySelectorAll('input')]),
+    ...draft.terms.map(value => ['terms', value, null]),
+  ];
+  chips.replaceChildren(...entries.map(([key, value, options]) => {
+    const option = options && [...options].find(input => input.value === value);
+    const label = option?.parentElement.textContent || value;
+    const chip = button(label + ' ×', () => {
+      draft[key] = draft[key].filter(item => item !== value);
+      if (option) option.checked = false;
+      if (!draft.chars.length && draft.mode === 'scene') draft.mode = 'any';
+      renderDraft();
+      (chips.querySelector('button') || byId('readerCharacters').querySelector('summary')).focus();
+    });
+    chip.classList.add('reader-chip');
+    chip.setAttribute('aria-label', 'Убрать ' + label);
+    return chip;
+  }));
+  for (const input of byId('readerCharacterOptions').querySelectorAll('input')) {
+    input.disabled = !input.checked && draft.chars.length >= 8;
+  }
+}
+
+function setFilter(open) {
+  if (open) {
+    search.blur();
+    draft = structuredClone(applied);
+    const topics = cache.manifest?.topics ?? {};
+    const counts = Object.keys(TOPICS).map(topic => topics[topic]?.count);
+    topicInput.replaceChildren(...Object.entries(topicNames).map(([topic, label]) => {
+      const count = topic === 'all' && counts.every(Number.isFinite)
+        ? counts.reduce((sum, value) => sum + value, 0) : topics[topic]?.count;
+      const option = element('option', '', label + (Number.isFinite(count) ? ' · ' + count : ''));
+      option.value = topic;
+      return option;
+    }));
+    topicInput.value = draft.topic;
+    byId('readerCharacterOptions').replaceChildren(...(cache.manifest?.characters ?? [])
+      .filter(character => !character.historical).map(({id, name}) => {
+        const input = document.createElement('input');
+        input.type = 'checkbox';
+        input.value = id;
+        input.checked = draft.chars.includes(id);
+        input.addEventListener('change', () => {
+          draft.chars = input.checked ? [...draft.chars, id] : draft.chars.filter(value => value !== id);
+          if (!draft.chars.length && draft.mode === 'scene') draft.mode = 'any';
+          renderDraft();
+        });
+        const option = element('label', 'reader-character');
+        option.append(input, name);
+        return option;
+      }));
+    byId('readerCharacters').open = false;
+    byId('readerTermError').hidden = true;
+    term.value = '';
+    renderDraft();
+  }
+  confirmation.hidden = true;
+  filter.hidden = !open;
+  feed.inert = open;
+  if (open) filter.scrollTop = 0;
+  filterButton.setAttribute('aria-expanded', String(open));
+  updateHeaderVisibility();
+  renderHeader();
+  if (!open && filter.contains(document.activeElement) && !filterButton.hidden) filterButton.focus();
+  document.dispatchEvent(new Event('reader-change'));
+}
+
+function message(value) {
+  return element('p', 'reader-message', value);
+}
+
+function createState(criteria, q) {
+  const merged = criteria.topic === 'all';
+  return {
+    owner: cache, criteria, q, merged, busy: false, top: 0,
+    search: !!(q || criteria.chars.length || criteria.terms.length),
+    keys: wordKeys([q, ...criteria.terms].join(' ')),
+    characters: new Map((cache.manifest?.characters ?? []).map(({id, name}) => [id, name])),
+    rows: [], gaps: new Map(),
+    streams: new Map((merged ? Object.keys(TOPICS) : [criteria.topic]).map(topic =>
+      [topic, {cursor: null, more: true, rows: [], error: false}])),
+  };
+}
+
+function isCurrent(state) {
+  return !!state && state === active && state.owner === cache && !screenMessage && isPostsReaderOpen();
+}
+
+function renderFooter(state = active) {
+  if (!isPostsReaderOpen()) return;
   if (footer.contains(document.activeElement)) feed.focus({preventScroll: true});
-  if (restore || screenMessage) list.replaceChildren(...(screenMessage ? [] : page?.cards || []));
   footer.replaceChildren();
   if (screenMessage) {
     footer.append(message(screenMessage));
     if (!exchanging && hasReaderSession()) footer.append(button('Открыть текущую сессию', openPostsReader));
     return;
   }
-  if (page?.busy) {
-    if (page.ready) {
-      const loading = button('Загрузка…', () => {});
-      loading.disabled = true;
-      footer.append(loading);
-    } else footer.append(message('Загрузка…'));
-  } else if (page?.error) {
-    footer.append(message(page.error), button('Повторить', () => loadPage(topic, page.restore)));
-  } else if (page?.cursor) {
-    footer.append(button('Загрузить ещё 30 постов', () => loadPage(topic)));
-  } else if (page?.ready) {
-    footer.append(message('Начало темы — показаны все посты'));
+  if (!state) {
+    if (!cache.manifest) footer.append(message('Загрузка…'));
+    return;
   }
-  if (restore) feed.scrollTop = position.scrollByTopic[topic];
+  if (state.busy) {
+    footer.append(message('Загрузка…'));
+    return;
+  }
+  for (const [topic, stream] of state.streams) {
+    if (!stream.error) continue;
+    const label = state.merged ? TOPICS[topic] + ' не ответила · Повторить' : 'Не удалось загрузить посты · Повторить';
+    footer.append(button(label, () => loadResults(state, topic)));
+  }
+  if ([...state.streams.values()].some(stream => stream.more && !stream.error)) {
+    footer.append(button('Загрузить ещё посты', () => loadResults(state)));
+  } else if (![...state.streams.values()].some(stream => stream.error)) {
+    footer.append(message(state.rows.length ? 'Показаны все посты' : state.search ? 'Ничего не найдено' : 'Постов пока нет'));
+  }
+}
+
+function comparePosts(a, b) {
+  return b.post.created - a.post.created || b.post.id - a.post.id;
+}
+
+// For each topic, the tail is a lower bound on any fetched post that can be shown
+// safely. Withhold older rows until every responding topic passes that point.
+function mergeRows(state) {
+  const available = [...state.streams.values()];
+  if (!state.merged) return available[0].rows;
+  const limits = available.filter(stream => !stream.error && stream.more && stream.rows.length)
+    .map(stream => stream.rows.at(-1)).sort(comparePosts);
+  const frontier = limits[0];
+  const heads = available.map(() => 0);
+  const rows = [];
+  while (true) {
+    let best = -1;
+    for (let i = 0; i < available.length; i++) {
+      const candidate = available[i].rows[heads[i]];
+      if (candidate && (best < 0 || comparePosts(candidate, available[best].rows[heads[best]]) < 0)) best = i;
+    }
+    if (best < 0) break;
+    const row = available[best].rows[heads[best]++];
+    if (frontier && comparePosts(row, frontier) > 0) break;
+    rows.push(row);
+  }
+  return rows;
+}
+
+function renderRows(state) {
+  const children = [];
+  let previous;
+  for (const row of state.rows) {
+    const stream = state.streams.get(row.topic);
+    if (state.search && stream.rev && previous?.topic === row.topic && previous.post.ord - row.post.ord > 1) {
+      const key = row.topic + ':' + previous.post.ord + ':' + row.post.ord;
+      if (!state.gaps.has(key)) state.gaps.set(key, rangeBlock(state, previous, row));
+      children.push(state.gaps.get(key));
+    } else if (previous) children.push(row.separator ??= element('hr', 'reader-divider'));
+    children.push(row.card ??= postCard(row.post, row.topic, state));
+    previous = row;
+  }
+  // Existing results keep their DOM and scroll position during ordinary pagination.
+  const append = list.children.length <= children.length &&
+    [...list.children].every((node, i) => node === children[i]);
+  if (append) list.append(...children.slice(list.children.length));
+  else list.replaceChildren(...children);
 }
 
 async function sessionRequest(session, body) {
@@ -227,8 +551,10 @@ async function sessionRequest(session, body) {
       if (sameSession(session, readStorage(SESSION_KEY))) updateSession(null);
       else cache = freshCache(null);
       screenMessage = 'Пропуск отозван или истёк. ' + NEW_PASS;
-      confirmation.hidden = true;
-      renderFeed(true);
+      if (!filter.hidden) setFilter(false);
+      renderHeader();
+      list.replaceChildren();
+      renderFooter();
     }
     throw error;
   }
@@ -242,74 +568,124 @@ async function ensureManifest(current) {
   await current.manifestRequest;
 }
 
-async function loadPage(topic, restore = false) {
-  const current = cache;
-  if (!current.session || screenMessage) return;
-  if (!sameSession(current.session, getSession())) {
+function reloadArchive(state) {
+  if (!isCurrent(state)) return;
+  cache = freshCache(cache.session);
+  void startResults(true);
+}
+
+async function loadResults(state, retryTopic) {
+  if (state.busy || state.owner !== cache) return;
+  if (!sameSession(state.owner.session, getSession())) {
     openPostsReader();
     return;
   }
-  let page = current.pages.get(topic);
-  if (!page) {
-    page = {cards: [], cursor: null, ready: false};
-    current.pages.set(topic, page);
-  }
-  if (page.busy) return;
-  page.busy = true;
-  page.error = '';
-  page.restore = restore;
-  const visible = () => current === cache && position.topic === topic && isPostsReaderOpen();
-  const targetTop = restore ? position.scrollByTopic[topic] : 0;
-  if (visible()) renderFeed();
+  state.busy = true;
+  if (isCurrent(state)) renderFooter(state);
   try {
-    await ensureManifest(current);
-    if (current !== cache) return;
     do {
-      const data = await sessionRequest(current.session, {
-        action: 'page', topic, limit: PAGE_SIZE, ...page.cursor,
+      const batch = [...state.streams].filter(([topic, stream]) =>
+        retryTopic ? retryTopic === topic : stream.more && !stream.error);
+      if (!batch.length) break;
+      const results = await Promise.allSettled(batch.map(([topic, stream]) => {
+        const limit = state.merged ? 20 : PAGE_SIZE;
+        if (!state.search) return sessionRequest(state.owner.session, {action: 'page', topic, limit, ...stream.cursor});
+        const {chars, terms, mode, scope} = state.criteria;
+        return sessionRequest(state.owner.session, {
+          action: 'search', topic, q: state.q, chars, terms, mode, scope, limit, cursor: stream.cursor,
+        });
+      }));
+      if (state.owner !== cache) return;
+      if (results.some(result => result.reason?.message === 'stale_cursor') && !state.recovered) {
+        if (isCurrent(state)) reloadArchive(state);
+        return;
+      }
+      results.forEach((result, index) => {
+        const [topic, stream] = batch[index];
+        stream.error = result.status === 'rejected';
+        if (stream.error) return;
+        const data = result.value;
+        stream.more = data.hasMore && !!data.nextCursor;
+        stream.cursor = stream.more ? data.nextCursor : null;
+        stream.rev = data.rev;
+        stream.rows.push(...data.posts.map(post => ({topic, post})));
       });
-      if (current !== cache) return;
-      const cards = data.posts.map(postCard);
-      page.cards.push(...cards);
-      page.ready = true;
-      page.cursor = data.hasMore ? data.nextCursor : null;
-      if (!visible()) break;
-      list.append(...cards);
-      // Load earlier pages when the previous position is beyond the first page.
-    } while (restore && page.cursor && list.offsetHeight < targetTop + feed.clientHeight);
-    page.restore = restore && !visible() && !!page.cursor;
-  } catch {
-    page.error = 'Не удалось загрузить посты. Проверь подключение и попробуй снова.';
+      state.rows = mergeRows(state);
+      if (!isCurrent(state)) break;
+      renderRows(state);
+      if (state.restoreTop) {
+        feed.scrollTop = state.restoreTop;
+        updateHeaderVisibility();
+      }
+    } while (!retryTopic && state.restoreTop > feed.scrollTop);
+    if (isCurrent(state)) state.restoreTop = 0;
   } finally {
-    page.busy = false;
-    if (visible()) renderFeed(restore);
+    state.busy = false;
+    if (isCurrent(state)) renderFooter(state);
   }
 }
 
-function showTopic(topic) {
-  position.topic = topic;
-  renderFeed(true);
-  const page = cache.pages.get(topic);
-  if (!page || (page.restore && !page.error)) void loadPage(topic, true);
+let selection = 0;
+async function startResults(recovered = false, reuse = false) {
+  const generation = ++selection;
+  const current = cache;
+  if (!current.session || screenMessage) return;
+  if (!reuse || !isCurrent(active)) {
+    active = null;
+    list.replaceChildren();
+    renderFooter();
+  }
+  try {
+    await ensureManifest(current);
+  } catch {
+    if (generation === selection && current === cache && isPostsReaderOpen()) {
+      footer.replaceChildren(message('Не удалось загрузить темы'), button('Повторить', () => startResults()));
+    }
+    return;
+  }
+  if (generation !== selection || current !== cache || !isPostsReaderOpen()) return;
+  const criteria = capabilities(applied.topic) ? applied : emptyCriteria(applied.topic);
+  const q = capabilities(criteria.topic) ? query : '';
+  const filtered = !!(q || criteria.chars.length || criteria.terms.length);
+  const previous = active;
+  active = filtered ? (reuse && previous?.search ? previous : createState(criteria, q)) :
+    current.pages.get(criteria.topic) ?? createState(criteria, q);
+  if (!filtered) current.pages.set(criteria.topic, active);
+  const state = active;
+  state.recovered = recovered;
+  renderHeader();
+  renderRows(state);
+  const top = state.search ? state.top : position.scrollByTopic[criteria.topic];
+  feed.scrollTop = top;
+  if (top > feed.scrollTop) state.restoreTop = top;
+  updateHeaderVisibility();
+  renderFooter(state);
+  const canLoad = [...state.streams.values()].some(stream => stream.more && !stream.error);
+  if (canLoad && (!state.rows.length || state.restoreTop)) void loadResults(state);
+  if (!canLoad) state.restoreTop = 0;
 }
 
 function savePosition() {
   clearTimeout(saveTimer);
-  if (!isPostsReaderOpen()) return;
-  const page = cache.pages.get(position.topic);
-  if (!screenMessage && page?.ready && !page.restore) {
-    position.scrollByTopic[position.topic] = feed.scrollTop;
+  if (!active || !isCurrent(active) || !active.rows.length || active.restoreTop) return;
+  active.top = feed.scrollTop;
+  if (!active.search) {
+    position.scrollByTopic[active.criteria.topic] = active.top;
+    writeStorage(STATE_KEY, position);
   }
-  writeStorage(STATE_KEY, position);
-}
-
-function selectTopic(topic) {
-  savePosition();
-  showTopic(topic);
-  writeStorage(STATE_KEY, position);
 }
 
 export const isPostsReaderOpen = () => overlay.classList.contains('open');
+export const postsReaderDepth = () => isPostsReaderOpen() ?
+  1 + Number(!filter.hidden) + Number(!confirmation.hidden) : 0;
+
+export function postsReaderBack() {
+  if (!isPostsReaderOpen()) return false;
+  if (!confirmation.hidden) dismissConfirmation();
+  else if (!filter.hidden) setFilter(false);
+  else closePostsReader();
+  return true;
+}
 
 function showReader() {
   if (!isPostsReaderOpen()) {
@@ -324,27 +700,41 @@ export function openPostsReader() {
   if (exchanging) return;
   confirmation.hidden = true;
   const session = getSession();
-  if (!sameSession(cache.session, session)) cache = freshCache(session);
+  const reuse = sameSession(cache.session, session);
+  if (!reuse) {
+    cache = freshCache(session);
+    active = null;
+    applied = emptyCriteria(position.topic);
+    search.value = query = '';
+  }
   screenMessage = session ? '' : 'Пропуск истёк или отсутствует. ' + NEW_PASS;
-  if (session) showTopic(position.topic);
+  renderHeader();
+  if (session) void startResults(false, reuse);
   else {
     document.dispatchEvent(new Event('reader-state-change'));
-    renderFeed(true);
+    renderFooter();
   }
   if (!overlay.contains(document.activeElement)) close.focus({preventScroll: true});
 }
 
-export function closePostsReader() {
+export function closePostsReader(restoreFocus = true) {
   if (!isPostsReaderOpen()) return;
   savePosition();
-  confirmation.hidden = true;
+  ++selection;
+  clearTimeout(searchTimer);
+  search.value = query;
+  search.setCustomValidity('');
+  if (!filter.hidden) setFilter(false);
   overlay.classList.remove('open');
+  updateHeaderVisibility();
   list.replaceChildren();
   footer.replaceChildren();
-  if (!opener?.isConnected || !opener.getClientRects().length || opener.closest('.p-menu')) {
-    opener = document.getElementById('planshetBrand');
+  if (restoreFocus) {
+    if (!opener?.isConnected || !opener.getClientRects().length || opener.closest('.p-menu')) {
+      opener = byId('planshetBrand');
+    }
+    opener?.focus({preventScroll: true});
   }
-  opener?.focus({preventScroll: true});
   document.dispatchEvent(new Event('reader-change'));
 }
 
@@ -352,7 +742,8 @@ async function exchange(value) {
   exchanging = true;
   screenMessage = 'Вход в читалку…';
   showReader();
-  renderFeed(true);
+  renderHeader();
+  renderFooter();
   let link;
   try {
     if (!/^[\w-]+={0,2}$/.test(value)) throw new Error('invalid_code');
@@ -362,7 +753,8 @@ async function exchange(value) {
   } catch {
     exchanging = false;
     screenMessage = 'Ссылка входа повреждена. ' + NEW_PASS;
-    renderFeed(true);
+    renderHeader();
+    renderFooter();
     return;
   }
   try {
@@ -373,58 +765,155 @@ async function exchange(value) {
     updateSession(session);
     if (!hasReaderSession()) {
       screenMessage = 'Браузер не смог сохранить пропуск. ' + NEW_PASS;
-      renderFeed(true);
+      renderHeader();
+      renderFooter();
     } else if (isPostsReaderOpen()) openPostsReader();
   } catch (error) {
     exchanging = false;
     const linkError = ['invalid_code', 'code_expired', 'invalid_url'].includes(error.message);
     screenMessage = (linkError ? 'Ссылка уже использована или просрочена. ' : 'Не удалось войти в читалку. ') + NEW_PASS;
-    renderFeed(true);
+    renderHeader();
+    renderFooter();
   }
+}
+
+
+const modes = byId('readerModes');
+function dismissConfirmation() {
+  confirmation.hidden = true;
+  byId('readerLogoutBtn').focus();
+  document.dispatchEvent(new Event('reader-change'));
+}
+
+function applyFilter(criteria) {
+  savePosition();
+  clearTimeout(searchTimer);
+  applied = capabilities(criteria.topic) ? criteria : emptyCriteria(criteria.topic);
+  query = capabilities(criteria.topic) && wordKeys(search.value).size ? search.value.trim() : '';
+  if (!capabilities(criteria.topic)) search.value = '';
+  position.topic = criteria.topic;
+  writeStorage(STATE_KEY, position);
+  setFilter(false);
+  renderHeader();
+  void startResults();
+}
+
+function searchChanged(immediate = false) {
+  clearTimeout(searchTimer);
+  clear.hidden = !search.value;
+  search.setCustomValidity(wordKeys(search.value).size > 8 ? 'Введи до восьми разных слов' : '');
+  if (!search.checkValidity()) {
+    search.reportValidity();
+    return;
+  }
+  const value = wordKeys(search.value).size ? search.value.trim() : '';
+  if (value === query) return;
+  const apply = () => {
+    savePosition();
+    query = value;
+    void startResults();
+  };
+  if (immediate) apply();
+  else searchTimer = setTimeout(apply, 300);
 }
 
 export function initPostsReader() {
   getSession();
-  refresh.addEventListener('click', () => {
-    position.scrollByTopic[position.topic] = 0;
-    writeStorage(STATE_KEY, position);
+  filterButton.addEventListener('click', () => setFilter(filter.hidden));
+  for (const [mode, label] of [['any', 'Любое'], ['scene', 'Общая сцена'], ['all', 'Все вместе']]) {
+    const node = button(label, () => { draft.mode = mode; renderDraft(); });
+    node.dataset.mode = mode;
+    modes.append(node);
+  }
+  search.addEventListener('input', event => { if (!event.isComposing) searchChanged(); });
+  overlay.querySelector('.reader-header').addEventListener('focusin', updateHeaderVisibility);
+  search.addEventListener('keydown', event => {
+    if (event.key !== 'Enter' || event.isComposing) return;
+    event.preventDefault();
+    searchChanged(true);
+    if (search.checkValidity()) search.blur();
+  });
+  clear.addEventListener('click', () => {
+    search.value = '';
+    search.focus();
+    searchChanged(true);
+  });
+  topicInput.addEventListener('change', () => { draft.topic = topicInput.value; renderDraft(); });
+  byId('readerScope').addEventListener('change', event => { draft.scope = event.target.checked ? 'any' : 'acting'; });
+  byId('readerTermForm').addEventListener('submit', event => {
+    event.preventDefault();
+    const value = term.value.trim();
+    const keys = [...wordKeys(value)].sort().join(' ');
+    const error = byId('readerTermError');
+    const invalid = !keys || wordKeys(value).size > 4 || Array.from(value).length > 64;
+    const duplicate = draft.terms.some(existing => [...wordKeys(existing)].sort().join(' ') === keys);
+    error.textContent = invalid ? 'Введи от одного до четырёх слов' : duplicate ? 'Это слово уже добавлено' : 'Можно добавить до восьми своих слов';
+    error.hidden = !invalid && !duplicate && draft.terms.length < 8;
+    if (error.hidden) {
+      draft.terms.push(value);
+      term.value = '';
+      renderDraft();
+    }
+    term.focus();
+  });
+  byId('readerApply').addEventListener('click', () => {
+    if (wordKeys(search.value).size > 8) {
+      setFilter(false);
+      search.focus();
+      search.reportValidity();
+      return;
+    }
+    applyFilter(draft);
+  });
+  byId('readerReset').addEventListener('click', () => {
+    search.value = '';
+    search.setCustomValidity('');
+    applyFilter(emptyCriteria(applied.topic));
+  });
+  byId('readerRefreshBtn').addEventListener('click', () => {
+    savePosition();
+    setFilter(false);
     cache = freshCache(cache.session);
-    openPostsReader();
+    void startResults();
   });
-  logout.addEventListener('click', () => {
+  byId('readerLogoutBtn').addEventListener('click', () => {
     confirmation.hidden = false;
-    document.getElementById('readerLogoutCancel').focus();
+    byId('readerLogoutCancel').focus();
+    document.dispatchEvent(new Event('reader-change'));
   });
-  document.getElementById('readerLogoutCancel').addEventListener('click', () => {
-    confirmation.hidden = true;
-    logout.focus();
-  });
-  document.getElementById('readerLogoutSubmit').addEventListener('click', () => {
+  byId('readerLogoutCancel').addEventListener('click', dismissConfirmation);
+  byId('readerLogoutSubmit').addEventListener('click', () => {
     const session = getSession();
     closePostsReader();
     updateSession(null);
     if (session) void request(session.u, {action: 'logout', token: session.token}).catch(() => {});
   });
-  overlay.addEventListener('keydown', event => {
-    if (event.key !== 'Tab') return;
-    const stops = [...overlay.querySelectorAll('button:not(:disabled), [tabindex="0"]')]
-      .filter(node => node.tabIndex >= 0 && node.getClientRects().length);
-    const edge = event.shiftKey ? stops[0] : stops.at(-1);
-    if (event.target !== edge) return;
-    event.preventDefault();
-    (event.shiftKey ? stops.at(-1) : stops[0])?.focus();
-  });
   feed.addEventListener('scroll', () => {
     clearTimeout(saveTimer);
     saveTimer = setTimeout(savePosition, 120);
+    const top = feed.scrollTop;
+    if (!filter.hidden || document.activeElement === search || top <= 0 || top < lastScrollTop) {
+      updateHeaderVisibility();
+    } else if (top - scrollReference > 32) {
+      overlay.classList.add('reader-header-hidden');
+      scrollReference = top;
+    }
+    lastScrollTop = top;
   }, {passive: true});
-  window.addEventListener('pagehide', () => { if (isPostsReaderOpen()) savePosition(); });
+  const dock = document.querySelector('.map-dock');
+  const fitDock = () => {
+    const box = dock.getBoundingClientRect();
+    if (box.height) overlay.style.setProperty('--reader-dock', Math.max(0, innerHeight - box.top) + 'px');
+  };
+  new ResizeObserver(fitDock).observe(dock);
+  window.addEventListener('resize', fitDock);
+  window.addEventListener('pagehide', savePosition);
   window.addEventListener('storage', event => {
     if (event.key !== SESSION_KEY && event.key !== null) return;
-    cache = freshCache(getSession());
+    cache = freshCache(null);
     document.dispatchEvent(new Event('reader-state-change'));
     if (isPostsReaderOpen() && !exchanging) {
-      confirmation.hidden = true;
+      if (!filter.hidden) setFilter(false);
       openPostsReader();
     }
   });

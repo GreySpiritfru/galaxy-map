@@ -39,15 +39,15 @@
    + записи стопки; по ней, как и раньше, — History API, фокус и ✕/↩.
    Временные слои (Flappy, обучение, статья в модале) — по-прежнему по DOM.
    ============================================================ */
-import { closeModal, isArticleOpen } from './modal.js?v=274';
-import { closeSystem, isSystemOpen, isSystemLoreOpen, showSystemMap, getOpenSystem } from './system-view.js?v=274';
-import { closePhenom, isPhenomOpen } from './phenom.js?v=274';
-import { closeStory, isStoryOpen } from './stories.js?v=274';
-import { closeCharacter, isCharacterOpen } from './characters.js?v=274';
-import { closeTour, isTourOpen } from './tour.js?v=274';
-import { isViewerOpen, closeViewer } from './viewer.js?v=274';
-import { isPostsReaderOpen, closePostsReader } from './posts-reader.js?v=274';
-import { planshetDepth, planshetBack } from './planshet.js?v=274';
+import { closeModal, isArticleOpen } from './modal.js?v=275';
+import { closeSystem, isSystemOpen, isSystemLoreOpen, showSystemMap, getOpenSystem } from './system-view.js?v=275';
+import { closePhenom, isPhenomOpen } from './phenom.js?v=275';
+import { closeStory, isStoryOpen } from './stories.js?v=275';
+import { closeCharacter, isCharacterOpen } from './characters.js?v=275';
+import { closeTour, isTourOpen } from './tour.js?v=275';
+import { isViewerOpen, closeViewer } from './viewer.js?v=275';
+import { postsReaderDepth, postsReaderBack } from './posts-reader.js?v=275';
+import { planshetDepth, planshetBack } from './planshet.js?v=275';
 
 /* Мини-игра (js/flappy.js, v=195) — модуль грузится только по нажатию, поэтому
    отсюда его не импортируем: смотрим на класс слоя, закрываем событием. */
@@ -125,7 +125,7 @@ function transientDepth() {
   // закрывают сначала его, а не окно, которое тур открыл под собой.
   if (isTourOpen()) d++;
   if (isArticleOpen()) d++;
-  if (isPostsReaderOpen()) d++;
+  d += postsReaderDepth();
   return d;
 }
 
@@ -158,10 +158,12 @@ function closeTop() {
   if (isFlappyOpen()) { closeFlappy(); return true; }
   if (isTourOpen()) { closeTour(); return true; }
   if (isArticleOpen()) { if (isSystemLoreOpen()) showSystemMap(); else closeModal(); return true; }
-  if (isPostsReaderOpen()) { closePostsReader(); return true; }
   syncScreens();
   const top = screens[screens.length - 1];
-  if (!top) return !!planshetBack();
+  if (!top) {
+    if (document.getElementById('planshetBrand')?.getAttribute('aria-expanded') === 'true') return !!planshetBack();
+    return postsReaderBack() || !!planshetBack();
+  }
   const prev = screens[screens.length - 2];
   // Под верхней записью — другая запись того же слоя: открыть её снова.
   if (prev && prev.layer === top.layer && prev.id && restorer) {
@@ -277,7 +279,6 @@ function topCloseButton() {
   if (isFlappyOpen()) return flappyEl.querySelector('.flappy-close');
   if (isTourOpen()) return visibleBtn(document.querySelector('#tourOverlay button'));
   if (isArticleOpen()) return visibleBtn(document.getElementById('systemBack')) || visibleBtn(document.getElementById('modalClose'));
-  if (isPostsReaderOpen()) return document.getElementById('readerCloseBtn');
   if (isCharacterOpen()) return document.getElementById('charToolbarClose');
   if (isStoryOpen()) return document.getElementById('storyClose');
   if (isPhenomOpen()) return document.getElementById('phenomClose');

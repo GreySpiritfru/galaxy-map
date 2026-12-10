@@ -1,10 +1,10 @@
 /* ============================================================
    П.3: полноэкранный просмотр системы + переключатель
    ============================================================ */
-import { createPanZoom } from './panzoom.js?v=274';
-import { openIframeModal, closeModal, isArticleOpen, isDockedWith, escapeHtml } from './modal.js?v=274';
-import { renderNodeLinks } from './node-window.js?v=274';
-import { fetchT } from './net.js?v=274';
+import { createPanZoom } from './panzoom.js?v=275';
+import { openIframeModal, closeModal, isArticleOpen, isDockedWith, escapeHtml } from './modal.js?v=275';
+import { renderNodeLinks } from './node-window.js?v=275';
+import { fetchT } from './net.js?v=275';
 
 const systemOverlay = document.getElementById('systemOverlay');
 const systemContainer = document.getElementById('systemContainer');

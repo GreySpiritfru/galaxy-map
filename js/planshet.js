@@ -11,7 +11,8 @@
    .over-map), шторка — над прозрачной подложкой (тап мимо — закрыть), поиск — своим экраном, как в «Нодах».
    Закрыли и то и другое — поверхность снова прячется. Раздел из шторки и новость из поиска — в «Ноды».
    ============================================================ */
-import { loadMirrorDoc } from './reader.js?v=274';
+import { loadMirrorDoc } from './reader.js?v=275';
+import { closePostsReader, isPostsReaderOpen } from './posts-reader.js?v=275';
 
 const root = document.getElementById('planshet');
 const dock = document.getElementById('controls');
@@ -92,6 +93,7 @@ function sync() {
   if (nodesOn) over = false;
   root.hidden = !(nodesOn || over);
   root.classList.toggle('over-map', over);
+  root.classList.toggle('overlay-open', menuOpen || searching);
   // Экран поиска закрывает карту целиком — её можно не рисовать (как под планшетом); шторка — нет.
   document.body.classList.toggle('planshet-on', nodesOn || (over && searching));
 }
@@ -141,7 +143,7 @@ function toolButton(id, icon, label, on, act, full) {
 function viewTools() {
   const st = window.__mapViewTools?.() || {};
   // Подписи — одним словом (v=232, владелец), полное название — для чтеца экрана.
-  if (st.nodes) return toolButton('menuGraph', 'graph', 'Граф', st.graph, () => { shell.closeMenu(); window.__mapToggleGraph?.(); }, 'Граф связей');
+  if (st.nodes) return toolButton('menuGraph', 'graph', 'Граф', st.graph, () => { closePostsReader(false); shell.closeMenu(); window.__mapToggleGraph?.(); }, 'Граф связей');
   const labels = toolButton('menuLabels', 'labels', 'Надписи', st.labels, () => {
     window.__mapToggleLabels?.();
     labels.setAttribute('aria-pressed', String(!!window.__mapViewTools?.().labels));
@@ -170,7 +172,10 @@ function ensure() {
         onTour: () => window.__mapStartTour?.(),
         onShip: () => window.__mapOpenShip?.(),
         shipIcon: () => window.__mapShipIcon?.() || Promise.resolve(null),
-        onLeave: () => nodesOn ? null : window.__mapToPlanshet?.(),
+        onLeave: () => {
+          closePostsReader(false);
+          return nodesOn ? null : window.__mapToPlanshet?.();
+        },
         tools: viewTools,
         playerActions,
         lazyMain: true,
@@ -213,10 +218,12 @@ export async function togglePlanshetMenu() {
 /* 🔍 в панели — открыть поиск и тем же нажатием закрыть (владелец 02.11). Поиск, оставленный открытым в «Нодах»,
    на карте не закрывается первым нажатием, а показывается (он и так «открыт», просто не был виден). */
 export async function openPlanshetSearch() {
+  const fromReader = isPostsReaderOpen();
+  if (fromReader) closePostsReader(false);
   const s = await ensure();
   fit();
   if (!nodesOn && !over) { over = true; if (s.isSearchOpen()) { changed(); return; } }
-  s.toggleSearch();
+  if (!fromReader || !s.isSearchOpen()) s.toggleSearch();
   changed();
 }
 
