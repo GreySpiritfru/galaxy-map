@@ -423,5 +423,19 @@
     "color": "",
     "x": -175,
     "y": -100
+  },
+  {
+    "id": "eyrin-houp",
+    "name": "Эйрин Хоуп",
+    "race": "",
+    "role": "",
+    "player": "",
+    "sheetUrl": "",
+    "parent": "",
+    "links": [],
+    "image": "",
+    "color": "",
+    "x": -175,
+    "y": -100
   }
 ]
