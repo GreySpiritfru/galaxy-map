@@ -22,6 +22,16 @@
    "title": "Бездна",
    "updated": "2026-11-12"
   },
+  "https://greyspiritfru.github.io/galaxy-map/articles/own/character-eyrin-houp": {
+   "file": "articles/own/character-eyrin-houp.json",
+   "frozen": true,
+   "hash": "770348e3a4668c17",
+   "images": [
+    "articles/img/35f6dd547d065a63.webp"
+   ],
+   "title": "Эйрин Хоуп",
+   "updated": "2026-12-12"
+  },
   "https://greyspiritfru.github.io/galaxy-map/articles/own/character-lyutsian-edvard-vellard": {
    "file": "articles/own/character-lyutsian-edvard-vellard.json",
    "frozen": true,
