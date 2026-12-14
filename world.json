@@ -122,6 +122,7 @@
     "images": ["images/bezdna.jpg"],
     "beacon": true,
     "story": true,
+    "completed": true,
     "color": "#b59cff",
     "links": [],
     "x": -425,
