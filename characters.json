@@ -438,5 +438,19 @@
     "color": "",
     "x": -175,
     "y": -100
+  },
+  {
+    "id": "rey-dzhonson",
+    "name": "Рей Джонсон",
+    "race": "",
+    "role": "",
+    "player": "",
+    "sheetUrl": "",
+    "parent": "",
+    "links": [],
+    "image": "",
+    "color": "",
+    "x": -175,
+    "y": -100
   }
 ]
