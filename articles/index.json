@@ -47,6 +47,18 @@
    "title": "Люциан Вэллард",
    "updated": "2026-12-04"
   },
+  "https://greyspiritfru.github.io/galaxy-map/articles/own/character-rey-dzhonson": {
+   "file": "articles/own/character-rey-dzhonson.json",
+   "frozen": true,
+   "hash": "8cf1f40e3306a7cf",
+   "images": [
+    "articles/img/1a5cc93fba49e607.webp",
+    "articles/img/e0c29e0911286237.webp",
+    "articles/img/ff0f01e247a78d9b.webp"
+   ],
+   "title": "Рей Джонсон",
+   "updated": "2026-12-14"
+  },
   "https://greyspiritfru.github.io/galaxy-map/articles/own/character-vieruodis": {
    "file": "articles/own/character-vieruodis.json",
    "frozen": true,
