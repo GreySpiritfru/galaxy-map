@@ -28,14 +28,21 @@ function makeDustTexture() {
   return tex;
 }
 
-function createStarMaterial(colors) {
-  const [hot, mid, cool] = colors || ['#fff8dc', '#ffc145', '#d95b16'];
+function createStarMaterial(starMatData, fallbackColors) {
+  const sm = starMatData || {};
+  const brightHex = sm.brightColor || (fallbackColors && fallbackColors[0]) || '#ffdf85';
+  const hotHex = sm.hotStoneColor || (fallbackColors && fallbackColors[1]) || '#ffda4c';
+  const coldHex = sm.coldStoneColor || (fallbackColors && fallbackColors[2]) || '#e68922';
+
   return new THREE.ShaderMaterial({
     uniforms: {
       uTime: { value: 0 },
-      uColorHot: { value: new THREE.Color(hot) },
-      uColorMid: { value: new THREE.Color(mid) },
-      uColorCool: { value: new THREE.Color(cool) },
+      uLavaNoise: { value: sm.lavaNoiseTex || null },
+      uLavaDiffuse: { value: sm.lavaDiffTex || null },
+      uStoneDiffuse: { value: sm.stoneDiffTex || null },
+      uBrightColor: { value: new THREE.Color(brightHex) },
+      uHotStoneColor: { value: new THREE.Color(hotHex) },
+      uColdStoneColor: { value: new THREE.Color(coldHex) },
     },
     vertexShader: `
       varying vec3 vPos;
@@ -52,50 +59,67 @@ function createStarMaterial(colors) {
     fragmentShader: `
       precision highp float;
       uniform float uTime;
-      uniform vec3 uColorHot;
-      uniform vec3 uColorMid;
-      uniform vec3 uColorCool;
+      uniform samplerCube uLavaNoise;
+      uniform sampler2D uLavaDiffuse;
+      uniform sampler2D uStoneDiffuse;
+      uniform vec3 uBrightColor;
+      uniform vec3 uHotStoneColor;
+      uniform vec3 uColdStoneColor;
       varying vec3 vPos;
       varying vec3 vViewN;
       varying vec3 vViewDir;
 
-      // Гладкий бесшовный 3D gyroid-шум без кубической решётки (не даёт полос на mediump GPU)
-      float gyroid(vec3 p) {
-        return dot(sin(p), cos(p.yzx));
-      }
-
-      float plasmaField(vec3 p, float t) {
-        vec3 q = p * 5.4 + vec3(0.0, t * 0.14, 0.0);
-        q += 0.42 * vec3(
-          gyroid(q * 0.9 + vec3(t * 0.11, -t * 0.08, 0.0)),
-          gyroid(q * 0.9 + vec3(0.0, t * 0.10, -t * 0.12)),
-          gyroid(q * 0.9 + vec3(-t * 0.09, 0.0, t * 0.13))
-        );
-        float a = gyroid(q);
-        float b = gyroid(q * 2.15 - vec3(t * 0.18, -t * 0.12, t * 0.10)) * 0.5;
-        float c = gyroid(q * 4.30 + vec3(t * 0.22, t * 0.15, -t * 0.16)) * 0.25;
-        return clamp((a + b + c) * 0.22 + 0.5, 0.0, 1.0);
+      vec3 triplanarTex(sampler2D tex, vec3 p, vec3 n, float scale) {
+        vec3 w = abs(n);
+        w = pow(w, vec3(4.0));
+        w /= max(0.0001, w.x + w.y + w.z);
+        vec3 cx = texture2D(tex, p.yz * scale).rgb;
+        vec3 cy = texture2D(tex, p.xz * scale).rgb;
+        vec3 cz = texture2D(tex, p.xy * scale).rgb;
+        return cx * w.x + cy * w.y + cz * w.z;
       }
 
       void main() {
-        float plasma = plasmaField(vPos, uTime);
-        vec3 col = mix(uColorCool, uColorMid, smoothstep(0.24, 0.60, plasma));
-        col = mix(col, uColorHot, smoothstep(0.58, 0.90, plasma));
+        vec3 n = normalize(vPos);
+        // Порт PixelPdxMeshStar (pdxmesh.shader:859-916) на cubemap LavaNoise + triplanar Lava/Stone
+        float noise1 = textureCube(uLavaNoise, n).r - 0.5;
+        float noise2 = textureCube(uLavaNoise, normalize(n.yzx + vec3(0.31, -0.17, 0.23))).r - 0.5;
+        float noise3 = textureCube(uLavaNoise, normalize(n.zxy - vec3(0.19, 0.41, -0.13))).r - 0.5;
+        float noise = noise1 + noise2 * 0.65 + noise3 * 0.45;
 
-        float ndotv = clamp(dot(normalize(vViewN), normalize(vViewDir)), 0.0, 1.0);
-        float rim = pow(1.0 - ndotv, 2.4);
-        col = mix(col, uColorHot * 1.22, rim * 0.62);
-        gl_FragColor = vec4(col, 1.0);
+        float animTime = uTime * 0.08;
+        float animatedNoise = sin((noise + animTime) * 10.0);
+        float invAnim = clamp((1.0 - animatedNoise) * 0.5, 0.0, 1.0);
+        float invAnim2 = invAnim * invAnim;
+        float lavaMask = clamp(-animatedNoise, 0.0, 1.0);
+
+        vec3 toCam = normalize(vViewDir);
+        vec3 pShift = n + toCam * (invAnim * 0.03);
+        vec3 lavaTex = triplanarTex(uLavaDiffuse, pShift + vec3(uTime * 0.004, 0.0, -uTime * 0.003), n, 2.2);
+        vec3 stoneTex = triplanarTex(uStoneDiffuse, pShift - vec3(uTime * 0.002, uTime * 0.003, 0.0), n, 4.8);
+
+        vec3 heatedStone = stoneTex * uHotStoneColor * (sqrt(invAnim2) + 0.18);
+        float stoneLerp = 1.0 - clamp(animatedNoise, 0.0, 1.0);
+        heatedStone = mix(heatedStone + stoneTex * uColdStoneColor, heatedStone, stoneLerp);
+        vec3 lava = lavaTex * uBrightColor * pow(lavaMask, 0.7) * 1.45;
+
+        vec3 vColor = clamp(heatedStone + lava, 0.0, 1.35);
+
+        float ndotv = clamp(dot(normalize(vViewN), toCam), 0.0, 1.0);
+        float vRim = smoothstep(0.45, 1.0, 1.0 - ndotv);
+        vColor += vColor * vRim * 1.35;
+        vColor = clamp(vColor, 0.0, 1.5);
+
+        gl_FragColor = vec4(vColor, 1.0);
       }
     `,
   });
 }
 
-function createAtmosphereMaterial(colorHex, intensity = 0.65) {
+function createStarAtmosphereMaterial(colorHex = '#ffbe4d') {
   return new THREE.ShaderMaterial({
     uniforms: {
       uColor: { value: new THREE.Color(colorHex) },
-      uIntensity: { value: intensity },
     },
     vertexShader: `
       varying vec3 vViewN;
@@ -110,17 +134,61 @@ function createAtmosphereMaterial(colorHex, intensity = 0.65) {
     fragmentShader: `
       precision highp float;
       uniform vec3 uColor;
-      uniform float uIntensity;
       varying vec3 vViewN;
       varying vec3 vViewDir;
       void main() {
-        float ndotv = clamp(dot(normalize(vViewN), normalize(vViewDir)), 0.0, 1.0);
-        float edgeFade = smoothstep(0.0, 0.42, ndotv);
-        float rim = pow(1.0 - ndotv, 2.2) * edgeFade;
-        float alpha = clamp(rim * uIntensity * 1.45, 0.0, 0.85);
-        gl_FragColor = vec4(uColor, alpha);
+        // BackSide: -vViewN смотрит на камеру. На краю сферы dot -> 0, ближе к диску звезды растёт.
+        float ndotv = clamp(dot(normalize(vViewN), -normalize(vViewDir)), 0.0, 1.0);
+        float glow = pow(ndotv, 3.0);
+        gl_FragColor = vec4(uColor * 1.2, clamp(glow * 1.1, 0.0, 0.9));
       }
     `,
+    side: THREE.BackSide,
+    transparent: true,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+}
+
+function createAtmosphereMaterial(colorHex, intensity = 0.65) {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uColor: { value: new THREE.Color(colorHex) },
+      uIntensity: { value: intensity },
+    },
+    vertexShader: `
+      varying vec3 vViewN;
+      varying vec3 vViewDir;
+      varying vec3 vWorldPos;
+      varying vec3 vWorldN;
+      void main() {
+        vec4 wPos = modelMatrix * vec4(position, 1.0);
+        vWorldPos = wPos.xyz;
+        vWorldN = normalize(mat3(modelMatrix) * normal);
+        vec4 mvPos = viewMatrix * wPos;
+        vViewN = normalize(normalMatrix * normal);
+        vViewDir = normalize(-mvPos.xyz);
+        gl_Position = projectionMatrix * mvPos;
+      }
+    `,
+    fragmentShader: `
+      precision highp float;
+      uniform vec3 uColor;
+      uniform float uIntensity;
+      varying vec3 vViewN;
+      varying vec3 vViewDir;
+      varying vec3 vWorldPos;
+      varying vec3 vWorldN;
+      void main() {
+        // Порт PixelPdxMeshAtmosphere (pdxmesh.shader:921-967) на BackSide сфере
+        float ndotv = clamp(dot(normalize(vViewN), -normalize(vViewDir)), 0.0, 1.0);
+        float sunLit = clamp(dot(normalize(vWorldN), normalize(-vWorldPos)), 0.0, 1.0);
+        float lightFactor = 0.08 + sunLit * 2.1;
+        float glow = pow(ndotv * 1.18, 3.4) * lightFactor * uIntensity;
+        gl_FragColor = vec4(uColor, clamp(glow, 0.0, 0.85));
+      }
+    `,
+    side: THREE.BackSide,
     transparent: true,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
@@ -273,17 +341,17 @@ export function createSystem3DView(container, systemData, options = {}) {
 
   const controls = new OrbitControls(camera, canvas);
   controls.enableDamping = true;
-  controls.dampingFactor = 0.07;
+  controls.dampingFactor = 0.18;
   controls.minDistance = 12;
   controls.maxDistance = 1400;
   controls.minPolarAngle = 0.03;
   controls.maxPolarAngle = Math.PI * 0.47;
   controls.screenSpacePanning = false;
 
-  // Освещение: звезда в центре (decay=0 — без физического затухания до дальних планет) + мягкая подсветка тёмных сторон
-  scene.add(new THREE.AmbientLight(0x9fb5d6, 1.15));
-  scene.add(new THREE.HemisphereLight(0xc2d8ff, 0x2c344d, 0.55));
-  const starLight = new THREE.PointLight(0xfff1cf, 4.2, 0, 0);
+  // Освещение как в Stellaris: яркая звезда в центре + слабый ambient, чтобы сзади была настоящая ночная тень
+  scene.add(new THREE.AmbientLight(0x6e85ad, 0.18));
+  scene.add(new THREE.HemisphereLight(0x88a8dc, 0x0d111c, 0.10));
+  const starLight = new THREE.PointLight(0xfff2d6, 5.2, 0, 0);
   starLight.position.set(0, 0, 0);
   scene.add(starLight);
 
@@ -295,12 +363,12 @@ export function createSystem3DView(container, systemData, options = {}) {
   let pendingLoads = 0;
 
   const texLoader = new THREE.TextureLoader();
-  function loadCachedTexture(relUrl, srgb = true) {
-    const fullUrl = assetBase + relUrl;
-    if (textureCache.has(fullUrl)) return textureCache.get(fullUrl);
+  function loadCachedTexture(relUrl, srgb = true, repeatY = false) {
+    const cacheKey = `${assetBase}${relUrl}|${repeatY ? 1 : 0}`;
+    if (textureCache.has(cacheKey)) return textureCache.get(cacheKey);
     pendingLoads++;
     const tex = texLoader.load(
-      fullUrl,
+      assetBase + relUrl,
       () => {
         pendingLoads = Math.max(0, pendingLoads - 1);
       },
@@ -311,29 +379,56 @@ export function createSystem3DView(container, systemData, options = {}) {
     );
     tex.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
     tex.wrapS = THREE.RepeatWrapping;
-    tex.wrapT = THREE.ClampToEdgeWrapping;
-    textureCache.set(fullUrl, tex);
+    tex.wrapT = repeatY ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
+    textureCache.set(cacheKey, tex);
     textures.add(tex);
     return tex;
   }
 
+  const cubeLoader = new THREE.CubeTextureLoader();
+  function loadCubemap(faces, srgb = true) {
+    pendingLoads++;
+    const cubeTex = cubeLoader.load(
+      [
+        assetBase + faces.px,
+        assetBase + faces.nx,
+        assetBase + faces.py,
+        assetBase + faces.ny,
+        assetBase + faces.pz,
+        assetBase + faces.nz,
+      ],
+      () => {
+        pendingLoads = Math.max(0, pendingLoads - 1);
+      },
+      undefined,
+      () => {
+        pendingLoads = Math.max(0, pendingLoads - 1);
+      }
+    );
+    cubeTex.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+    textures.add(cubeTex);
+    return cubeTex;
+  }
+
   // Скайбокс (порядок Three.js CubeTextureLoader: px, nx, py, ny, pz, nz)
   if (systemData.skybox) {
-    const sb = systemData.skybox;
-    const cubeLoader = new THREE.CubeTextureLoader();
-    const cubeTex = cubeLoader.load([
-      assetBase + sb.px,
-      assetBase + sb.nx,
-      assetBase + sb.py,
-      assetBase + sb.ny,
-      assetBase + sb.pz,
-      assetBase + sb.nz,
-    ]);
-    cubeTex.colorSpace = THREE.SRGBColorSpace;
-    scene.background = cubeTex;
-    textures.add(cubeTex);
+    scene.background = loadCubemap(systemData.skybox, true);
   } else {
     scene.background = new THREE.Color(0x05070e);
+  }
+
+  // Загружаем текстуры звезды из Stellaris (lava_noise, lava_d, stone_d)
+  let starMatBundle = null;
+  if (systemData.starMaterial) {
+    const sm = systemData.starMaterial;
+    starMatBundle = {
+      brightColor: sm.brightColor,
+      hotStoneColor: sm.hotStoneColor,
+      coldStoneColor: sm.coldStoneColor,
+      lavaNoiseTex: sm.lavaNoise ? loadCubemap(sm.lavaNoise, false) : null,
+      lavaDiffTex: sm.lavaDiffuse ? loadCachedTexture(sm.lavaDiffuse, true, true) : null,
+      stoneDiffTex: sm.stoneDiffuse ? loadCachedTexture(sm.stoneDiffuse, true, true) : null,
+    };
   }
 
   const sharedSphere = new THREE.SphereGeometry(1, 32, 24);
@@ -374,7 +469,6 @@ export function createSystem3DView(container, systemData, options = {}) {
   const pickables = [];
   const animated = [];
   const starShaders = [];
-  const starFlares = [];
   const labelItems = [];
   const orbitCache = new Set();
 
@@ -418,7 +512,7 @@ export function createSystem3DView(container, systemData, options = {}) {
     const normTex = b.normalMap ? loadCachedTexture(b.normalMap, false) : null;
     let mat;
     if (b.isStar) {
-      mat = createStarMaterial(b.starColors);
+      mat = createStarMaterial(starMatBundle, b.starColors);
       starShaders.push(mat);
     } else {
       const stdOpts = {
@@ -442,51 +536,34 @@ export function createSystem3DView(container, systemData, options = {}) {
     animated.push({ mesh, speed: b.isStar ? 0.015 : 0.04 });
 
     if (b.isStar) {
+      // 3D-атмосфера звезды (PixelPdxMeshAtmosphereStar) + мягкий дальний ореол
+      const starAtmMat = createStarAtmosphereMaterial('#ffbe4d');
+      materials.add(starAtmMat);
+      const starAtmMesh = new THREE.Mesh(sharedSphere, starAtmMat);
+      starAtmMesh.scale.setScalar(r * 1.24);
+      group.add(starAtmMesh);
+
       const coronaTex = makeCoronaTexture();
       textures.add(coronaTex);
       const spMat = new THREE.SpriteMaterial({
         map: coronaTex,
         color: 0xffd27a,
         transparent: true,
+        opacity: 0.45,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
       });
       materials.add(spMat);
       const sprite = new THREE.Sprite(spMat);
-      sprite.scale.setScalar(r * 5.2);
+      sprite.scale.setScalar(r * 4.4);
       group.add(sprite);
-
-      if (systemData.starFlare) {
-        const flareTex = loadCachedTexture(systemData.starFlare, true);
-        const flareConfigs = [
-          { scale: 3.1, speed: 0.09, phase: 0.0, op: 0.42 },
-          { scale: 3.5, speed: -0.07, phase: 2.1, op: 0.34 },
-          { scale: 2.8, speed: 0.05, phase: 4.2, op: 0.30 },
-        ];
-        for (const fc of flareConfigs) {
-          const flMat = new THREE.SpriteMaterial({
-            map: flareTex,
-            color: 0xffc866,
-            transparent: true,
-            opacity: fc.op,
-            blending: THREE.AdditiveBlending,
-            depthWrite: false,
-            rotation: fc.phase,
-          });
-          materials.add(flMat);
-          const flSprite = new THREE.Sprite(flMat);
-          flSprite.scale.setScalar(r * fc.scale);
-          group.add(flSprite);
-          starFlares.push({ sprite: flSprite, mat: flMat, baseScale: r * fc.scale, baseOp: fc.op, speed: fc.speed, phase: fc.phase });
-        }
-      }
     }
 
     if (b.atmosphere && b.atmosphere.color) {
       const atmMat = createAtmosphereMaterial(b.atmosphere.color, b.atmosphere.intensity ?? 0.65);
       materials.add(atmMat);
       const atmMesh = new THREE.Mesh(sharedSphere, atmMat);
-      atmMesh.scale.setScalar(r * 1.065);
+      atmMesh.scale.setScalar(r * 1.09);
       group.add(atmMesh);
     }
 
@@ -556,11 +633,18 @@ export function createSystem3DView(container, systemData, options = {}) {
     flyTo(defaultCamPos(), [0, 0, 0], 520);
   }
 
-  function focusBody(idOrBody) {
+  function focusBody(idOrBody, backlit = false) {
     const b = typeof idOrBody === 'object' ? idOrBody : bodyById.get(idOrBody);
     if (!b) return;
     const r = bodyRadius(b);
     const dist = Math.max(22, r * 5.2);
+    if (backlit && (b.x !== 0 || b.y !== 0)) {
+      const len = Math.hypot(b.x, b.y);
+      const nx = b.x / len;
+      const nz = b.y / len;
+      flyTo([b.x + nx * dist, dist * 0.28, b.y + nz * dist], [b.x, 0, b.y], 520);
+      return;
+    }
     flyTo([b.x, dist * 0.58, b.y + dist * 0.82], [b.x, 0, b.y], 520);
   }
 
@@ -680,7 +764,7 @@ export function createSystem3DView(container, systemData, options = {}) {
   let rafId = 0;
   const bootTime = performance.now();
   let lastFrameTs = bootTime;
-  const frameDurations = [];
+  const frameSamples = [];
 
   function syncLabels() {
     if (!viewW || !viewH) return;
@@ -715,8 +799,10 @@ export function createSystem3DView(container, systemData, options = {}) {
     const dtMs = now - lastFrameTs;
     lastFrameTs = now;
     if (dtMs > 0 && dtMs < 250) {
-      frameDurations.push(dtMs);
-      if (frameDurations.length > 90) frameDurations.shift();
+      frameSamples.push({ ts: now, dt: dtMs });
+    }
+    while (frameSamples.length && now - frameSamples[0].ts > 500) {
+      frameSamples.shift();
     }
 
     if (tween) {
@@ -730,12 +816,6 @@ export function createSystem3DView(container, systemData, options = {}) {
     const tSec = ((now - bootTime) * 0.001) % 628.3185;
     for (const sm of starShaders) {
       sm.uniforms.uTime.value = tSec;
-    }
-    for (const fl of starFlares) {
-      fl.mat.rotation += fl.speed * dt;
-      const pulse = 1.0 + 0.06 * Math.sin(tSec * 1.1 + fl.phase);
-      fl.sprite.scale.setScalar(fl.baseScale * pulse);
-      fl.mat.opacity = fl.baseOp * (0.84 + 0.16 * Math.sin(tSec * 1.4 + fl.phase));
     }
     for (const a of animated) {
       a.mesh.rotation.y += a.speed * dt;
@@ -783,15 +863,20 @@ export function createSystem3DView(container, systemData, options = {}) {
   startLoop();
 
   function getStats() {
-    const sorted = [...frameDurations].sort((a, b) => a - b);
-    const n = sorted.length;
-    const medMs = n ? sorted[Math.floor(n * 0.5)] : 16.7;
-    const p90Ms = n ? sorted[Math.floor(n * 0.9)] : 16.7;
+    const n = frameSamples.length;
+    const span = n >= 2 ? Math.max(1, frameSamples[n - 1].ts - frameSamples[0].ts) : 500;
+    const liveFps = n >= 2 ? Math.round(((n - 1) * 1000) / span) : 0;
+    const dts = frameSamples.map((s) => s.dt).sort((a, b) => a - b);
+    const medMs = n ? dts[Math.floor(n * 0.5)] : 16.7;
+    const p90Ms = n ? dts[Math.floor(n * 0.9)] : 16.7;
+    const worstMs = n ? dts[n - 1] : 16.7;
     return {
+      liveFps,
       fpsMed: Math.round(1000 / Math.max(1, medMs)),
       fpsP90: Math.round(1000 / Math.max(1, p90Ms)),
       medMs: Number(medMs.toFixed(1)),
       p90Ms: Number(p90Ms.toFixed(1)),
+      worstMs: Number(worstMs.toFixed(1)),
       geometries: renderer.info.memory.geometries,
       textures: renderer.info.memory.textures,
       calls: renderer.info.render.calls,

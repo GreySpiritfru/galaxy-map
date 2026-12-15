@@ -177,7 +177,7 @@
   </div>
 
   <script type="module">
-    import { createSystem3DView } from './sys3d-view.js?v=3';
+    import { createSystem3DView } from './sys3d-view.js?v=4';
 
     if (window.Telegram && window.Telegram.WebApp) {
       const tg = Telegram.WebApp;
@@ -231,7 +231,7 @@
         getStats: () => view ? view.getStats() : null,
         runDisposeTest: runCycleTest,
         setTopDown: () => view && view.setTopDownView(),
-        focusBody: (id) => view && view.focusBody(id),
+        focusBody: (id, backlit) => view && view.focusBody(id, backlit),
         resetView: () => view && view.resetView(),
       };
     }
@@ -279,7 +279,7 @@
       if (!view) return;
       const s = view.getStats();
       statsBox.innerHTML =
-        `<b>${s.fpsMed}</b> fps (p90: ${s.fpsP90}) · DPR ${s.dpr} · ` +
+        `<b>${s.liveFps}</b> fps (worst ${s.worstMs}ms) · DPR ${s.dpr} · ` +
         `mem geo:<b>${s.geometries}</b> tex:<b>${s.textures}</b> · load ${loadMs}ms`;
     }, 500);
 

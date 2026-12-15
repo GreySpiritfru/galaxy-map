@@ -8,6 +8,7 @@
 """
 
 import argparse
+import colorsys
 import io
 import json
 import math
@@ -207,11 +208,17 @@ def pick_skybox_dds(mod_dir: Path, game_dir: Path, star_class: str, dist_pct: fl
     return "gfx/map/5_yellow.dds"
 
 
+def hsv_to_hex(h: float, s: float, v: float) -> str:
+    r, g, b = colorsys.hsv_to_rgb(h, s, v)
+    return f"#{int(r * 255):02x}{int(g * 255):02x}{int(b * 255):02x}"
+
+
 def export_cubemap_webp(dds_path: Path, out_dir: Path, size: int = 1024, quality: int = 86, rebuild: bool = False) -> dict[str, str]:
     """Разрезает DDS-кубмапу (DXT5/DXT1) на 6 WebP граней: px, nx, py, ny, pz, nz."""
     out_dir.mkdir(parents=True, exist_ok=True)
     face_names = ["px", "nx", "py", "ny", "pz", "nz"]
-    result = {fn: f"assets/skybox/{out_dir.name}/{fn}.webp" for fn in face_names}
+    rel_dir = str(out_dir.relative_to(ROOT / "sys3d")).replace("\\", "/")
+    result = {fn: f"{rel_dir}/{fn}.webp" for fn in face_names}
     if not rebuild and all((out_dir / f"{fn}.webp").exists() for fn in face_names):
         if all(Image.open(out_dir / f"{fn}.webp").size == (size, size) for fn in face_names):
             return result
@@ -329,13 +336,23 @@ def build_system(slug_ru: str, save_path: Path, mod_dir: Path, game_dir: Path, r
     sky_name = sky_src.stem.lower()
     sky_faces = export_cubemap_webp(sky_src, assets_dir / "skybox" / sky_name, size=2048, quality=82, rebuild=rebuild)
 
-    # Протуберанец звезды из Stellaris
-    flare_src = game_dir / "gfx/particles/sun_flairs.dds"
-    star_flare_rel = None
-    if flare_src.exists():
-        star_flare_rel = convert_dds_webp(
-            flare_src, assets_dir / "fx/sun_flairs.webp", 256, 256, rgba=True, quality=88, check_equirect=False, rebuild=rebuild
-        )
+    # Текстуры и цвета звезды из Stellaris (star_g_class.txt + PixelPdxMeshStar)
+    def pick_worldgfx(rel_path: str) -> Path:
+        p = mod_dir / rel_path
+        return p if p.exists() else game_dir / rel_path
+
+    lava_noise_src = pick_worldgfx("gfx/worldgfx/lava_noise.dds")
+    lava_d_src = pick_worldgfx("gfx/worldgfx/lava_d.dds")
+    stone_d_src = pick_worldgfx("gfx/worldgfx/stone_d.dds")
+
+    star_material = {
+        "lavaNoise": export_cubemap_webp(lava_noise_src, assets_dir / "star/lava_noise", size=256, quality=85, rebuild=rebuild),
+        "lavaDiffuse": convert_dds_webp(lava_d_src, assets_dir / "star/lava_d.webp", 512, 512, rgba=False, quality=86, check_equirect=False, rebuild=rebuild),
+        "stoneDiffuse": convert_dds_webp(stone_d_src, assets_dir / "star/stone_d.webp", 512, 512, rgba=False, quality=86, check_equirect=False, rebuild=rebuild),
+        "brightColor": "#ffdf85",
+        "hotStoneColor": hsv_to_hex(0.15, 0.70, 1.00),
+        "coldStoneColor": hsv_to_hex(0.09, 0.85, 0.90),
+    }
 
     # 3 общие текстуры облаков из модпака
     cloud_sources = {
@@ -455,7 +472,7 @@ def build_system(slug_ru: str, save_path: Path, mod_dir: Path, game_dir: Path, r
         "galaxyCoord": [gx, gy],
         "distanceToCorePercent": round(dist_pct, 4),
         "skybox": sky_faces,
-        "starFlare": star_flare_rel,
+        "starMaterial": star_material,
         "belts": belts,
         "bodies": bodies,
     }

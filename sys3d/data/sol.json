@@ -16,7 +16,21 @@
     "pz": "assets/skybox/4_5_yellow/pz.webp",
     "nz": "assets/skybox/4_5_yellow/nz.webp"
   },
-  "starFlare": "assets/fx/sun_flairs.webp",
+  "starMaterial": {
+    "lavaNoise": {
+      "px": "assets/star/lava_noise/px.webp",
+      "nx": "assets/star/lava_noise/nx.webp",
+      "py": "assets/star/lava_noise/py.webp",
+      "ny": "assets/star/lava_noise/ny.webp",
+      "pz": "assets/star/lava_noise/pz.webp",
+      "nz": "assets/star/lava_noise/nz.webp"
+    },
+    "lavaDiffuse": "assets/star/lava_d.webp",
+    "stoneDiffuse": "assets/star/stone_d.webp",
+    "brightColor": "#ffdf85",
+    "hotStoneColor": "#ffed4c",
+    "coldStoneColor": "#e58b22"
+  },
   "belts": [
     {
       "radius": 115.0,
