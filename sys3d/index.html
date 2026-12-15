@@ -159,9 +159,7 @@
     <div class="hud-box">
       <button class="btn" id="btnReset" title="Вернуть обзорный ракурс камеры">Сброс</button>
       <button class="btn" id="btnSvg" title="Вид сверху + наложение схемы SVG для сверки координат">Сверка SVG</button>
-      <button class="btn" id="btnCycle" title="Проверка утечек памяти: 10 раз пересоздаёт WebGL-сцену">Память 10×</button>
       <span style="color:#8da2bf;font-size:11px;margin-left:2px" title="Потолок чёткости рендера (DPR)">DPR:</span>
-      <button class="btn" data-dpr="1" title="Потолок DPR 1.0 (быстрее на слабых телефонах)">1.0</button>
       <button class="btn active" data-dpr="1.5" title="Потолок DPR 1.5 (баланс чёткости и FPS)">1.5</button>
       <button class="btn" data-dpr="2" title="Потолок DPR 2.0 (максимальная чёткость)">2.0</button>
       <span id="testLog"></span>
@@ -177,7 +175,7 @@
   </div>
 
   <script type="module">
-    import { createSystem3DView } from './sys3d-view.js?v=4';
+    import { createSystem3DView } from './sys3d-view.js?v=5';
 
     if (window.Telegram && window.Telegram.WebApp) {
       const tg = Telegram.WebApp;
@@ -217,7 +215,7 @@
 
     async function boot() {
       const t0 = performance.now();
-      const resp = await fetch('./data/sol.json', { cache: 'no-cache' });
+      const resp = await fetch('./data/sol.json?v=5', { cache: 'no-cache' });
       systemData = await resp.json();
       view = createSystem3DView(stage, systemData, {
         dprCap,
@@ -232,6 +230,7 @@
         runDisposeTest: runCycleTest,
         setTopDown: () => view && view.setTopDownView(),
         focusBody: (id, backlit) => view && view.focusBody(id, backlit),
+        setCameraView: (camPos, targetPos) => view && view.setCameraView(camPos, targetPos),
         resetView: () => view && view.resetView(),
       };
     }
@@ -264,8 +263,6 @@
       svgRef.classList.toggle('visible', active);
       if (active && view) view.setTopDownView();
     };
-
-    document.getElementById('btnCycle').onclick = runCycleTest;
 
     document.querySelectorAll('[data-dpr]').forEach((btn) => {
       btn.onclick = () => {

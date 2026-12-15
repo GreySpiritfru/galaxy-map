@@ -2,9 +2,10 @@
 """
 Офлайн-генератор 3D-данных и WebP-текстур звёздных систем для карты «Феном».
 
-Читает сейв Stellaris (phenomex303.sav), правила skybox из модпака и текстуры
-планет/облаков/колец из модпака и ванильной игры, конвертирует в WebP и
-сохраняет JSON-описание системы в sys3d/data/<slug>.json.
+Читает сейв Stellaris (phenomex303.sav), правила skybox и освещения из модпака
+(Merge)_phenome_(1) и текстуры планет/облаков/колец (приоритет модпака над ванилью),
+честно декодирует DXT5nm normal maps, сохраняет specular/gloss/night_lights и
+записывает JSON-описание системы в sys3d/data/<slug>.json.
 """
 
 import argparse
@@ -19,9 +20,10 @@ import zipfile
 from pathlib import Path
 
 try:
+    import numpy as np
     from PIL import Image
-except ImportError:
-    sys.exit("Нужен Pillow: pip install pillow")
+except ImportError as exc:
+    sys.exit(f"Нужны Pillow и numpy: {exc}")
 
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_MOD = Path.home() / "Documents/Paradox Interactive/Stellaris/mod/(Merge)_phenome_(1)"
@@ -56,69 +58,110 @@ FALLBACK_NAMES_RU = {
     "NAME_20000_Varuna": "Варуна",
 }
 
-# Маппинг конкретных объектов / классов планет к наиболее выразительным текстурам
-SPECIAL_BODY_TEXTURES = {
-    "NAME_Mercury": ("game", "gfx/models/planets/barren_02_diffuse.dds"),
-    "NAME_Venus": ("game", "gfx/models/planets/toxic_01_venus_diffuse.dds"),
-    "NAME_Earth": ("game", "gfx/models/planets/continental_01_diffuse.dds"),
-    "NAME_Luna": ("game", "gfx/models/planets/cold_barren_02_diffuse.dds"),
-    "NAME_Mars": ("game", "gfx/models/planets/arid_01_diffuse.dds"),
-    "NAME_Jupiter": ("game", "gfx/models/planets/gas_giant_01_diffuse.dds"),
-    "NAME_Io": ("game", "gfx/models/planets/molten_02_diffuse.dds"),
-    "NAME_Europa": ("game", "gfx/models/planets/frozen_01_diffuse.dds"),
-    "NAME_Ganymede": ("game", "gfx/models/planets/frozen_02_diffuse.dds"),
-    "NAME_Callisto": ("game", "gfx/models/planets/cold_barren_01_diffuse.dds"),
-    "NAME_Saturn": ("game", "gfx/models/planets/gas_giant_05_diffuse.dds"),
-    "NAME_Titan": ("game", "gfx/models/planets/toxic_01_orange_diffuse.dds"),
-    "NAME_Uranus": ("game", "gfx/models/planets/gas_giant_08_diffuse.dds"),
-    "NAME_Neptune": ("game", "gfx/models/planets/gas_giant_07_diffuse.dds"),
-    "NAME_Triton": ("game", "gfx/models/planets/frozen_03_diffuse.dds"),
+# Иконические текстуры тел Солнечной системы (префикс без _diffuse.dds; поиск: сначала модпак, потом игра)
+SPECIAL_BODY_STEMS = {
+    "NAME_Mercury": {
+        "stem": "gfx/models/planets/uninhabitable/molten/wp_nw_molten_04_2k",
+    },
+    "NAME_Venus": {
+        "stem": "gfx/models/planets/toxic_01_venus",
+    },
+    "NAME_Earth": {
+        "stem": "gfx/models/planets/continental_05",
+        "night_lights": "gfx/models/planets/night_lights.dds",
+    },
+    "NAME_Luna": {
+        "stem": "gfx/models/planets/cold_barren_04",
+    },
+    "NAME_Mars": {
+        "stem": "gfx/models/planets/habitable/arid/wp_nw_canyon_1",
+    },
+    "NAME_Jupiter": {
+        "stem": "gfx/models/planets/gas_giant_06",
+        "fallback_spec": "gfx/models/planets/gas_giant_01_specular.dds",
+    },
+    "NAME_Saturn": {
+        "stem": "gfx/models/planets/gas_giant_31",
+        "fallback_normal": "gfx/models/planets/gas_giant_01_normal.dds",
+        "fallback_spec": "gfx/models/planets/gas_giant_01_specular.dds",
+    },
+    "NAME_Uranus": {
+        "stem": "gfx/models/planets/gas_giant_08",
+        "fallback_normal": "gfx/models/planets/gas_giant_01_normal.dds",
+        "fallback_spec": "gfx/models/planets/gas_giant_01_specular.dds",
+    },
+    "NAME_Neptune": {
+        "stem": "gfx/models/planets/gas_giant_07",
+        "fallback_normal": "gfx/models/planets/gas_giant_01_normal.dds",
+        "fallback_spec": "gfx/models/planets/gas_giant_01_specular.dds",
+    },
+    "NAME_Io": {
+        "stem": "gfx/models/planets/molten_04",
+    },
+    "NAME_Europa": {
+        "stem": "gfx/models/planets/uninhabitable/frozen/wp_nw_frozen_04_2k",
+    },
+    "NAME_Ganymede": {
+        "stem": "gfx/models/planets/uninhabitable/frozen/wp_nw_frozen_05_2k",
+    },
+    "NAME_Callisto": {
+        "stem": "gfx/models/planets/uninhabitable/barren_cold/wp_nw_cold_barren_05_2k",
+    },
+    "NAME_Titan": {
+        "stem": "gfx/models/planets/toxic_01_orange",
+        "fallback_normal": "gfx/models/planets/toxic_01_venus_normal.dds",
+        "fallback_spec": "gfx/models/planets/toxic_01_venus_specular.dds",
+    },
+    "NAME_Triton": {
+        "stem": "gfx/models/planets/uninhabitable/frozen/wp_nw_frozen_06_2k",
+    },
 }
 
-CLASS_FALLBACK_TEXTURES = {
-    "pc_continental": ("game", "gfx/models/planets/continental_02_diffuse.dds"),
-    "pc_arid": ("game", "gfx/models/planets/arid_02_diffuse.dds"),
-    "pc_molten": ("game", "gfx/models/planets/molten_01_diffuse.dds"),
-    "pc_toxic": ("game", "gfx/models/planets/toxic_01_diffuse.dds"),
-    "pc_frozen": ("game", "gfx/models/planets/frozen_01_diffuse.dds"),
-    "pc_barren": ("game", "gfx/models/planets/barren_01_diffuse.dds"),
-    "pc_barren_cold": ("game", "gfx/models/planets/cold_barren_02_diffuse.dds"),
-    "pc_gas_giant": ("game", "gfx/models/planets/gas_giant_05_diffuse.dds"),
-    "pc_asteroid": ("game", "gfx/models/planets/barren_04_diffuse.dds"),
-    "pc_ice_asteroid": ("game", "gfx/models/planets/frozen_03_diffuse.dds"),
-    "pc_ocean": ("game", "gfx/models/planets/ocean_01_diffuse.dds"),
-    "pc_gaia": ("game", "gfx/models/planets/gaia_01_diffuse.dds"),
-    "pc_alpine": ("game", "gfx/models/planets/alpine_01_diffuse.dds"),
-    "pc_city": ("game", "gfx/models/planets/city_planet_01_diffuse.dds"),
+CLASS_FALLBACK_STEMS = {
+    "pc_continental": "gfx/models/planets/continental_02",
+    "pc_arid": "gfx/models/planets/arid_02",
+    "pc_molten": "gfx/models/planets/uninhabitable/molten/wp_nw_molten_04_2k",
+    "pc_toxic": "gfx/models/planets/toxic_01",
+    "pc_frozen": "gfx/models/planets/uninhabitable/frozen/wp_nw_frozen_04_2k",
+    "pc_barren": "gfx/models/planets/uninhabitable/barren/wp_nw_barren_05_2k",
+    "pc_barren_cold": "gfx/models/planets/uninhabitable/barren_cold/wp_nw_cold_barren_05_2k",
+    "pc_gas_giant": "gfx/models/planets/gas_giant_05",
+    "pc_asteroid": "gfx/models/planets/uninhabitable/barren/wp_nw_barren_05_2k",
+    "pc_ice_asteroid": "gfx/models/planets/uninhabitable/frozen/wp_nw_frozen_06_2k",
+    "pc_ocean": "gfx/models/planets/ocean_01",
+    "pc_gaia": "gfx/models/planets/gaia_01",
+    "pc_alpine": "gfx/models/planets/alpine_01",
+    "pc_city": "gfx/models/planets/city_planet_01",
 }
 
 # Настройка облаков (слой, прозрачность, скорость вращения)
 CLOUD_PRESETS = {
-    "pc_continental": ("medium", 0.72, 0.045),
-    "pc_ocean": ("medium", 0.78, 0.050),
-    "pc_gaia": ("thin", 0.55, 0.040),
-    "pc_alpine": ("thin", 0.50, 0.038),
-    "pc_arid": ("thin", 0.22, 0.030),
-    "pc_toxic": ("heavy", 0.85, 0.065),
+    "pc_continental": ("medium", 0.78, 0.042),
+    "pc_ocean": ("medium", 0.82, 0.046),
+    "pc_gaia": ("thin", 0.62, 0.038),
+    "pc_alpine": ("thin", 0.56, 0.035),
+    "pc_arid": ("thin", 0.24, 0.028),
+    "pc_toxic": ("heavy", 0.88, 0.060),
 }
 
+# Атмосферы по 00_planet_classes.txt и saturn_ref.jpg
 ATMOSPHERE_PRESETS = {
-    "NAME_Earth": {"color": "#5ca8ff", "intensity": 0.75},
-    "NAME_Venus": {"color": "#ebd07a", "intensity": 0.65},
-    "NAME_Mars": {"color": "#e08352", "intensity": 0.38},
-    "NAME_Jupiter": {"color": "#d9b78c", "intensity": 0.35},
-    "NAME_Saturn": {"color": "#dfd0a4", "intensity": 0.35},
-    "NAME_Uranus": {"color": "#7ed6e6", "intensity": 0.55},
-    "NAME_Neptune": {"color": "#4d84ff", "intensity": 0.60},
+    "NAME_Earth": {"color": "#5ca8ff", "intensity": 1.0, "width": 0.50},
+    "NAME_Venus": {"color": "#ebd07a", "intensity": 0.75, "width": 0.85},
+    "NAME_Mars": {"color": "#e08352", "intensity": 0.45, "width": 0.40},
+    "NAME_Jupiter": {"color": "#e2c396", "intensity": 0.65, "width": 0.45},
+    "NAME_Saturn": {"color": "#f2ddb2", "intensity": 0.95, "width": 0.45},
+    "NAME_Uranus": {"color": "#7ed6e6", "intensity": 0.70, "width": 0.45},
+    "NAME_Neptune": {"color": "#4d84ff", "intensity": 0.75, "width": 0.45},
 }
 
 CLASS_ATMOSPHERE_FALLBACK = {
-    "pc_continental": {"color": "#5ca8ff", "intensity": 0.70},
-    "pc_ocean": {"color": "#4da6ff", "intensity": 0.75},
-    "pc_gaia": {"color": "#6fd1ff", "intensity": 0.72},
-    "pc_toxic": {"color": "#c9c065", "intensity": 0.60},
-    "pc_arid": {"color": "#e09968", "intensity": 0.35},
-    "pc_gas_giant": {"color": "#a8c2e0", "intensity": 0.38},
+    "pc_continental": {"color": "#5ca8ff", "intensity": 1.0, "width": 0.50},
+    "pc_ocean": {"color": "#4da6ff", "intensity": 1.0, "width": 0.50},
+    "pc_gaia": {"color": "#6fd1ff", "intensity": 1.0, "width": 0.50},
+    "pc_toxic": {"color": "#c9c065", "intensity": 0.65, "width": 0.75},
+    "pc_arid": {"color": "#e09968", "intensity": 0.45, "width": 0.40},
+    "pc_gas_giant": {"color": "#e5cfa8", "intensity": 0.75, "width": 0.45},
 }
 
 STAR_CLASS_HEX = {
@@ -135,6 +178,17 @@ STAR_CLASS_HEX = {
 SYSTEM_ALIASES = {
     "солнце": ("sol", ["Солнце", "NAME_Sol"]),
 }
+
+
+def find_asset(mod_dir: Path, game_dir: Path, rel_paths: str | list[str]) -> Path | None:
+    if isinstance(rel_paths, str):
+        rel_paths = [rel_paths]
+    for base in (mod_dir, game_dir):
+        for rel in rel_paths:
+            cand = base / rel
+            if cand.exists():
+                return cand
+    return None
 
 
 def load_ru_localisation(game_dir: Path, mod_dir: Path, keys: set[str]) -> dict[str, str]:
@@ -183,10 +237,8 @@ def pick_skybox_dds(mod_dir: Path, game_dir: Path, star_class: str, dist_pct: fl
         "sc_black_hole": "star_black_hole.txt",
     }
     fname = wg_map.get(star_class, "star_g_class.txt")
-    wg_file = mod_dir / "gfx/worldgfx" / fname
-    if not wg_file.exists():
-        wg_file = game_dir / "gfx/worldgfx" / fname
-    if wg_file.exists():
+    wg_file = find_asset(mod_dir, game_dir, f"gfx/worldgfx/{fname}")
+    if wg_file:
         txt = wg_file.read_text(encoding="utf-8", errors="replace")
         for line in txt.splitlines():
             line = line.split("#", 1)[0].strip()
@@ -210,7 +262,7 @@ def pick_skybox_dds(mod_dir: Path, game_dir: Path, star_class: str, dist_pct: fl
 
 def hsv_to_hex(h: float, s: float, v: float) -> str:
     r, g, b = colorsys.hsv_to_rgb(h, s, v)
-    return f"#{int(r * 255):02x}{int(g * 255):02x}{int(b * 255):02x}"
+    return f"#{int(round(r * 255)):02x}{int(round(g * 255)):02x}{int(round(b * 255)):02x}"
 
 
 def export_cubemap_webp(dds_path: Path, out_dir: Path, size: int = 1024, quality: int = 86, rebuild: bool = False) -> dict[str, str]:
@@ -257,7 +309,16 @@ def export_cubemap_webp(dds_path: Path, out_dir: Path, size: int = 1024, quality
     return result
 
 
-def convert_dds_webp(src: Path, dst: Path, max_w: int, max_h: int, rgba: bool = False, quality: int = 88, check_equirect: bool = True, rebuild: bool = False) -> str:
+def convert_dds_webp(
+    src: Path,
+    dst: Path,
+    max_w: int,
+    max_h: int,
+    rgba: bool = False,
+    quality: int = 88,
+    check_equirect: bool = True,
+    rebuild: bool = False,
+) -> str:
     dst.parent.mkdir(parents=True, exist_ok=True)
     if rebuild or not dst.exists():
         im = Image.open(src).convert("RGBA" if rgba else "RGB")
@@ -269,31 +330,134 @@ def convert_dds_webp(src: Path, dst: Path, max_w: int, max_h: int, rgba: bool = 
     return str(dst.relative_to(ROOT / "sys3d")).replace("\\", "/")
 
 
-def export_ring_texture(game_dir: Path, dst: Path) -> str:
+def convert_normal_dds_webp(
+    src: Path,
+    dst: Path,
+    max_w: int,
+    max_h: int,
+    quality: int = 88,
+    rebuild: bool = False,
+) -> tuple[str, bool]:
+    """
+    Распаковывает DXT5nm normal map Stellaris (standardfuncsgfx.fxh:542-549):
+      nx = G * 2 - 1
+      ny = -(A * 2 - 1)   (инверсия Y в tangent space под OpenGL/Three.js)
+      nz = sqrt(max(0, 1 - nx^2 - ny^2))
+    Канал B в исходнике может нести маску самосвечения (emissive, напр. на molten).
+    Если он реально используется, сохраняет её в Alpha-канал RGBA WebP и возвращает has_emissive=True.
+    """
     dst.parent.mkdir(parents=True, exist_ok=True)
-    if not dst.exists():
-        src = game_dir / "gfx/models/planets/ring_tiling_diffuse.dds"
+    im = Image.open(src).convert("RGBA")
+    arr = np.asarray(im, dtype=np.uint8)
+
+    r_ch = arr[:, :, 0]
+    g_ch = arr[:, :, 1]
+    b_ch = arr[:, :, 2]
+    a_ch = arr[:, :, 3]
+
+    a_min, a_max = int(a_ch.min()), int(a_ch.max())
+    a_mean = float(a_ch.mean())
+    b_max = int(b_ch.max())
+    b_mean = float(b_ch.mean())
+
+    # True DXT5nm: alpha хранит Y-компоненту (mean ~128, разброс > 12), G хранит X
+    is_dxt5nm = (a_mean < 220.0) and ((a_max - a_min) > 12)
+    has_emissive = bool(is_dxt5nm and b_max > 25 and (b_ch > 20).mean() > 0.002)
+
+    if not rebuild and dst.exists():
+        return str(dst.relative_to(ROOT / "sys3d")).replace("\\", "/"), has_emissive
+
+    if is_dxt5nm:
+        nx = g_ch.astype(np.float32) * (2.0 / 255.0) - 1.0
+        ny = -(a_ch.astype(np.float32) * (2.0 / 255.0) - 1.0)
+        nz = np.sqrt(np.clip(1.0 - nx * nx - ny * ny, 0.0, 1.0))
+        out_r = g_ch
+        out_g = 255 - a_ch
+        out_b = np.clip(np.rint((nz * 0.5 + 0.5) * 255.0), 0, 255).astype(np.uint8)
+    else:
+        # Обычная RGB/RG-нормалька (напр. gas_giant_01_normal / gas_giant_06_normal с B=0)
+        out_r = r_ch
+        out_g = g_ch
+        if b_mean < 20.0:
+            nx = r_ch.astype(np.float32) * (2.0 / 255.0) - 1.0
+            ny = g_ch.astype(np.float32) * (2.0 / 255.0) - 1.0
+            nz = np.sqrt(np.clip(1.0 - nx * nx - ny * ny, 0.0, 1.0))
+            out_b = np.clip(np.rint((nz * 0.5 + 0.5) * 255.0), 0, 255).astype(np.uint8)
+        else:
+            out_b = b_ch
+
+    if has_emissive:
+        out_arr = np.stack([out_r, out_g, out_b, b_ch], axis=-1)
+        out_im = Image.fromarray(out_arr, mode="RGBA")
+    else:
+        out_arr = np.stack([out_r, out_g, out_b], axis=-1)
+        out_im = Image.fromarray(out_arr, mode="RGB")
+
+    if out_im.width > max_w or out_im.height > max_h:
+        out_im = out_im.resize((max_w, max_h), Image.Resampling.LANCZOS)
+
+    out_im.save(dst, "WEBP", quality=quality, method=4)
+    return str(dst.relative_to(ROOT / "sys3d")).replace("\\", "/"), has_emissive
+
+
+def export_ring_texture(mod_dir: Path, game_dir: Path, dst: Path, rebuild: bool = False) -> str:
+    """Экспортирует широкую текстуру колец из Real Space (без искажения альфы)."""
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    if rebuild or not dst.exists():
+        src = find_asset(
+            mod_dir,
+            game_dir,
+            [
+                "gfx/models/planets/ring_tiling_01_large_diffuse.dds",
+                "gfx/models/planets/ring_tiling_diffuse.dds",
+            ],
+        )
+        if not src:
+            raise RuntimeError("Не найдена текстура колец")
         im = Image.open(src).convert("RGBA")
-        # Увеличиваем читаемость альфы для WebGL (в оригинале максимум 95/255)
-        r, g, b, a = im.split()
-        a = a.point(lambda v: min(255, int(v * 2.1)))
-        im = Image.merge("RGBA", (r, g, b, a))
-        im.save(dst, "WEBP", quality=90, method=4)
+        im.save(dst, "WEBP", quality=95, method=4)
     return str(dst.relative_to(ROOT / "sys3d")).replace("\\", "/")
 
 
-def resolve_planet_dds(mod_dir: Path, game_dir: Path, raw_name: str, planet_class: str) -> tuple[Path, str]:
-    pair = SPECIAL_BODY_TEXTURES.get(raw_name) or CLASS_FALLBACK_TEXTURES.get(planet_class)
-    if pair:
-        origin, rel = pair
-        base = mod_dir if origin == "mod" else game_dir
-        cand = base / rel
-        if cand.exists():
-            slug = cand.stem.replace("_diffuse", "").lower()
-            return cand, slug
-    # Резерв: barren_01
-    cand = game_dir / "gfx/models/planets/barren_01_diffuse.dds"
-    return cand, "barren_01"
+def resolve_body_assets(mod_dir: Path, game_dir: Path, raw_name: str, planet_class: str) -> tuple[str, Path, Path | None, Path | None, Path | None]:
+    spec_cfg = SPECIAL_BODY_STEMS.get(raw_name)
+    if spec_cfg:
+        stem = spec_cfg["stem"]
+        fb_norm = spec_cfg.get("fallback_normal")
+        fb_spec = spec_cfg.get("fallback_spec")
+        night_rel = spec_cfg.get("night_lights")
+    else:
+        stem = CLASS_FALLBACK_STEMS.get(planet_class, "gfx/models/planets/barren_01")
+        fb_norm = None
+        fb_spec = None
+        night_rel = None
+
+    diff_src = find_asset(mod_dir, game_dir, f"{stem}_diffuse.dds")
+    if not diff_src:
+        diff_src = find_asset(mod_dir, game_dir, "gfx/models/planets/barren_01_diffuse.dds")
+        stem = "gfx/models/planets/barren_01"
+
+    norm_src = find_asset(mod_dir, game_dir, [f"{stem}_normal.dds", f"{stem}_normals.dds"])
+    if not norm_src and fb_norm:
+        norm_src = find_asset(mod_dir, game_dir, fb_norm)
+
+    spec_src = find_asset(mod_dir, game_dir, [f"{stem}_specular.dds", f"{stem}_spec.dds"])
+    if not spec_src and fb_spec:
+        spec_src = find_asset(mod_dir, game_dir, fb_spec)
+
+    night_src = find_asset(mod_dir, game_dir, night_rel) if night_rel else None
+    slug = Path(stem).name.lower()
+    return slug, diff_src, norm_src, spec_src, night_src
+
+
+def cleanup_unused(dir_path: Path, keep_rel_paths: set[str]):
+    if not dir_path.exists():
+        return
+    sys3d_dir = ROOT / "sys3d"
+    for p in list(dir_path.glob("*.webp")):
+        rel = str(p.relative_to(sys3d_dir)).replace("\\", "/")
+        if rel not in keep_rel_paths:
+            p.unlink()
 
 
 def build_system(slug_ru: str, save_path: Path, mod_dir: Path, game_dir: Path, rebuild: bool = False) -> Path:
@@ -328,46 +492,95 @@ def build_system(slug_ru: str, save_path: Path, mod_dir: Path, game_dir: Path, r
     in_nebula = "nebula=" in target_body
     pids = re.findall(r"\t\tplanet=(\d+)", target_body)
 
-    # Скайбокс
+    keep_assets: set[str] = set()
+
+    # Скайбокс (модпак в приоритете)
     sky_rel = pick_skybox_dds(mod_dir, game_dir, star_class, dist_pct, in_nebula)
-    sky_src = mod_dir / sky_rel
-    if not sky_src.exists():
-        sky_src = game_dir / sky_rel
+    sky_src = find_asset(mod_dir, game_dir, sky_rel)
+    if not sky_src:
+        raise RuntimeError(f"Не найден skybox {sky_rel}")
     sky_name = sky_src.stem.lower()
-    sky_faces = export_cubemap_webp(sky_src, assets_dir / "skybox" / sky_name, size=2048, quality=82, rebuild=rebuild)
+    sky_faces = export_cubemap_webp(sky_src, assets_dir / "skybox" / sky_name, size=2048, quality=84, rebuild=rebuild)
+
+    # Environment IBL cubemap из star_g_class.txt (cubemap_filtered_ldr.dds)
+    env_src = find_asset(
+        mod_dir,
+        game_dir,
+        ["gfx/worldgfx/cubemap_filtered_ldr.dds", "gfx/worldgfx/cubemap_filtered_ldr_yellow.dds"],
+    )
+    env_faces = export_cubemap_webp(env_src, assets_dir / "skybox/env_ldr", size=256, quality=85, rebuild=rebuild) if env_src else None
 
     # Текстуры и цвета звезды из Stellaris (star_g_class.txt + PixelPdxMeshStar)
-    def pick_worldgfx(rel_path: str) -> Path:
-        p = mod_dir / rel_path
-        return p if p.exists() else game_dir / rel_path
+    lava_noise_src = find_asset(mod_dir, game_dir, "gfx/worldgfx/lava_noise.dds")
+    lava_d_src = find_asset(mod_dir, game_dir, "gfx/worldgfx/lava_d.dds")
+    stone_d_src = find_asset(mod_dir, game_dir, "gfx/worldgfx/stone_d.dds")
+    flares_src = find_asset(
+        mod_dir,
+        game_dir,
+        ["gfx/particles/rs_sun_flairs.dds", "gfx/particles/sun_flairs.dds"],
+    )
 
-    lava_noise_src = pick_worldgfx("gfx/worldgfx/lava_noise.dds")
-    lava_d_src = pick_worldgfx("gfx/worldgfx/lava_d.dds")
-    stone_d_src = pick_worldgfx("gfx/worldgfx/stone_d.dds")
+    flares_rel = None
+    if flares_src:
+        flares_rel = convert_dds_webp(
+            flares_src, assets_dir / "star/sun_flairs.webp", 512, 512, rgba=True, quality=90, check_equirect=False, rebuild=rebuild
+        )
 
     star_material = {
         "lavaNoise": export_cubemap_webp(lava_noise_src, assets_dir / "star/lava_noise", size=256, quality=85, rebuild=rebuild),
-        "lavaDiffuse": convert_dds_webp(lava_d_src, assets_dir / "star/lava_d.webp", 512, 512, rgba=False, quality=86, check_equirect=False, rebuild=rebuild),
-        "stoneDiffuse": convert_dds_webp(stone_d_src, assets_dir / "star/stone_d.webp", 512, 512, rgba=False, quality=86, check_equirect=False, rebuild=rebuild),
+        "lavaDiffuse": convert_dds_webp(lava_d_src, assets_dir / "star/lava_d.webp", 512, 512, rgba=False, quality=88, check_equirect=False, rebuild=rebuild),
+        "stoneDiffuse": convert_dds_webp(stone_d_src, assets_dir / "star/stone_d.webp", 512, 512, rgba=False, quality=88, check_equirect=False, rebuild=rebuild),
+        "flares": flares_rel,
         "brightColor": "#ffdf85",
         "hotStoneColor": hsv_to_hex(0.15, 0.70, 1.00),
         "coldStoneColor": hsv_to_hex(0.09, 0.85, 0.90),
     }
 
-    # 3 общие текстуры облаков из модпака
-    cloud_sources = {
-        "thin": mod_dir / "gfx/models/planets/thin_clouds/wp_nw_clouds_thin_01_4k_diffuse.dds",
-        "medium": mod_dir / "gfx/models/planets/medium_clouds/wp_nw_clouds_medium_01_4k_diffuse.dds",
-        "heavy": mod_dir / "gfx/models/planets/heavy_clouds/wp_nw_clouds_heavy_01_diffuse.dds",
+    # Облака WP's New Worlds из модпака (2048x1024: diffuse + normal + shadow)
+    cloud_specs = {
+        "thin": (
+            "gfx/models/planets/thin_clouds/wp_nw_clouds_thin_01_4k_diffuse.dds",
+            "gfx/models/planets/thin_clouds/wp_nw_clouds_thin_01_4k_normal.dds",
+            "gfx/models/planets/thin_clouds/wp_nw_clouds_thin_01_2k_shadow_diffuse.dds",
+        ),
+        "medium": (
+            "gfx/models/planets/medium_clouds/wp_nw_clouds_medium_01_4k_diffuse.dds",
+            "gfx/models/planets/medium_clouds/wp_nw_clouds_medium_01_4k_normal.dds",
+            "gfx/models/planets/medium_clouds/wp_nw_clouds_medium_01_2k_shadow_diffuse.dds",
+        ),
+        "heavy": (
+            "gfx/models/planets/heavy_clouds/wp_nw_clouds_heavy_01_diffuse.dds",
+            "gfx/models/planets/heavy_clouds/wp_nw_clouds_heavy_01_normal.dds",
+            "gfx/models/planets/heavy_clouds/wp_nw_clouds_heavy_01_shadow_diffuse.dds",
+        ),
     }
-    cloud_paths = {}
-    for cname, csrc in cloud_sources.items():
-        if csrc.exists():
-            cloud_paths[cname] = convert_dds_webp(
-                csrc, assets_dir / "clouds" / f"{cname}.webp", 1024, 512, rgba=True, quality=82, check_equirect=True, rebuild=rebuild
+    cloud_assets: dict[str, dict[str, str | None]] = {}
+    for cname, (d_rel, n_rel, s_rel) in cloud_specs.items():
+        d_src = find_asset(mod_dir, game_dir, d_rel)
+        n_src = find_asset(mod_dir, game_dir, n_rel)
+        s_src = find_asset(mod_dir, game_dir, s_rel)
+        if not d_src:
+            continue
+        d_out = convert_dds_webp(
+            d_src, assets_dir / "clouds" / f"{cname}_diffuse.webp", 2048, 1024, rgba=True, quality=85, check_equirect=True, rebuild=rebuild
+        )
+        keep_assets.add(d_out)
+        n_out = None
+        if n_src:
+            n_out, _ = convert_normal_dds_webp(
+                n_src, assets_dir / "clouds" / f"{cname}_normal.webp", 2048, 1024, quality=85, rebuild=rebuild
             )
+            keep_assets.add(n_out)
+        s_out = None
+        if s_src:
+            s_out = convert_dds_webp(
+                s_src, assets_dir / "clouds" / f"{cname}_shadow.webp", 2048, 1024, rgba=True, quality=82, check_equirect=True, rebuild=rebuild
+            )
+            keep_assets.add(s_out)
+        cloud_assets[cname] = {"map": d_out, "normalMap": n_out, "shadowMap": s_out}
 
-    ring_rel = export_ring_texture(game_dir, assets_dir / "rings/gas_giant_ring.webp")
+    ring_rel = export_ring_texture(mod_dir, game_dir, assets_dir / "rings/ring_01_large.webp", rebuild=rebuild)
+    keep_assets.add(ring_rel)
 
     # Парсим планеты системы
     pl_text = extract_block(gs, r"^planets=\s*\{\s*\n\tplanet=\s*\{")
@@ -409,44 +622,85 @@ def build_system(slug_ru: str, save_path: Path, mod_dir: Path, game_dir: Path, r
     asteroid_orbits = set()
     for b in raw_bodies:
         rn = b["rawName"]
+        pclass = b["planetClass"]
         display_name = ru_loc.get(rn) or FALLBACK_NAMES_RU.get(rn) or rn.replace("NAME_", "").replace("_", " ")
+
         if b["isStar"]:
+            entity_scale = 20.0
             tex_rel = None
             normal_rel = None
-            star_colors = STAR_CLASS_HEX.get(b["planetClass"], STAR_CLASS_HEX["pc_g_star"])
+            spec_rel = None
+            night_rel = None
+            normal_emissive = False
+            star_colors = STAR_CLASS_HEX.get(pclass, STAR_CLASS_HEX["pc_g_star"])
         else:
+            if pclass == "pc_gas_giant":
+                entity_scale = 14.0
+            elif "asteroid" in pclass:
+                entity_scale = 1.5
+            else:
+                entity_scale = 11.0
             star_colors = None
-            dds_src, tex_slug = resolve_planet_dds(mod_dir, game_dir, rn, b["planetClass"])
-            max_w, max_h = (512, 256) if (b["isMoon"] or "asteroid" in b["planetClass"]) else (1024, 512)
+            tex_slug, diff_src, norm_src, spec_src, night_src = resolve_body_assets(mod_dir, game_dir, rn, pclass)
+            is_small = b["isMoon"] or "asteroid" in pclass
+            max_w, max_h = (1024, 512) if is_small else (2048, 1024)
+
             tex_rel = convert_dds_webp(
-                dds_src, assets_dir / "planets" / f"{tex_slug}_{max_w}.webp", max_w, max_h, rgba=False, quality=88, check_equirect=True, rebuild=rebuild
+                diff_src, assets_dir / "planets" / f"{tex_slug}_{max_w}.webp", max_w, max_h, rgba=False, quality=88, check_equirect=True, rebuild=rebuild
             )
-            normal_src = dds_src.with_name(dds_src.name.replace("_diffuse.dds", "_normal.dds"))
+            keep_assets.add(tex_rel)
+
             normal_rel = None
-            if normal_src.exists():
-                normal_rel = convert_dds_webp(
-                    normal_src, assets_dir / "planets" / f"{tex_slug}_normal_512.webp", 512, 256, rgba=False, quality=85, check_equirect=True, rebuild=rebuild
+            normal_emissive = False
+            if norm_src:
+                norm_slug = norm_src.stem.replace("_normals", "").replace("_normal", "").lower()
+                normal_rel, normal_emissive = convert_normal_dds_webp(
+                    norm_src, assets_dir / "planets" / f"{norm_slug}_normal_{max_w}.webp", max_w, max_h, quality=88, rebuild=rebuild
                 )
+                keep_assets.add(normal_rel)
+
+            spec_rel = None
+            if spec_src:
+                spec_slug = spec_src.stem.replace("_specular", "").replace("_spec", "").lower()
+                spec_rel = convert_dds_webp(
+                    spec_src, assets_dir / "planets" / f"{spec_slug}_spec_{max_w}.webp", max_w, max_h, rgba=True, quality=85, check_equirect=True, rebuild=rebuild
+                )
+                keep_assets.add(spec_rel)
+
+            night_rel = None
+            if night_src:
+                night_rel = convert_dds_webp(
+                    night_src, assets_dir / "planets/night_lights_2048.webp", 2048, 1024, rgba=True, quality=88, check_equirect=True, rebuild=rebuild
+                )
+                keep_assets.add(night_rel)
 
         atmosphere = None
         if not b["isStar"] and not b["isMoon"]:
-            atmosphere = ATMOSPHERE_PRESETS.get(rn) or CLASS_ATMOSPHERE_FALLBACK.get(b["planetClass"])
+            atmosphere = ATMOSPHERE_PRESETS.get(rn) or CLASS_ATMOSPHERE_FALLBACK.get(pclass)
 
         clouds = None
-        if not b["isStar"] and not b["isMoon"] and b["planetClass"] in CLOUD_PRESETS:
-            ckey, cop, cspd = CLOUD_PRESETS[b["planetClass"]]
-            if ckey in cloud_paths:
-                clouds = {"map": cloud_paths[ckey], "opacity": cop, "speed": cspd}
+        if not b["isStar"] and not b["isMoon"] and pclass in CLOUD_PRESETS:
+            ckey, cop, cspd = CLOUD_PRESETS[pclass]
+            if ckey in cloud_assets:
+                ca = cloud_assets[ckey]
+                clouds = {
+                    "map": ca["map"],
+                    "normalMap": ca["normalMap"],
+                    "shadowMap": ca["shadowMap"],
+                    "opacity": cop,
+                    "speed": cspd,
+                }
 
-        if "asteroid" in b["planetClass"] and b["orbit"] > 0:
+        if "asteroid" in pclass and b["orbit"] > 0:
             asteroid_orbits.add(round(b["orbit"], 2))
 
         bodies.append({
             "id": b["id"],
             "name": display_name,
             "rawName": rn,
-            "planetClass": b["planetClass"],
+            "planetClass": pclass,
             "size": b["size"],
+            "entityScale": entity_scale,
             "orbit": b["orbit"],
             "x": b["x"],
             "y": b["y"],
@@ -456,13 +710,30 @@ def build_system(slug_ru: str, save_path: Path, mod_dir: Path, game_dir: Path, r
             "hasRing": b["hasRing"],
             "texture": tex_rel,
             "normalMap": normal_rel,
+            "normalHasEmissive": normal_emissive,
+            "specularMap": spec_rel,
+            "nightLights": night_rel,
             "starColors": star_colors,
             "clouds": clouds,
             "atmosphere": atmosphere,
             "ringTexture": ring_rel if b["hasRing"] else None,
         })
 
+    if rebuild:
+        cleanup_unused(assets_dir / "planets", keep_assets)
+        cleanup_unused(assets_dir / "clouds", keep_assets)
+        cleanup_unused(assets_dir / "rings", keep_assets)
+
     belts = [{"radius": r, "width": 18} for r in sorted(asteroid_orbits)]
+
+    # Настройки света из star_g_class.txt и star_lights.asset
+    lighting = {
+        "starColor": "#f0e8cc",
+        "starIntensity": 2.5,
+        "backLightColor": hsv_to_hex(0.15, 0.10, 0.50),
+        "ambientColor": hsv_to_hex(0.55, 0.20, 0.60),
+        "cubemapIntensity": 0.4,
+    }
 
     out_data = {
         "systemId": int(target_sid),
@@ -472,6 +743,8 @@ def build_system(slug_ru: str, save_path: Path, mod_dir: Path, game_dir: Path, r
         "galaxyCoord": [gx, gy],
         "distanceToCorePercent": round(dist_pct, 4),
         "skybox": sky_faces,
+        "envMap": env_faces,
+        "lighting": lighting,
         "starMaterial": star_material,
         "belts": belts,
         "bodies": bodies,
