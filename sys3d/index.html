@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Феном — 3D прототип системы (Солнце)</title>
+  <script src="../js/vendor/telegram-web-app.js?v=279"></script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html, body {
@@ -61,7 +62,7 @@
 
     .hud-top {
       position: fixed;
-      top: 8px;
+      top: calc(8px + var(--tg-content-safe-area-inset-top, var(--tg-safe-area-inset-top, env(safe-area-inset-top, 0px))));
       left: 8px;
       right: 8px;
       z-index: 20;
@@ -176,7 +177,22 @@
   </div>
 
   <script type="module">
-    import { createSystem3DView } from './sys3d-view.js?v=2';
+    import { createSystem3DView } from './sys3d-view.js?v=3';
+
+    if (window.Telegram && window.Telegram.WebApp) {
+      const tg = Telegram.WebApp;
+      try { tg.ready(); } catch (e) {}
+      try { tg.expand(); } catch (e) {}
+      if (typeof tg.disableVerticalSwipes === 'function' &&
+          tg.isVersionAtLeast && tg.isVersionAtLeast('7.7')) {
+        try { tg.disableVerticalSwipes(); } catch (e) {}
+      }
+      if ((tg.platform === 'android' || tg.platform === 'ios') &&
+          typeof tg.requestFullscreen === 'function' &&
+          tg.isVersionAtLeast && tg.isVersionAtLeast('8.0')) {
+        try { tg.requestFullscreen(); } catch (e) {}
+      }
+    }
 
     const stage = document.getElementById('stage');
     const statsBox = document.getElementById('statsBox');

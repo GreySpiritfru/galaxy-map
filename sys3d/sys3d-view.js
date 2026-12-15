@@ -50,6 +50,7 @@ function createStarMaterial(colors) {
       }
     `,
     fragmentShader: `
+      precision highp float;
       uniform float uTime;
       uniform vec3 uColorHot;
       uniform vec3 uColorMid;
@@ -58,53 +59,116 @@ function createStarMaterial(colors) {
       varying vec3 vViewN;
       varying vec3 vViewDir;
 
-      float hash3(vec3 p) {
-        p = fract(p * 0.3183099 + 0.1);
-        p *= 17.0;
-        return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+      // Гладкий бесшовный 3D gyroid-шум без кубической решётки (не даёт полос на mediump GPU)
+      float gyroid(vec3 p) {
+        return dot(sin(p), cos(p.yzx));
       }
 
-      float noise3(vec3 x) {
-        vec3 i = floor(x);
-        vec3 f = fract(x);
-        f = f * f * (3.0 - 2.0 * f);
-        return mix(
-          mix(mix(hash3(i + vec3(0,0,0)), hash3(i + vec3(1,0,0)), f.x),
-              mix(hash3(i + vec3(0,1,0)), hash3(i + vec3(1,1,0)), f.x), f.y),
-          mix(mix(hash3(i + vec3(0,0,1)), hash3(i + vec3(1,0,1)), f.x),
-              mix(hash3(i + vec3(0,1,1)), hash3(i + vec3(1,1,1)), f.x), f.y),
-          f.z
+      float plasmaField(vec3 p, float t) {
+        vec3 q = p * 5.4 + vec3(0.0, t * 0.14, 0.0);
+        q += 0.42 * vec3(
+          gyroid(q * 0.9 + vec3(t * 0.11, -t * 0.08, 0.0)),
+          gyroid(q * 0.9 + vec3(0.0, t * 0.10, -t * 0.12)),
+          gyroid(q * 0.9 + vec3(-t * 0.09, 0.0, t * 0.13))
         );
-      }
-
-      float fbm(vec3 p) {
-        float v = 0.0;
-        float a = 0.5;
-        for (int i = 0; i < 4; i++) {
-          v += a * noise3(p);
-          p = p * 2.07 + vec3(13.1, 7.7, 5.3);
-          a *= 0.5;
-        }
-        return v;
+        float a = gyroid(q);
+        float b = gyroid(q * 2.15 - vec3(t * 0.18, -t * 0.12, t * 0.10)) * 0.5;
+        float c = gyroid(q * 4.30 + vec3(t * 0.22, t * 0.15, -t * 0.16)) * 0.25;
+        return clamp((a + b + c) * 0.22 + 0.5, 0.0, 1.0);
       }
 
       void main() {
-        vec3 p1 = vPos * 4.2 + vec3(uTime * 0.06, -uTime * 0.04, uTime * 0.05);
-        vec3 p2 = vPos * 10.5 - vec3(uTime * 0.09, uTime * 0.05, -uTime * 0.07);
-        float n1 = fbm(p1);
-        float n2 = fbm(p2);
-        float plasma = clamp(n1 * 0.68 + n2 * 0.42, 0.0, 1.0);
-
-        vec3 col = mix(uColorCool, uColorMid, smoothstep(0.22, 0.62, plasma));
+        float plasma = plasmaField(vPos, uTime);
+        vec3 col = mix(uColorCool, uColorMid, smoothstep(0.24, 0.60, plasma));
         col = mix(col, uColorHot, smoothstep(0.58, 0.90, plasma));
 
         float ndotv = clamp(dot(normalize(vViewN), normalize(vViewDir)), 0.0, 1.0);
-        float rim = pow(1.0 - ndotv, 2.6);
-        col = mix(col, uColorHot * 1.18, rim * 0.55);
+        float rim = pow(1.0 - ndotv, 2.4);
+        col = mix(col, uColorHot * 1.22, rim * 0.62);
         gl_FragColor = vec4(col, 1.0);
       }
     `,
   });
+}
+
+function createAtmosphereMaterial(colorHex, intensity = 0.65) {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uColor: { value: new THREE.Color(colorHex) },
+      uIntensity: { value: intensity },
+    },
+    vertexShader: `
+      varying vec3 vViewN;
+      varying vec3 vViewDir;
+      void main() {
+        vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+        vViewN = normalize(normalMatrix * normal);
+        vViewDir = normalize(-mvPos.xyz);
+        gl_Position = projectionMatrix * mvPos;
+      }
+    `,
+    fragmentShader: `
+      precision highp float;
+      uniform vec3 uColor;
+      uniform float uIntensity;
+      varying vec3 vViewN;
+      varying vec3 vViewDir;
+      void main() {
+        float ndotv = clamp(dot(normalize(vViewN), normalize(vViewDir)), 0.0, 1.0);
+        float edgeFade = smoothstep(0.0, 0.42, ndotv);
+        float rim = pow(1.0 - ndotv, 2.2) * edgeFade;
+        float alpha = clamp(rim * uIntensity * 1.45, 0.0, 0.85);
+        gl_FragColor = vec4(uColor, alpha);
+      }
+    `,
+    transparent: true,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+}
+
+function makeStarfield(dustTex, count = 1200) {
+  const pos = new Float32Array(count * 3);
+  const col = new Float32Array(count * 3);
+  const palette = [
+    new THREE.Color('#ffffff'),
+    new THREE.Color('#cfe4ff'),
+    new THREE.Color('#ffe8be'),
+    new THREE.Color('#ffd3a8'),
+  ];
+  let seed = 424242;
+  const rand = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  for (let i = 0; i < count; i++) {
+    const u = rand() * 2 - 1;
+    const phi = rand() * Math.PI * 2;
+    const s = Math.sqrt(1 - u * u);
+    const r = 1750 + rand() * 350;
+    pos[i * 3] = s * Math.cos(phi) * r;
+    pos[i * 3 + 1] = u * r;
+    pos[i * 3 + 2] = s * Math.sin(phi) * r;
+    const c = palette[Math.floor(rand() * palette.length)];
+    const br = 0.55 + rand() * 0.45;
+    col[i * 3] = c.r * br;
+    col[i * 3 + 1] = c.g * br;
+    col[i * 3 + 2] = c.b * br;
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  const mat = new THREE.PointsMaterial({
+    size: 7.5,
+    map: dustTex,
+    vertexColors: true,
+    transparent: true,
+    opacity: 0.9,
+    alphaTest: 0.04,
+    depthWrite: false,
+    sizeAttenuation: true,
+  });
+  return { geo, mat };
 }
 
 function makeCoronaTexture() {
@@ -278,11 +342,17 @@ export function createSystem3DView(container, systemData, options = {}) {
   const bodyById = new Map();
   for (const b of systemData.bodies || []) bodyById.set(b.id, b);
 
+  // Единая круглая пылинка для поясов астероидов и дальнего звёздного поля
+  const dustTex = makeDustTexture();
+  textures.add(dustTex);
+  const starfield = makeStarfield(dustTex, 1200);
+  geometries.add(starfield.geo);
+  materials.add(starfield.mat);
+  scene.add(new THREE.Points(starfield.geo, starfield.mat));
+
   // Пояса астероидов (мягкие круглые пылинки без квадратных спрайтов)
   const belts = systemData.belts || [];
   if (belts.length) {
-    const dustTex = makeDustTexture();
-    textures.add(dustTex);
     for (const belt of belts) {
       const bGeo = makeBeltPoints(belt.radius, belt.width || 16, 420);
       const bMat = new THREE.PointsMaterial({
@@ -304,6 +374,7 @@ export function createSystem3DView(container, systemData, options = {}) {
   const pickables = [];
   const animated = [];
   const starShaders = [];
+  const starFlares = [];
   const labelItems = [];
   const orbitCache = new Set();
 
@@ -344,16 +415,22 @@ export function createSystem3DView(container, systemData, options = {}) {
     scene.add(group);
 
     const tex = b.texture ? loadCachedTexture(b.texture, true) : null;
+    const normTex = b.normalMap ? loadCachedTexture(b.normalMap, false) : null;
     let mat;
     if (b.isStar) {
       mat = createStarMaterial(b.starColors);
       starShaders.push(mat);
     } else {
-      mat = new THREE.MeshStandardMaterial({
+      const stdOpts = {
         map: tex,
         roughness: 0.86,
         metalness: 0.04,
-      });
+      };
+      if (normTex) {
+        stdOpts.normalMap = normTex;
+        stdOpts.normalScale = new THREE.Vector2(0.55, 0.55);
+      }
+      mat = new THREE.MeshStandardMaterial(stdOpts);
     }
     materials.add(mat);
 
@@ -378,6 +455,39 @@ export function createSystem3DView(container, systemData, options = {}) {
       const sprite = new THREE.Sprite(spMat);
       sprite.scale.setScalar(r * 5.2);
       group.add(sprite);
+
+      if (systemData.starFlare) {
+        const flareTex = loadCachedTexture(systemData.starFlare, true);
+        const flareConfigs = [
+          { scale: 3.1, speed: 0.09, phase: 0.0, op: 0.42 },
+          { scale: 3.5, speed: -0.07, phase: 2.1, op: 0.34 },
+          { scale: 2.8, speed: 0.05, phase: 4.2, op: 0.30 },
+        ];
+        for (const fc of flareConfigs) {
+          const flMat = new THREE.SpriteMaterial({
+            map: flareTex,
+            color: 0xffc866,
+            transparent: true,
+            opacity: fc.op,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false,
+            rotation: fc.phase,
+          });
+          materials.add(flMat);
+          const flSprite = new THREE.Sprite(flMat);
+          flSprite.scale.setScalar(r * fc.scale);
+          group.add(flSprite);
+          starFlares.push({ sprite: flSprite, mat: flMat, baseScale: r * fc.scale, baseOp: fc.op, speed: fc.speed, phase: fc.phase });
+        }
+      }
+    }
+
+    if (b.atmosphere && b.atmosphere.color) {
+      const atmMat = createAtmosphereMaterial(b.atmosphere.color, b.atmosphere.intensity ?? 0.65);
+      materials.add(atmMat);
+      const atmMesh = new THREE.Mesh(sharedSphere, atmMat);
+      atmMesh.scale.setScalar(r * 1.065);
+      group.add(atmMesh);
     }
 
     if (b.clouds && b.clouds.map) {
@@ -568,7 +678,8 @@ export function createSystem3DView(container, systemData, options = {}) {
   let disposed = false;
   let paused = false;
   let rafId = 0;
-  let lastFrameTs = performance.now();
+  const bootTime = performance.now();
+  let lastFrameTs = bootTime;
   const frameDurations = [];
 
   function syncLabels() {
@@ -616,9 +727,15 @@ export function createSystem3DView(container, systemData, options = {}) {
       if (p >= 1) tween = null;
     }
 
-    const tSec = now * 0.001;
+    const tSec = ((now - bootTime) * 0.001) % 628.3185;
     for (const sm of starShaders) {
       sm.uniforms.uTime.value = tSec;
+    }
+    for (const fl of starFlares) {
+      fl.mat.rotation += fl.speed * dt;
+      const pulse = 1.0 + 0.06 * Math.sin(tSec * 1.1 + fl.phase);
+      fl.sprite.scale.setScalar(fl.baseScale * pulse);
+      fl.mat.opacity = fl.baseOp * (0.84 + 0.16 * Math.sin(tSec * 1.4 + fl.phase));
     }
     for (const a of animated) {
       a.mesh.rotation.y += a.speed * dt;

@@ -101,6 +101,25 @@ CLOUD_PRESETS = {
     "pc_toxic": ("heavy", 0.85, 0.065),
 }
 
+ATMOSPHERE_PRESETS = {
+    "NAME_Earth": {"color": "#5ca8ff", "intensity": 0.75},
+    "NAME_Venus": {"color": "#ebd07a", "intensity": 0.65},
+    "NAME_Mars": {"color": "#e08352", "intensity": 0.38},
+    "NAME_Jupiter": {"color": "#d9b78c", "intensity": 0.35},
+    "NAME_Saturn": {"color": "#dfd0a4", "intensity": 0.35},
+    "NAME_Uranus": {"color": "#7ed6e6", "intensity": 0.55},
+    "NAME_Neptune": {"color": "#4d84ff", "intensity": 0.60},
+}
+
+CLASS_ATMOSPHERE_FALLBACK = {
+    "pc_continental": {"color": "#5ca8ff", "intensity": 0.70},
+    "pc_ocean": {"color": "#4da6ff", "intensity": 0.75},
+    "pc_gaia": {"color": "#6fd1ff", "intensity": 0.72},
+    "pc_toxic": {"color": "#c9c065", "intensity": 0.60},
+    "pc_arid": {"color": "#e09968", "intensity": 0.35},
+    "pc_gas_giant": {"color": "#a8c2e0", "intensity": 0.38},
+}
+
 STAR_CLASS_HEX = {
     "pc_g_star": ["#fff8dc", "#ffc145", "#d95b16"],
     "pc_g_giant_star": ["#fff8dc", "#ffc145", "#d95b16"],
@@ -308,7 +327,15 @@ def build_system(slug_ru: str, save_path: Path, mod_dir: Path, game_dir: Path, r
     if not sky_src.exists():
         sky_src = game_dir / sky_rel
     sky_name = sky_src.stem.lower()
-    sky_faces = export_cubemap_webp(sky_src, assets_dir / "skybox" / sky_name, size=1024, quality=86, rebuild=rebuild)
+    sky_faces = export_cubemap_webp(sky_src, assets_dir / "skybox" / sky_name, size=2048, quality=82, rebuild=rebuild)
+
+    # Протуберанец звезды из Stellaris
+    flare_src = game_dir / "gfx/particles/sun_flairs.dds"
+    star_flare_rel = None
+    if flare_src.exists():
+        star_flare_rel = convert_dds_webp(
+            flare_src, assets_dir / "fx/sun_flairs.webp", 256, 256, rgba=True, quality=88, check_equirect=False, rebuild=rebuild
+        )
 
     # 3 общие текстуры облаков из модпака
     cloud_sources = {
@@ -368,6 +395,7 @@ def build_system(slug_ru: str, save_path: Path, mod_dir: Path, game_dir: Path, r
         display_name = ru_loc.get(rn) or FALLBACK_NAMES_RU.get(rn) or rn.replace("NAME_", "").replace("_", " ")
         if b["isStar"]:
             tex_rel = None
+            normal_rel = None
             star_colors = STAR_CLASS_HEX.get(b["planetClass"], STAR_CLASS_HEX["pc_g_star"])
         else:
             star_colors = None
@@ -376,6 +404,16 @@ def build_system(slug_ru: str, save_path: Path, mod_dir: Path, game_dir: Path, r
             tex_rel = convert_dds_webp(
                 dds_src, assets_dir / "planets" / f"{tex_slug}_{max_w}.webp", max_w, max_h, rgba=False, quality=88, check_equirect=True, rebuild=rebuild
             )
+            normal_src = dds_src.with_name(dds_src.name.replace("_diffuse.dds", "_normal.dds"))
+            normal_rel = None
+            if normal_src.exists():
+                normal_rel = convert_dds_webp(
+                    normal_src, assets_dir / "planets" / f"{tex_slug}_normal_512.webp", 512, 256, rgba=False, quality=85, check_equirect=True, rebuild=rebuild
+                )
+
+        atmosphere = None
+        if not b["isStar"] and not b["isMoon"]:
+            atmosphere = ATMOSPHERE_PRESETS.get(rn) or CLASS_ATMOSPHERE_FALLBACK.get(b["planetClass"])
 
         clouds = None
         if not b["isStar"] and not b["isMoon"] and b["planetClass"] in CLOUD_PRESETS:
@@ -400,8 +438,10 @@ def build_system(slug_ru: str, save_path: Path, mod_dir: Path, game_dir: Path, r
             "moonOf": b["moonOf"],
             "hasRing": b["hasRing"],
             "texture": tex_rel,
+            "normalMap": normal_rel,
             "starColors": star_colors,
             "clouds": clouds,
+            "atmosphere": atmosphere,
             "ringTexture": ring_rel if b["hasRing"] else None,
         })
 
@@ -415,6 +455,7 @@ def build_system(slug_ru: str, save_path: Path, mod_dir: Path, game_dir: Path, r
         "galaxyCoord": [gx, gy],
         "distanceToCorePercent": round(dist_pct, 4),
         "skybox": sky_faces,
+        "starFlare": star_flare_rel,
         "belts": belts,
         "bodies": bodies,
     }

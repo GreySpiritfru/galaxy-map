@@ -11,6 +11,13 @@
     (() => {
       const url = new URL(location.href);
       const fragment = new URLSearchParams(url.hash.slice(1));
+      const startParam = url.searchParams.get('tgWebAppStartParam')
+        || url.searchParams.get('startapp')
+        || fragment.get('tgWebAppStartParam');
+      if (startParam === 'sys3d') {
+        location.replace('sys3d/index.html' + location.hash);
+        return;
+      }
       const entry = fragment.get('reader');
       if (entry !== null) {
         fragment.delete('reader');

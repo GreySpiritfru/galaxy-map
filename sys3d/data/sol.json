@@ -16,6 +16,7 @@
     "pz": "assets/skybox/4_5_yellow/pz.webp",
     "nz": "assets/skybox/4_5_yellow/nz.webp"
   },
+  "starFlare": "assets/fx/sun_flairs.webp",
   "belts": [
     {
       "radius": 115.0,
@@ -41,12 +42,14 @@
       "moonOf": null,
       "hasRing": false,
       "texture": null,
+      "normalMap": null,
       "starColors": [
         "#fff8dc",
         "#ffc145",
         "#d95b16"
       ],
       "clouds": null,
+      "atmosphere": null,
       "ringTexture": null
     },
     {
@@ -63,8 +66,10 @@
       "moonOf": null,
       "hasRing": false,
       "texture": "assets/planets/barren_02_1024.webp",
+      "normalMap": "assets/planets/barren_02_normal_512.webp",
       "starColors": null,
       "clouds": null,
+      "atmosphere": null,
       "ringTexture": null
     },
     {
@@ -81,11 +86,16 @@
       "moonOf": null,
       "hasRing": false,
       "texture": "assets/planets/toxic_01_venus_1024.webp",
+      "normalMap": "assets/planets/toxic_01_venus_normal_512.webp",
       "starColors": null,
       "clouds": {
         "map": "assets/clouds/heavy.webp",
         "opacity": 0.85,
         "speed": 0.065
+      },
+      "atmosphere": {
+        "color": "#ebd07a",
+        "intensity": 0.65
       },
       "ringTexture": null
     },
@@ -103,11 +113,16 @@
       "moonOf": null,
       "hasRing": false,
       "texture": "assets/planets/continental_01_1024.webp",
+      "normalMap": null,
       "starColors": null,
       "clouds": {
         "map": "assets/clouds/medium.webp",
         "opacity": 0.72,
         "speed": 0.045
+      },
+      "atmosphere": {
+        "color": "#5ca8ff",
+        "intensity": 0.75
       },
       "ringTexture": null
     },
@@ -125,8 +140,10 @@
       "moonOf": 3,
       "hasRing": false,
       "texture": "assets/planets/cold_barren_02_512.webp",
+      "normalMap": null,
       "starColors": null,
       "clouds": null,
+      "atmosphere": null,
       "ringTexture": null
     },
     {
@@ -143,11 +160,16 @@
       "moonOf": null,
       "hasRing": false,
       "texture": "assets/planets/arid_01_1024.webp",
+      "normalMap": "assets/planets/arid_01_normal_512.webp",
       "starColors": null,
       "clouds": {
         "map": "assets/clouds/thin.webp",
         "opacity": 0.22,
         "speed": 0.03
+      },
+      "atmosphere": {
+        "color": "#e08352",
+        "intensity": 0.38
       },
       "ringTexture": null
     },
@@ -165,8 +187,10 @@
       "moonOf": null,
       "hasRing": false,
       "texture": "assets/planets/barren_04_512.webp",
+      "normalMap": "assets/planets/barren_04_normal_512.webp",
       "starColors": null,
       "clouds": null,
+      "atmosphere": null,
       "ringTexture": null
     },
     {
@@ -183,8 +207,10 @@
       "moonOf": null,
       "hasRing": false,
       "texture": "assets/planets/barren_04_512.webp",
+      "normalMap": "assets/planets/barren_04_normal_512.webp",
       "starColors": null,
       "clouds": null,
+      "atmosphere": null,
       "ringTexture": null
     },
     {
@@ -201,8 +227,10 @@
       "moonOf": null,
       "hasRing": false,
       "texture": "assets/planets/barren_04_512.webp",
+      "normalMap": "assets/planets/barren_04_normal_512.webp",
       "starColors": null,
       "clouds": null,
+      "atmosphere": null,
       "ringTexture": null
     },
     {
@@ -219,8 +247,10 @@
       "moonOf": null,
       "hasRing": false,
       "texture": "assets/planets/barren_04_512.webp",
+      "normalMap": "assets/planets/barren_04_normal_512.webp",
       "starColors": null,
       "clouds": null,
+      "atmosphere": null,
       "ringTexture": null
     },
     {
@@ -237,8 +267,13 @@
       "moonOf": null,
       "hasRing": false,
       "texture": "assets/planets/gas_giant_01_1024.webp",
+      "normalMap": "assets/planets/gas_giant_01_normal_512.webp",
       "starColors": null,
       "clouds": null,
+      "atmosphere": {
+        "color": "#d9b78c",
+        "intensity": 0.35
+      },
       "ringTexture": null
     },
     {
@@ -255,8 +290,10 @@
       "moonOf": 10,
       "hasRing": false,
       "texture": "assets/planets/molten_02_512.webp",
+      "normalMap": null,
       "starColors": null,
       "clouds": null,
+      "atmosphere": null,
       "ringTexture": null
     },
     {
@@ -273,8 +310,10 @@
       "moonOf": 10,
       "hasRing": false,
       "texture": "assets/planets/frozen_01_512.webp",
+      "normalMap": null,
       "starColors": null,
       "clouds": null,
+      "atmosphere": null,
       "ringTexture": null
     },
     {
@@ -291,8 +330,10 @@
       "moonOf": 10,
       "hasRing": false,
       "texture": "assets/planets/frozen_02_512.webp",
+      "normalMap": null,
       "starColors": null,
       "clouds": null,
+      "atmosphere": null,
       "ringTexture": null
     },
     {
@@ -309,8 +350,10 @@
       "moonOf": 10,
       "hasRing": false,
       "texture": "assets/planets/cold_barren_01_512.webp",
+      "normalMap": null,
       "starColors": null,
       "clouds": null,
+      "atmosphere": null,
       "ringTexture": null
     },
     {
@@ -327,8 +370,13 @@
       "moonOf": null,
       "hasRing": true,
       "texture": "assets/planets/gas_giant_05_1024.webp",
+      "normalMap": null,
       "starColors": null,
       "clouds": null,
+      "atmosphere": {
+        "color": "#dfd0a4",
+        "intensity": 0.35
+      },
       "ringTexture": "assets/rings/gas_giant_ring.webp"
     },
     {
@@ -345,8 +393,10 @@
       "moonOf": 15,
       "hasRing": false,
       "texture": "assets/planets/toxic_01_orange_512.webp",
+      "normalMap": null,
       "starColors": null,
       "clouds": null,
+      "atmosphere": null,
       "ringTexture": null
     },
     {
@@ -363,8 +413,13 @@
       "moonOf": null,
       "hasRing": false,
       "texture": "assets/planets/gas_giant_08_1024.webp",
+      "normalMap": null,
       "starColors": null,
       "clouds": null,
+      "atmosphere": {
+        "color": "#7ed6e6",
+        "intensity": 0.55
+      },
       "ringTexture": null
     },
     {
@@ -381,8 +436,13 @@
       "moonOf": null,
       "hasRing": false,
       "texture": "assets/planets/gas_giant_07_1024.webp",
+      "normalMap": null,
       "starColors": null,
       "clouds": null,
+      "atmosphere": {
+        "color": "#4d84ff",
+        "intensity": 0.6
+      },
       "ringTexture": null
     },
     {
@@ -399,8 +459,10 @@
       "moonOf": 18,
       "hasRing": false,
       "texture": "assets/planets/frozen_03_512.webp",
+      "normalMap": null,
       "starColors": null,
       "clouds": null,
+      "atmosphere": null,
       "ringTexture": null
     },
     {
@@ -417,8 +479,10 @@
       "moonOf": null,
       "hasRing": false,
       "texture": "assets/planets/barren_04_512.webp",
+      "normalMap": "assets/planets/barren_04_normal_512.webp",
       "starColors": null,
       "clouds": null,
+      "atmosphere": null,
       "ringTexture": null
     },
     {
@@ -435,8 +499,10 @@
       "moonOf": null,
       "hasRing": false,
       "texture": "assets/planets/frozen_03_512.webp",
+      "normalMap": null,
       "starColors": null,
       "clouds": null,
+      "atmosphere": null,
       "ringTexture": null
     },
     {
@@ -453,8 +519,10 @@
       "moonOf": null,
       "hasRing": false,
       "texture": "assets/planets/frozen_03_512.webp",
+      "normalMap": null,
       "starColors": null,
       "clouds": null,
+      "atmosphere": null,
       "ringTexture": null
     },
     {
@@ -471,8 +539,10 @@
       "moonOf": null,
       "hasRing": false,
       "texture": "assets/planets/frozen_03_512.webp",
+      "normalMap": null,
       "starColors": null,
       "clouds": null,
+      "atmosphere": null,
       "ringTexture": null
     }
   ]
