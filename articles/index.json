@@ -32,6 +32,18 @@
    "title": "Эйрин Хоуп",
    "updated": "2026-12-12"
   },
+  "https://greyspiritfru.github.io/galaxy-map/articles/own/character-liam-taker": {
+   "file": "articles/own/character-liam-taker.json",
+   "frozen": true,
+   "hash": "50307b6fbca1be8e",
+   "images": [
+    "articles/img/04d1425c63605c27.webp",
+    "articles/img/884cf03610f22490.webp",
+    "articles/img/f7cb7e7b69c176b4.webp"
+   ],
+   "title": "Лиам Такер",
+   "updated": "2026-12-15"
+  },
   "https://greyspiritfru.github.io/galaxy-map/articles/own/character-lyutsian-edvard-vellard": {
    "file": "articles/own/character-lyutsian-edvard-vellard.json",
    "frozen": true,
