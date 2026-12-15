@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Феном — 3D прототип системы (Солнце)</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100dvh;
+      height: 100vh;
+      overflow: hidden;
+      background: #060912;
+      color: #e6edf7;
+      font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    }
+    #stage {
+      position: fixed;
+      inset: 0;
+      overflow: hidden;
+    }
+    .sys3d-labels {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+    }
+    .sys3d-label {
+      position: absolute;
+      top: 0;
+      left: 0;
+      font-size: 11px;
+      font-weight: 500;
+      color: #dce8f8;
+      text-shadow: 0 1px 3px #000, 0 0 6px #000;
+      white-space: nowrap;
+      user-select: none;
+    }
+    .sys3d-label.is-star {
+      color: #ffe28a;
+      font-weight: 600;
+      font-size: 12px;
+    }
+    .sys3d-label.is-moon {
+      color: #9cb4d4;
+      font-size: 10px;
+    }
+    #svgRef {
+      position: absolute;
+      inset: 0;
+      margin: auto;
+      width: min(100vw, 100dvh);
+      height: min(100vw, 100dvh);
+      opacity: 0.42;
+      pointer-events: none;
+      display: none;
+      object-fit: contain;
+    }
+    #svgRef.visible { display: block; }
+
+    .hud-top {
+      position: fixed;
+      top: 8px;
+      left: 8px;
+      right: 8px;
+      z-index: 20;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+      justify-content: space-between;
+      pointer-events: none;
+    }
+    .hud-box {
+      pointer-events: auto;
+      background: rgba(12, 16, 26, 0.88);
+      border: 1px solid rgba(175, 238, 238, 0.22);
+      border-radius: 10px;
+      padding: 6px 10px;
+      font-size: 12px;
+      line-height: 1.35;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+    .hud-stats {
+      font-variant-numeric: tabular-nums;
+      color: #b8cae0;
+    }
+    .hud-stats b { color: #afeeee; font-weight: 600; }
+
+    .btn {
+      min-height: 36px;
+      padding: 0 10px;
+      border-radius: 8px;
+      border: 1px solid rgba(175, 238, 238, 0.25);
+      background: #141c2c;
+      color: #e6edf7;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .btn:hover { border-color: #afeeee; }
+    .btn.active {
+      background: #1a3140;
+      border-color: #afeeee;
+      color: #afeeee;
+    }
+
+    .card {
+      position: fixed;
+      left: 10px;
+      right: 10px;
+      bottom: 12px;
+      max-width: 420px;
+      margin: 0 auto;
+      z-index: 25;
+      background: rgba(12, 16, 26, 0.94);
+      border: 1px solid rgba(175, 238, 238, 0.3);
+      border-radius: 12px;
+      padding: 12px 14px;
+      display: none;
+    }
+    .card.open { display: block; }
+    .card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+    .card-title { font-size: 15px; font-weight: 600; color: #afeeee; }
+    .card-meta { font-size: 12px; color: #b8cae0; line-height: 1.45; }
+    .close-btn {
+      min-width: 36px;
+      min-height: 36px;
+      border-radius: 8px;
+      border: 1px solid rgba(255,255,255,0.18);
+      background: #1a2233;
+      color: #e6edf7;
+      cursor: pointer;
+      font-size: 14px;
+    }
+    #testLog {
+      color: #9ed9b6;
+      font-size: 11px;
+    }
+  </style>
+</head>
+<body>
+  <div id="stage">
+    <img id="svgRef" src="../systems/солнце.svg" alt="SVG overlay">
+  </div>
+
+  <div class="hud-top">
+    <div class="hud-box hud-stats" id="statsBox">Загрузка 3D...</div>
+    <div class="hud-box">
+      <button class="btn" id="btnReset" title="Вернуть обзорный ракурс камеры">Сброс</button>
+      <button class="btn" id="btnSvg" title="Вид сверху + наложение схемы SVG для сверки координат">Сверка SVG</button>
+      <button class="btn" id="btnCycle" title="Проверка утечек памяти: 10 раз пересоздаёт WebGL-сцену">Память 10×</button>
+      <span style="color:#8da2bf;font-size:11px;margin-left:2px" title="Потолок чёткости рендера (DPR)">DPR:</span>
+      <button class="btn" data-dpr="1" title="Потолок DPR 1.0 (быстрее на слабых телефонах)">1.0</button>
+      <button class="btn active" data-dpr="1.5" title="Потолок DPR 1.5 (баланс чёткости и FPS)">1.5</button>
+      <button class="btn" data-dpr="2" title="Потолок DPR 2.0 (максимальная чёткость)">2.0</button>
+      <span id="testLog"></span>
+    </div>
+  </div>
+
+  <div class="card" id="bodyCard">
+    <div class="card-head">
+      <div class="card-title" id="cardTitle">Объект</div>
+      <button class="close-btn" id="cardClose" aria-label="Закрыть">✕</button>
+    </div>
+    <div class="card-meta" id="cardMeta"></div>
+  </div>
+
+  <script type="module">
+    import { createSystem3DView } from './sys3d-view.js?v=2';
+
+    const stage = document.getElementById('stage');
+    const statsBox = document.getElementById('statsBox');
+    const svgRef = document.getElementById('svgRef');
+    const card = document.getElementById('bodyCard');
+    const cardTitle = document.getElementById('cardTitle');
+    const cardMeta = document.getElementById('cardMeta');
+    const testLog = document.getElementById('testLog');
+
+    let systemData = null;
+    let view = null;
+    let dprCap = 1.5;
+    let loadMs = 0;
+
+    function showCard(b) {
+      cardTitle.textContent = b.name;
+      cardMeta.textContent = `Класс: ${b.planetClass} · Размер: ${b.size} · Орбита: ${b.orbit} · Координаты: (${b.x}, ${b.y})`;
+      card.classList.add('open');
+    }
+
+    document.getElementById('cardClose').onclick = () => card.classList.remove('open');
+
+    async function boot() {
+      const t0 = performance.now();
+      const resp = await fetch('./data/sol.json', { cache: 'no-cache' });
+      systemData = await resp.json();
+      view = createSystem3DView(stage, systemData, {
+        dprCap,
+        onSelect: showCard,
+        onContextLost: () => {
+          statsBox.textContent = 'WebGL context lost';
+        },
+      });
+      loadMs = Math.round(performance.now() - t0);
+      window.__sys3dTest = {
+        getStats: () => view ? view.getStats() : null,
+        runDisposeTest: runCycleTest,
+        setTopDown: () => view && view.setTopDownView(),
+        focusBody: (id) => view && view.focusBody(id),
+        resetView: () => view && view.resetView(),
+      };
+    }
+
+    async function runCycleTest() {
+      if (!systemData || !view) return;
+      testLog.textContent = 'Тест 10×...';
+      let maxLeakGeo = 0;
+      let maxLeakTex = 0;
+      for (let i = 0; i < 10; i++) {
+        const memAfter = view.dispose();
+        maxLeakGeo = Math.max(maxLeakGeo, memAfter ? memAfter.geometries : -1);
+        maxLeakTex = Math.max(maxLeakTex, memAfter ? memAfter.textures : -1);
+        view = createSystem3DView(stage, systemData, { dprCap, onSelect: showCard });
+        await new Promise((r) => requestAnimationFrame(r));
+      }
+      const msg = `10× OK (after dispose max geo=${maxLeakGeo}, tex=${maxLeakTex})`;
+      testLog.textContent = msg;
+      return { maxLeakGeo, maxLeakTex };
+    }
+
+    document.getElementById('btnReset').onclick = () => {
+      svgRef.classList.remove('visible');
+      document.getElementById('btnSvg').classList.remove('active');
+      view && view.resetView();
+    };
+
+    document.getElementById('btnSvg').onclick = (e) => {
+      const active = e.currentTarget.classList.toggle('active');
+      svgRef.classList.toggle('visible', active);
+      if (active && view) view.setTopDownView();
+    };
+
+    document.getElementById('btnCycle').onclick = runCycleTest;
+
+    document.querySelectorAll('[data-dpr]').forEach((btn) => {
+      btn.onclick = () => {
+        dprCap = Number(btn.dataset.dpr);
+        document.querySelectorAll('[data-dpr]').forEach((b) => b.classList.toggle('active', b === btn));
+        view && view.setDprCap(dprCap);
+      };
+    });
+
+    setInterval(() => {
+      if (!view) return;
+      const s = view.getStats();
+      statsBox.innerHTML =
+        `<b>${s.fpsMed}</b> fps (p90: ${s.fpsP90}) · DPR ${s.dpr} · ` +
+        `mem geo:<b>${s.geometries}</b> tex:<b>${s.textures}</b> · load ${loadMs}ms`;
+    }, 500);
+
+    boot();
+  </script>
+</body>
+</html>
