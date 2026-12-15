@@ -59,6 +59,19 @@ function makeCoronaTexture() {
   return tex;
 }
 
+function fallbackBodyColor(body) {
+  const rn = body.rawName || '';
+  const pc = body.planetClass || '';
+  if (rn === 'NAME_Uranus') return '#77bfc9';
+  if (rn === 'NAME_Neptune') return '#3b66c4';
+  if (rn === 'NAME_Earth' || pc === 'pc_continental' || pc === 'pc_ocean') return '#3b6ea5';
+  if (rn === 'NAME_Saturn' || rn === 'NAME_Jupiter' || pc === 'pc_gas_giant') return '#c8b08a';
+  if (rn === 'NAME_Mars' || pc === 'pc_arid') return '#b36846';
+  if (rn === 'NAME_Venus' || rn === 'NAME_Titan' || pc === 'pc_toxic') return '#c4a668';
+  if (pc === 'pc_frozen') return '#9fb4c8';
+  return '#8c8a86';
+}
+
 /**
  * Кастомный шейдер планет (порт PixelPdxMeshStandard с IS_PLANET + standardfuncsgfx.fxh).
  */
@@ -74,6 +87,11 @@ function createPlanetMaterial(opts) {
       uSpec: { value: opts.specular || fallbackTex },
       uNightLights: { value: opts.nightLights || fallbackTex },
       uEnvMap: { value: opts.envMap || null },
+      uFallbackColor: { value: new THREE.Color(opts.fallbackColor || '#8c8a86') },
+      uDiffuseLoaded: { value: opts.diffuse ? 0.0 : 1.0 },
+      uNormalLoaded: { value: 0.0 },
+      uSpecLoaded: { value: 0.0 },
+      uNightLoaded: { value: 0.0 },
       uHasNormal: { value: opts.normal ? 1.0 : 0.0 },
       uIsFlowmap: { value: opts.isGasGiant && opts.normal ? 1.0 : 0.0 },
       uHasEmissive: { value: opts.normalHasEmissive ? 1.0 : 0.0 },
@@ -119,6 +137,11 @@ function createPlanetMaterial(opts) {
       uniform sampler2D uSpec;
       uniform sampler2D uNightLights;
       uniform samplerCube uEnvMap;
+      uniform vec3 uFallbackColor;
+      uniform float uDiffuseLoaded;
+      uniform float uNormalLoaded;
+      uniform float uSpecLoaded;
+      uniform float uNightLoaded;
       uniform float uHasNormal;
       uniform float uIsFlowmap;
       uniform float uHasEmissive;
@@ -151,22 +174,30 @@ function createPlanetMaterial(opts) {
         vec3 L = normalize(uStarPos - vWorldPos);
         vec3 V = normalize(cameraPosition - vWorldPos);
 
-        vec3 albedo;
+        vec3 albedo = uFallbackColor;
         vec3 N = geomN;
         float emissiveMask = 0.0;
         if (uIsFlowmap > 0.5) {
           // PdxMeshGasGiant (pdxmesh.shader:591-602): NormalMap задаёт поток облаков, а нормаль сферы гладкая
-          vec2 flow = (texture2D(uNormal, vUv).rg - 0.5) * 2.0 * 0.04;
-          float phase = uTime * 0.06;
-          float f0 = fract(phase);
-          float f1 = fract(phase + 0.5);
-          float blend = abs(f0 * 2.0 - 1.0);
-          vec3 d0 = texture2D(uDiffuse, vUv + flow * f0).rgb;
-          vec3 d1 = texture2D(uDiffuse, vUv + flow * f1).rgb;
-          albedo = mix(d0, d1, blend);
+          if (uDiffuseLoaded > 0.5) {
+            if (uNormalLoaded > 0.5) {
+              vec2 flow = (texture2D(uNormal, vUv).rg - 0.5) * 2.0 * 0.04;
+              float phase = uTime * 0.06;
+              float f0 = fract(phase);
+              float f1 = fract(phase + 0.5);
+              float blend = abs(f0 * 2.0 - 1.0);
+              vec3 d0 = texture2D(uDiffuse, vUv + flow * f0).rgb;
+              vec3 d1 = texture2D(uDiffuse, vUv + flow * f1).rgb;
+              albedo = mix(d0, d1, blend);
+            } else {
+              albedo = texture2D(uDiffuse, vUv).rgb;
+            }
+          }
         } else {
-          albedo = texture2D(uDiffuse, vUv).rgb;
-          if (uHasNormal > 0.5) {
+          if (uDiffuseLoaded > 0.5) {
+            albedo = texture2D(uDiffuse, vUv).rgb;
+          }
+          if (uHasNormal > 0.5 && uNormalLoaded > 0.5) {
             vec4 nTex = texture2D(uNormal, vUv);
             vec3 nLocal = vec3((nTex.rg * 2.0 - 1.0) * uNormalScale, max(0.05, nTex.b * 2.0 - 1.0));
             nLocal = normalize(nLocal);
@@ -181,7 +212,7 @@ function createPlanetMaterial(opts) {
         float specRemap = 0.035;
         float metal = 0.0;
         float gloss = 0.25;
-        if (uHasSpec > 0.5) {
+        if (uHasSpec > 0.5 && uSpecLoaded > 0.5) {
           vec4 s = texture2D(uSpec, vUv);
           specR = s.r;
           specRemap = s.g * s.g * 0.4;
@@ -199,14 +230,14 @@ function createPlanetMaterial(opts) {
         vec3 F = fresnelSchlick(f0, VdotH);
         float normFactor = min((nonLinGloss + 2.0) / 8.0, 5.0);
 
-        vec3 sunLight = uStarColor * uStarIntensity * 0.78;
+        vec3 sunLight = uStarColor * uStarIntensity * 0.62;
         vec3 directDiff = (1.0 - metal) * NdotL * sunLight;
         vec3 directSpec = F * pow(NdotH, nonLinGloss) * normFactor * NdotL * sunLight;
 
         // Контровой свет звезды на ночной стороне (SystemBackLightDiffuse) + глобальный Ambient
         float backLit = max(dot(N, -L), 0.0);
-        vec3 backDiff = uBackLightColor * backLit * 0.34;
-        vec3 ambDiff = uAmbientColor * 0.18;
+        vec3 backDiff = uBackLightColor * backLit * 0.28;
+        vec3 ambDiff = uAmbientColor * 0.14;
 
         vec3 color = (directDiff + backDiff + ambDiff) * albedo + directSpec;
 
@@ -221,7 +252,7 @@ function createPlanetMaterial(opts) {
         }
 
         // Ночные огни городов (только на тёмной стороне)
-        if (uHasNightLights > 0.5) {
+        if (uHasNightLights > 0.5 && uNightLoaded > 0.5) {
           float darkSide = clamp(1.0 - NdotL * 4.2, 0.0, 1.0);
           vec4 city = texture2D(uNightLights, vUv);
           float cityMask = city.a * (0.25 + 0.75 * specR);
@@ -251,6 +282,7 @@ function createCloudShadowMaterial(shadowTex, opacity) {
   return new THREE.ShaderMaterial({
     uniforms: {
       uMap: { value: shadowTex },
+      uMapLoaded: { value: 0.0 },
       uOpacity: { value: opacity ?? 0.7 },
     },
     vertexShader: `
@@ -268,11 +300,13 @@ function createCloudShadowMaterial(shadowTex, opacity) {
     fragmentShader: `
       precision highp float;
       uniform sampler2D uMap;
+      uniform float uMapLoaded;
       uniform float uOpacity;
       varying vec2 vUv;
       varying vec3 vWorldPos;
       varying vec3 vWorldN;
       void main() {
+        if (uMapLoaded < 0.5) discard;
         vec3 N = normalize(vWorldN);
         vec3 V = normalize(cameraPosition - vWorldPos);
         if (dot(N, V) < 0.27) discard;
@@ -293,6 +327,8 @@ function createCloudMaterial(cloudTex, cloudNormTex, opacity, lighting) {
     uniforms: {
       uMap: { value: cloudTex },
       uNormal: { value: cloudNormTex || cloudTex },
+      uMapLoaded: { value: 0.0 },
+      uNormalLoaded: { value: 0.0 },
       uHasNormal: { value: cloudNormTex ? 1.0 : 0.0 },
       uOpacity: { value: opacity ?? 0.75 },
       uStarColor: { value: new THREE.Color(lt.starColor || '#f0e8cc') },
@@ -324,6 +360,8 @@ function createCloudMaterial(cloudTex, cloudNormTex, opacity, lighting) {
       precision highp float;
       uniform sampler2D uMap;
       uniform sampler2D uNormal;
+      uniform float uMapLoaded;
+      uniform float uNormalLoaded;
       uniform float uHasNormal;
       uniform float uOpacity;
       uniform vec3 uStarColor;
@@ -336,6 +374,7 @@ function createCloudMaterial(cloudTex, cloudNormTex, opacity, lighting) {
       varying vec3 vWorldT;
       varying vec3 vWorldB;
       void main() {
+        if (uMapLoaded < 0.5) discard;
         vec3 geomN = normalize(vWorldN);
         vec3 V = normalize(cameraPosition - vWorldPos);
         // Точный clip облаков с лимба из pdxmesh.shader:613
@@ -347,7 +386,7 @@ function createCloudMaterial(cloudTex, cloudNormTex, opacity, lighting) {
 
         vec3 L = normalize(-vWorldPos);
         vec3 N = geomN;
-        if (uHasNormal > 0.5) {
+        if (uHasNormal > 0.5 && uNormalLoaded > 0.5) {
           vec3 nTex = texture2D(uNormal, vUv).rgb * 2.0 - 1.0;
           nTex.xy *= 0.65;
           nTex = normalize(nTex);
@@ -357,7 +396,7 @@ function createCloudMaterial(cloudTex, cloudNormTex, opacity, lighting) {
         N = normalize(mix(N, L, 0.02 + 0.10 * tex.a));
         float NdotL = max(dot(N, L), 0.0);
         float backLit = max(dot(N, -L), 0.0);
-        vec3 light = uStarColor * uStarIntensity * 0.52 * NdotL + uBackLightColor * backLit * 0.14 + uAmbientColor * 0.11;
+        vec3 light = uStarColor * uStarIntensity * 0.58 * NdotL + uBackLightColor * backLit * 0.14 + uAmbientColor * 0.11;
         gl_FragColor = vec4(tex.rgb * light, alpha);
       }
     `,
@@ -407,7 +446,7 @@ function createAtmosphereMaterial(atm, lighting) {
         vec3 light = vec3(0.18) + (uStarColor * NdotL * 1.65 + spec * uStarColor + uBackLightColor * backLit * 0.30) * 1.45;
         float halo = pow(ndotv * 1.2, 4.0);
         float srcAlpha = 1.0 + ndotv * 2.9;
-        vec3 rgb = uColor * light * halo * srcAlpha * uIntensity * 0.88;
+        vec3 rgb = uColor * light * halo * srcAlpha * uIntensity * 0.68;
         gl_FragColor = vec4(rgb, 1.0);
       }
     `,
@@ -541,7 +580,7 @@ function createStarMaterial(starMatData, fallbackColors) {
         vColor = clamp(vColor, 0.0, 1.0);
 
         // HDR выход для Bloom (pdxmesh.shader:916)
-        gl_FragColor = vec4(vColor * 2.1, 1.0);
+        gl_FragColor = vec4(vColor * 1.65, 1.0);
       }
     `,
   });
@@ -693,7 +732,7 @@ function makeBeltPoints(radius, width, count = 420) {
 /**
  * Создаёт HDR-пайплайн Bloom + Uncharted 2 Filmic Tone Mapping.
  */
-function createBloomPipeline(renderer) {
+function createBloomPipeline(renderer, opts = {}) {
   const rtOpts = {
     type: THREE.HalfFloatType,
     minFilter: THREE.LinearFilter,
@@ -706,7 +745,7 @@ function createBloomPipeline(renderer) {
   const rtScene = new THREE.WebGLRenderTarget(1, 1, {
     ...rtOpts,
     depthBuffer: true,
-    samples: isWebGL2 ? 4 : 0,
+    samples: (!opts.isMobile && isWebGL2) ? 4 : 0,
   });
   const rtHalfA = new THREE.WebGLRenderTarget(1, 1, rtOpts);
   const rtHalfB = new THREE.WebGLRenderTarget(1, 1, rtOpts);
@@ -729,7 +768,7 @@ function createBloomPipeline(renderer) {
     uniforms: {
       tDiffuse: { value: null },
       uTexel: { value: new THREE.Vector2(1, 1) },
-      uThreshold: { value: 0.85 },
+      uThreshold: { value: 1.08 },
     },
     vertexShader: quadVert,
     fragmentShader: `
@@ -786,7 +825,7 @@ function createBloomPipeline(renderer) {
       tScene: { value: null },
       tBloomHalf: { value: null },
       tBloomQuarter: { value: null },
-      uExposure: { value: 1.05 },
+      uExposure: { value: 1.95 },
     },
     vertexShader: quadVert,
     fragmentShader: `
@@ -812,11 +851,12 @@ function createBloomPipeline(renderer) {
         vec3 col = texture2D(tScene, vUv).rgb;
         vec3 bHalf = texture2D(tBloomHalf, vUv).rgb;
         vec3 bQuarter = texture2D(tBloomQuarter, vUv).rgb;
-        vec3 hdr = col + bHalf * 0.45 + bQuarter * 0.65;
+        vec3 hdr = col + bHalf * 0.36 + bQuarter * 0.48;
 
         hdr *= uExposure;
         vec3 mapped = uncharted2(hdr) / uncharted2(vec3(11.2));
         mapped = pow(max(mapped, vec3(0.0)), vec3(1.0 / 2.2));
+        mapped = clamp((mapped - vec3(0.015)) / (0.90 - 0.015), vec3(0.0), vec3(1.0));
         gl_FragColor = vec4(mapped, 1.0);
       }
     `,
@@ -924,14 +964,25 @@ export function createSystem3DView(container, systemData, options = {}) {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, dprCap));
 
   const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy() || 1);
-  let useBloom = true;
+  const gl = renderer.getContext();
+  const hasFloatRT = renderer.capabilities.isWebGL2
+    ? !!(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'))
+    : !!gl.getExtension('EXT_color_buffer_half_float');
+  const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)
+    || (navigator.maxTouchPoints > 1 && window.innerWidth < 1024);
+
+  let useBloom = hasFloatRT;
   let bloom = null;
-  try {
-    bloom = createBloomPipeline(renderer);
-  } catch (e) {
-    useBloom = false;
+  if (useBloom) {
+    try {
+      bloom = createBloomPipeline(renderer, { isMobile });
+    } catch (e) {
+      useBloom = false;
+    }
+  }
+  if (!useBloom) {
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.12;
+    renderer.toneMappingExposure = 1.35;
   }
 
   const canvas = renderer.domElement;
@@ -974,20 +1025,33 @@ export function createSystem3DView(container, systemData, options = {}) {
   textures.add(fallbackTex);
 
   const texLoader = new THREE.TextureLoader();
-  function loadCachedTexture(relUrl, srgb = true, repeatY = false) {
+  function loadCachedTexture(relUrl, srgb = true, repeatY = false, onLoad = null) {
     const cacheKey = `${assetBase}${relUrl}|${srgb ? 1 : 0}|${repeatY ? 1 : 0}`;
-    if (textureCache.has(cacheKey)) return textureCache.get(cacheKey);
+    if (textureCache.has(cacheKey)) {
+      const cached = textureCache.get(cacheKey);
+      if (onLoad) {
+        if (cached.userData.loaded) onLoad(cached);
+        else cached.userData.listeners.push(onLoad);
+      }
+      return cached;
+    }
     pendingLoads++;
+    const listeners = onLoad ? [onLoad] : [];
     const tex = texLoader.load(
       assetBase + relUrl,
-      () => {
+      (loadedTex) => {
         pendingLoads = Math.max(0, pendingLoads - 1);
+        loadedTex.userData.loaded = true;
+        for (const cb of loadedTex.userData.listeners) cb(loadedTex);
+        loadedTex.userData.listeners.length = 0;
       },
       undefined,
       () => {
         pendingLoads = Math.max(0, pendingLoads - 1);
       }
     );
+    tex.userData.loaded = false;
+    tex.userData.listeners = listeners;
     tex.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
     tex.wrapS = THREE.RepeatWrapping;
     tex.wrapT = repeatY ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
@@ -1025,6 +1089,7 @@ export function createSystem3DView(container, systemData, options = {}) {
   // Скайбокс (порядок Three.js CubeTextureLoader: px, nx, py, ny, pz, nz)
   if (systemData.skybox) {
     scene.background = loadCubemap(systemData.skybox, true);
+    scene.backgroundIntensity = 0.65;
   } else {
     scene.background = new THREE.Color(0x05070e);
   }
@@ -1047,8 +1112,12 @@ export function createSystem3DView(container, systemData, options = {}) {
     };
   }
 
-  const sharedSphere = new THREE.SphereGeometry(1, 64, 48);
-  geometries.add(sharedSphere);
+  const highSphere = new THREE.SphereGeometry(1, 56, 40);
+  const medSphere = new THREE.SphereGeometry(1, 32, 24);
+  const lowSphere = new THREE.SphereGeometry(1, 16, 12);
+  geometries.add(highSphere);
+  geometries.add(medSphere);
+  geometries.add(lowSphere);
 
   const bodyById = new Map();
   for (const b of systemData.bodies || []) bodyById.set(b.id, b);
@@ -1129,11 +1198,20 @@ export function createSystem3DView(container, systemData, options = {}) {
       mat = createStarMaterial(starMatBundle, b.starColors);
       starShaders.push(mat);
     } else {
-      const diffTex = b.texture ? loadCachedTexture(b.texture, true) : null;
-      const normTex = b.normalMap ? loadCachedTexture(b.normalMap, false) : null;
-      const specTex = b.specularMap ? loadCachedTexture(b.specularMap, false) : null;
-      const nightTex = b.nightLights ? loadCachedTexture(b.nightLights, true) : null;
-      mat = createPlanetMaterial({
+      let pm = null;
+      const diffTex = b.texture ? loadCachedTexture(b.texture, true, false, () => {
+        if (pm) pm.uniforms.uDiffuseLoaded.value = 1.0;
+      }) : null;
+      const normTex = b.normalMap ? loadCachedTexture(b.normalMap, false, false, () => {
+        if (pm) pm.uniforms.uNormalLoaded.value = 1.0;
+      }) : null;
+      const specTex = b.specularMap ? loadCachedTexture(b.specularMap, false, false, () => {
+        if (pm) pm.uniforms.uSpecLoaded.value = 1.0;
+      }) : null;
+      const nightTex = b.nightLights ? loadCachedTexture(b.nightLights, true, false, () => {
+        if (pm) pm.uniforms.uNightLoaded.value = 1.0;
+      }) : null;
+      pm = createPlanetMaterial({
         diffuse: diffTex,
         normal: normTex,
         isGasGiant: b.planetClass === 'pc_gas_giant',
@@ -1145,14 +1223,22 @@ export function createSystem3DView(container, systemData, options = {}) {
         atmosphere: b.atmosphere,
         lighting: lightingCfg,
         fallbackTex,
+        fallbackColor: fallbackBodyColor(b),
       });
+      if (diffTex && diffTex.userData.loaded) pm.uniforms.uDiffuseLoaded.value = 1.0;
+      if (normTex && normTex.userData.loaded) pm.uniforms.uNormalLoaded.value = 1.0;
+      if (specTex && specTex.userData.loaded) pm.uniforms.uSpecLoaded.value = 1.0;
+      if (nightTex && nightTex.userData.loaded) pm.uniforms.uNightLoaded.value = 1.0;
+      mat = pm;
       if (b.planetClass === 'pc_gas_giant' && normTex) {
         starShaders.push(mat);
       }
     }
     materials.add(mat);
 
-    const mesh = new THREE.Mesh(sharedSphere, mat);
+    const isAst = b.planetClass && b.planetClass.includes('asteroid');
+    const bodyGeo = b.isMoon ? medSphere : (isAst ? lowSphere : highSphere);
+    const mesh = new THREE.Mesh(bodyGeo, mat);
     mesh.scale.setScalar(r);
     mesh.userData.body = b;
     group.add(mesh);
@@ -1163,7 +1249,7 @@ export function createSystem3DView(container, systemData, options = {}) {
       // 3D-атмосфера звезды (PixelPdxMeshAtmosphereStar, r * 1.93)
       const starAtmMat = createStarAtmosphereMaterial('#ffc458');
       materials.add(starAtmMat);
-      const starAtmMesh = new THREE.Mesh(sharedSphere, starAtmMat);
+      const starAtmMesh = new THREE.Mesh(medSphere, starAtmMat);
       starAtmMesh.scale.setScalar(r * 1.93);
       group.add(starAtmMesh);
 
@@ -1208,19 +1294,31 @@ export function createSystem3DView(container, systemData, options = {}) {
     // Двухслойные облака WP's New Worlds (тень 1.018× + облака 1.036×)
     if (b.clouds && b.clouds.map) {
       if (b.clouds.shadowMap) {
-        const sTex = loadCachedTexture(b.clouds.shadowMap, false);
-        const sMat = createCloudShadowMaterial(sTex, b.clouds.opacity ?? 0.72);
+        let sMat = null;
+        const sTex = loadCachedTexture(b.clouds.shadowMap, false, false, () => {
+          if (sMat) sMat.uniforms.uMapLoaded.value = 1.0;
+        });
+        sMat = createCloudShadowMaterial(sTex, b.clouds.opacity ?? 0.72);
+        if (sTex.userData.loaded) sMat.uniforms.uMapLoaded.value = 1.0;
         materials.add(sMat);
-        const sMesh = new THREE.Mesh(sharedSphere, sMat);
+        const sMesh = new THREE.Mesh(medSphere, sMat);
         sMesh.scale.setScalar(r * 1.018);
         group.add(sMesh);
         animated.push({ mesh: sMesh, speed: 0.032 + (b.clouds.speed || 0.04) });
       }
-      const cTex = loadCachedTexture(b.clouds.map, true);
-      const cNorm = b.clouds.normalMap ? loadCachedTexture(b.clouds.normalMap, false) : null;
-      const cMat = createCloudMaterial(cTex, cNorm, b.clouds.opacity ?? 0.75, lightingCfg);
+      let cMat = null;
+      let cNorm = null;
+      const cTex = loadCachedTexture(b.clouds.map, true, false, () => {
+        if (cMat) cMat.uniforms.uMapLoaded.value = 1.0;
+      });
+      cNorm = b.clouds.normalMap ? loadCachedTexture(b.clouds.normalMap, false, false, () => {
+        if (cMat) cMat.uniforms.uNormalLoaded.value = 1.0;
+      }) : null;
+      cMat = createCloudMaterial(cTex, cNorm, b.clouds.opacity ?? 0.75, lightingCfg);
+      if (cTex.userData.loaded) cMat.uniforms.uMapLoaded.value = 1.0;
+      if (cNorm && cNorm.userData.loaded) cMat.uniforms.uNormalLoaded.value = 1.0;
       materials.add(cMat);
-      const cMesh = new THREE.Mesh(sharedSphere, cMat);
+      const cMesh = new THREE.Mesh(medSphere, cMat);
       cMesh.scale.setScalar(r * 1.036);
       group.add(cMesh);
       animated.push({ mesh: cMesh, speed: 0.032 + (b.clouds.speed || 0.04) });
@@ -1230,7 +1328,7 @@ export function createSystem3DView(container, systemData, options = {}) {
     if (b.atmosphere && b.atmosphere.color) {
       const atmMat = createAtmosphereMaterial(b.atmosphere, lightingCfg);
       materials.add(atmMat);
-      const atmMesh = new THREE.Mesh(sharedSphere, atmMat);
+      const atmMesh = new THREE.Mesh(medSphere, atmMat);
       atmMesh.scale.setScalar(r * 1.167);
       group.add(atmMesh);
     }
@@ -1239,7 +1337,7 @@ export function createSystem3DView(container, systemData, options = {}) {
     if (b.hasRing && b.ringTexture) {
       const rTex = loadCachedTexture(b.ringTexture, true);
       const rGeo = makeRadialRingGeometry(r * 1.42, r * 2.68, 128);
-      const rMat = createRingMaterial(rTex, 2.65);
+      const rMat = createRingMaterial(rTex, 1.75);
       geometries.add(rGeo);
       materials.add(rMat);
       const ringMesh = new THREE.Mesh(rGeo, rMat);
@@ -1253,7 +1351,7 @@ export function createSystem3DView(container, systemData, options = {}) {
     el.className = 'sys3d-label' + (b.isMoon ? ' is-moon' : '') + (b.isStar ? ' is-star' : '');
     el.textContent = b.name;
     labelsLayer.appendChild(el);
-    labelItems.push({ body: b, group, radius: r, el });
+    labelItems.push({ body: b, group, radius: r, el, lastVis: null, lastX: -9999, lastY: -9999 });
   }
 
   // Плавный перелёт камеры
@@ -1422,20 +1520,33 @@ export function createSystem3DView(container, systemData, options = {}) {
     const v = new THREE.Vector3();
     for (const item of labelItems) {
       if (item.body.isMoon && camDist > 165) {
-        item.el.style.display = 'none';
+        if (item.lastVis !== false) {
+          item.el.style.display = 'none';
+          item.lastVis = false;
+        }
         continue;
       }
       v.copy(item.group.position);
       v.y += item.radius * 1.18 + 1.5;
       v.project(camera);
       if (v.z > 1 || v.z < -1) {
-        item.el.style.display = 'none';
+        if (item.lastVis !== false) {
+          item.el.style.display = 'none';
+          item.lastVis = false;
+        }
         continue;
       }
       const x = (v.x * 0.5 + 0.5) * viewW;
       const y = (-v.y * 0.5 + 0.5) * viewH;
-      item.el.style.display = 'block';
-      item.el.style.transform = `translate(-50%, -100%) translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+      if (item.lastVis !== true) {
+        item.el.style.display = 'block';
+        item.lastVis = true;
+      }
+      if (Math.abs(x - item.lastX) > 0.3 || Math.abs(y - item.lastY) > 0.3) {
+        item.lastX = x;
+        item.lastY = y;
+        item.el.style.transform = `translate(-50%, -100%) translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+      }
     }
   }
 

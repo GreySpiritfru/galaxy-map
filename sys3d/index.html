@@ -175,7 +175,7 @@
   </div>
 
   <script type="module">
-    import { createSystem3DView } from './sys3d-view.js?v=5';
+    import { createSystem3DView } from './sys3d-view.js?v=6';
 
     if (window.Telegram && window.Telegram.WebApp) {
       const tg = Telegram.WebApp;
@@ -215,7 +215,7 @@
 
     async function boot() {
       const t0 = performance.now();
-      const resp = await fetch('./data/sol.json?v=5', { cache: 'no-cache' });
+      const resp = await fetch('./data/sol.json?v=6', { cache: 'no-cache' });
       systemData = await resp.json();
       view = createSystem3DView(stage, systemData, {
         dprCap,

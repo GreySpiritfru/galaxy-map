@@ -61,7 +61,7 @@ FALLBACK_NAMES_RU = {
 # Иконические текстуры тел Солнечной системы (префикс без _diffuse.dds; поиск: сначала модпак, потом игра)
 SPECIAL_BODY_STEMS = {
     "NAME_Mercury": {
-        "stem": "gfx/models/planets/uninhabitable/molten/wp_nw_molten_04_2k",
+        "stem": "gfx/models/planets/molten_04",
     },
     "NAME_Venus": {
         "stem": "gfx/models/planets/toxic_01_venus",
@@ -96,7 +96,7 @@ SPECIAL_BODY_STEMS = {
         "fallback_spec": "gfx/models/planets/gas_giant_01_specular.dds",
     },
     "NAME_Io": {
-        "stem": "gfx/models/planets/molten_04",
+        "stem": "gfx/models/planets/uninhabitable/molten/wp_nw_molten_04_2k",
     },
     "NAME_Europa": {
         "stem": "gfx/models/planets/uninhabitable/frozen/wp_nw_frozen_04_2k",
@@ -562,19 +562,19 @@ def build_system(slug_ru: str, save_path: Path, mod_dir: Path, game_dir: Path, r
         if not d_src:
             continue
         d_out = convert_dds_webp(
-            d_src, assets_dir / "clouds" / f"{cname}_diffuse.webp", 2048, 1024, rgba=True, quality=85, check_equirect=True, rebuild=rebuild
+            d_src, assets_dir / "clouds" / f"{cname}_diffuse.webp", 2048, 1024, rgba=True, quality=76, check_equirect=True, rebuild=rebuild
         )
         keep_assets.add(d_out)
         n_out = None
         if n_src:
             n_out, _ = convert_normal_dds_webp(
-                n_src, assets_dir / "clouds" / f"{cname}_normal.webp", 2048, 1024, quality=85, rebuild=rebuild
+                n_src, assets_dir / "clouds" / f"{cname}_normal.webp", 2048, 1024, quality=76, rebuild=rebuild
             )
             keep_assets.add(n_out)
         s_out = None
         if s_src:
             s_out = convert_dds_webp(
-                s_src, assets_dir / "clouds" / f"{cname}_shadow.webp", 2048, 1024, rgba=True, quality=82, check_equirect=True, rebuild=rebuild
+                s_src, assets_dir / "clouds" / f"{cname}_shadow.webp", 2048, 1024, rgba=True, quality=74, check_equirect=True, rebuild=rebuild
             )
             keep_assets.add(s_out)
         cloud_assets[cname] = {"map": d_out, "normalMap": n_out, "shadowMap": s_out}
@@ -663,7 +663,7 @@ def build_system(slug_ru: str, save_path: Path, mod_dir: Path, game_dir: Path, r
             if spec_src:
                 spec_slug = spec_src.stem.replace("_specular", "").replace("_spec", "").lower()
                 spec_rel = convert_dds_webp(
-                    spec_src, assets_dir / "planets" / f"{spec_slug}_spec_{max_w}.webp", max_w, max_h, rgba=True, quality=85, check_equirect=True, rebuild=rebuild
+                    spec_src, assets_dir / "planets" / f"{spec_slug}_spec_{max_w}.webp", max_w, max_h, rgba=True, quality=76, check_equirect=True, rebuild=rebuild
                 )
                 keep_assets.add(spec_rel)
 
