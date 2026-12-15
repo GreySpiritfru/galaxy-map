@@ -96,13 +96,13 @@ SPECIAL_BODY_STEMS = {
         "fallback_spec": "gfx/models/planets/gas_giant_01_specular.dds",
     },
     "NAME_Io": {
-        "stem": "gfx/models/planets/uninhabitable/molten/wp_nw_molten_04_2k",
+        "stem": "gfx/models/planets/molten_02",
     },
     "NAME_Europa": {
-        "stem": "gfx/models/planets/uninhabitable/frozen/wp_nw_frozen_04_2k",
+        "stem": "gfx/models/planets/frozen_01",
     },
     "NAME_Ganymede": {
-        "stem": "gfx/models/planets/uninhabitable/frozen/wp_nw_frozen_05_2k",
+        "stem": "gfx/models/planets/frozen_02",
     },
     "NAME_Callisto": {
         "stem": "gfx/models/planets/uninhabitable/barren_cold/wp_nw_cold_barren_05_2k",
@@ -113,7 +113,7 @@ SPECIAL_BODY_STEMS = {
         "fallback_spec": "gfx/models/planets/toxic_01_venus_specular.dds",
     },
     "NAME_Triton": {
-        "stem": "gfx/models/planets/uninhabitable/frozen/wp_nw_frozen_06_2k",
+        "stem": "gfx/models/planets/frozen_03",
     },
 }
 
@@ -519,11 +519,21 @@ def build_system(slug_ru: str, save_path: Path, mod_dir: Path, game_dir: Path, r
         game_dir,
         ["gfx/particles/rs_sun_flairs.dds", "gfx/particles/sun_flairs.dds"],
     )
+    flare_wide_src = find_asset(
+        mod_dir,
+        game_dir,
+        ["gfx/particles/flare_wide.dds", "gfx/particles/flare_wide2.dds"],
+    )
 
     flares_rel = None
     if flares_src:
         flares_rel = convert_dds_webp(
             flares_src, assets_dir / "star/sun_flairs.webp", 512, 512, rgba=True, quality=90, check_equirect=False, rebuild=rebuild
+        )
+    flare_wide_rel = None
+    if flare_wide_src:
+        flare_wide_rel = convert_dds_webp(
+            flare_wide_src, assets_dir / "star/flare_wide.webp", 512, 128, rgba=True, quality=88, check_equirect=False, rebuild=rebuild
         )
 
     star_material = {
@@ -531,6 +541,7 @@ def build_system(slug_ru: str, save_path: Path, mod_dir: Path, game_dir: Path, r
         "lavaDiffuse": convert_dds_webp(lava_d_src, assets_dir / "star/lava_d.webp", 512, 512, rgba=False, quality=88, check_equirect=False, rebuild=rebuild),
         "stoneDiffuse": convert_dds_webp(stone_d_src, assets_dir / "star/stone_d.webp", 512, 512, rgba=False, quality=88, check_equirect=False, rebuild=rebuild),
         "flares": flares_rel,
+        "flareWide": flare_wide_rel,
         "brightColor": "#ffdf85",
         "hotStoneColor": hsv_to_hex(0.15, 0.70, 1.00),
         "coldStoneColor": hsv_to_hex(0.09, 0.85, 0.90),
