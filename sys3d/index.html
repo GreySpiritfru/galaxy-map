@@ -169,7 +169,8 @@
       <button class="btn" data-dpr="2" title="Потолок DPR 2.0 (максимальная чёткость)">2.0</button>
       <span style="color:#8da2bf;font-size:11px;margin-left:2px" title="Режим отрисовки кораблей">Корабли:</span>
       <button class="btn active" data-ship-style="pbr" title="Честный 3D PBR + Bloom">3D</button>
-      <button class="btn" data-ship-style="pixel" title="Стилизация под полу-3D / пиксели">Пиксели</button>
+      <button class="btn" data-ship-style="pixel" title="Жёсткий пиксельный стиль + контур">Пиксели</button>
+      <button class="btn" data-ship-style="mina" title="Пикселизация в стиле Мины/Резе: лавандовые тени, мягкий дизеринг, индиго-контур">Наш стиль</button>
       <button class="btn" data-focus="ship_phenom">Феном</button>
       <button class="btn" data-focus="ship_cruiser">Крейсер</button>
       <button class="btn" data-focus="ship_station">Цитадель</button>
@@ -187,7 +188,7 @@
   </div>
 
   <script type="module">
-    import { createSystem3DView } from './sys3d-view.js?v=12';
+    import { createSystem3DView } from './sys3d-view.js?v=13';
 
     if (window.Telegram && window.Telegram.WebApp) {
       const tg = Telegram.WebApp;
@@ -234,8 +235,8 @@
     async function boot() {
       const t0 = performance.now();
       const [sysResp, shipsResp] = await Promise.all([
-        fetch('./data/sol.json?v=12', { cache: 'no-cache' }),
-        fetch('./data/ships.json?v=12', { cache: 'no-cache' }),
+        fetch('./data/sol.json?v=13', { cache: 'no-cache' }),
+        fetch('./data/ships.json?v=13', { cache: 'no-cache' }),
       ]);
       systemData = await sysResp.json();
       if (shipsResp.ok) {
@@ -259,7 +260,7 @@
         focusBody: (id, backlit) => view && view.focusBody(id, backlit),
         setCameraView: (camPos, targetPos) => view && view.setCameraView(camPos, targetPos),
         setShipStyle: (mode) => {
-          shipStyle = mode === 'pixel' ? 'pixel' : 'pbr';
+          shipStyle = (mode === 'pixel' || mode === 'mina') ? mode : 'pbr';
           document.querySelectorAll('[data-ship-style]').forEach((b) => {
             b.classList.toggle('active', b.dataset.shipStyle === shipStyle);
           });
@@ -308,7 +309,8 @@
 
     document.querySelectorAll('[data-ship-style]').forEach((btn) => {
       btn.onclick = () => {
-        shipStyle = btn.dataset.shipStyle === 'pixel' ? 'pixel' : 'pbr';
+        const m = btn.dataset.shipStyle;
+        shipStyle = (m === 'pixel' || m === 'mina') ? m : 'pbr';
         document.querySelectorAll('[data-ship-style]').forEach((b) => b.classList.toggle('active', b === btn));
         view && view.setShipStyle(shipStyle);
       };

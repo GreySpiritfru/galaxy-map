@@ -455,7 +455,7 @@ function createShipMaterial(opts) {
         vec3 texCol = uFallbackColor;
         float empireMask = 0.0;
         if (uDiffuseLoaded > 0.001) {
-          vec4 d = texture2D(uDiffuse, vUv);
+          vec4 d = uPixelMode > 1.5 ? texture2D(uDiffuse, vUv, 1.35) : texture2D(uDiffuse, vUv);
           texCol = d.rgb;
           empireMask = clamp(1.0 - d.a, 0.0, 1.0);
         }
@@ -468,9 +468,27 @@ function createShipMaterial(opts) {
           vec3 nTex = texture2D(uNormal, vUv).rgb;
           vec2 xy = nTex.rg * 2.0 - 1.0;
           float z = sqrt(max(0.0, 1.0 - dot(xy, xy)));
-          vec3 nLocal = normalize(vec3(xy * 1.15, max(0.08, z)));
+          float nScale = uPixelMode > 1.5 ? 0.55 : 1.15;
+          vec3 nLocal = normalize(vec3(xy * nScale, max(0.08, z)));
           N = normalize(normalize(vWorldT) * nLocal.x + normalize(vWorldB) * nLocal.y + geomN * nLocal.z);
           emissiveMask = smoothstep(0.08, 0.85, nTex.b);
+        }
+
+        if (uPixelMode > 1.5) {
+          // Наш стиль (Мина/Резе): 3 ступени света в линейном HDR-пространстве с мягкой тенью без чёрного
+          float nl = clamp((dot(N, L) + 0.14) / 1.14, 0.0, 1.0);
+          vec3 celTint = nl < 0.20 ? vec3(0.20, 0.16, 0.34)
+            : (nl < 0.56 ? vec3(0.46, 0.43, 0.54) : vec3(0.72, 0.70, 0.74));
+          vec3 softAlbedo = mix(vec3(0.13, 0.14, 0.17), pow(max(albedo, vec3(0.04)), vec3(0.82)), 0.82);
+          vec3 color = softAlbedo * celTint * (0.68 + 0.32 * uStarColor);
+          float rim = pow(1.0 - max(dot(geomN, V), 0.0), 2.8) * smoothstep(0.2, 0.7, nl);
+          color += vec3(0.55, 0.50, 0.65) * rim * 0.22;
+          if (emissiveMask > 0.01) {
+            vec3 emBase = mix(uEmissiveColor, texCol * 1.2 + uEmissiveColor * 0.6, 0.45);
+            color += emBase * emissiveMask * uEmissiveBoost * 1.15;
+          }
+          gl_FragColor = vec4(max(color, vec3(0.0)), 1.0);
+          return;
         }
 
         float specRemap = 0.06;
@@ -1448,27 +1466,75 @@ function createBloomPipeline(renderer, opts = {}) {
     uniforms: {
       tShips: { value: rtShips.texture },
       uTexel: { value: new THREE.Vector2(1, 1) },
+      uMinaMode: { value: 0.0 },
     },
     vertexShader: quadVert,
     fragmentShader: `
       precision highp float;
       uniform sampler2D tShips;
       uniform vec2 uTexel;
+      uniform float uMinaMode;
       varying vec2 vUv;
+
+      float bayer4(vec2 p) {
+        vec2 c = floor(mod(p, 4.0));
+        int idx = int(c.x) + int(c.y) * 4;
+        if (idx == 0) return 0.0 / 16.0;
+        if (idx == 1) return 8.0 / 16.0;
+        if (idx == 2) return 2.0 / 16.0;
+        if (idx == 3) return 10.0 / 16.0;
+        if (idx == 4) return 12.0 / 16.0;
+        if (idx == 5) return 4.0 / 16.0;
+        if (idx == 6) return 14.0 / 16.0;
+        if (idx == 7) return 6.0 / 16.0;
+        if (idx == 8) return 3.0 / 16.0;
+        if (idx == 9) return 11.0 / 16.0;
+        if (idx == 10) return 1.0 / 16.0;
+        if (idx == 11) return 9.0 / 16.0;
+        if (idx == 12) return 15.0 / 16.0;
+        if (idx == 13) return 7.0 / 16.0;
+        if (idx == 14) return 13.0 / 16.0;
+        return 5.0 / 16.0;
+      }
+
       void main() {
         vec4 s = texture2D(tShips, vUv);
+        if (uMinaMode < 0.5) {
+          if (s.a > 0.01) {
+            gl_FragColor = vec4(s.rgb, 1.0);
+            return;
+          }
+          float nAlpha = max(
+            max(texture2D(tShips, vUv + vec2(uTexel.x, 0.0)).a,
+                texture2D(tShips, vUv - vec2(uTexel.x, 0.0)).a),
+            max(texture2D(tShips, vUv + vec2(0.0, uTexel.y)).a,
+                texture2D(tShips, vUv - vec2(0.0, uTexel.y)).a)
+          );
+          if (nAlpha > 0.5) {
+            gl_FragColor = vec4(0.02, 0.03, 0.06, 0.88);
+            return;
+          }
+          discard;
+        }
+
+        // Наш стиль (Мина/Резе): глубокий тёмно-индиго контур (sRGB 41,26,61 -> linear HDR), мягкий дизеринг, без точек-артефактов
+        vec3 lineCol = vec3(0.014, 0.006, 0.032);
+        vec4 sR = texture2D(tShips, vUv + vec2(uTexel.x, 0.0));
+        vec4 sL = texture2D(tShips, vUv - vec2(uTexel.x, 0.0));
+        vec4 sU = texture2D(tShips, vUv + vec2(0.0, uTexel.y));
+        vec4 sD = texture2D(tShips, vUv - vec2(0.0, uTexel.y));
         if (s.a > 0.01) {
-          gl_FragColor = vec4(s.rgb, 1.0);
+          vec3 avg = s.rgb;
+          float em = max(0.0, max(avg.r, max(avg.g, avg.b)) - 1.0);
+          vec3 base = min(avg, vec3(1.0));
+          float d = (bayer4(vUv / uTexel) - 0.5) * 0.035;
+          vec3 q = floor(clamp(base + d, 0.0, 1.0) * 22.0 + 0.5) / 22.0;
+          gl_FragColor = vec4(q + avg * (em / max(max(avg.r, max(avg.g, avg.b)), 0.001)), 1.0);
           return;
         }
-        float nAlpha = max(
-          max(texture2D(tShips, vUv + vec2(uTexel.x, 0.0)).a,
-              texture2D(tShips, vUv - vec2(uTexel.x, 0.0)).a),
-          max(texture2D(tShips, vUv + vec2(0.0, uTexel.y)).a,
-              texture2D(tShips, vUv - vec2(0.0, uTexel.y)).a)
-        );
+        float nAlpha = max(max(sR.a, sL.a), max(sU.a, sD.a));
         if (nAlpha > 0.5) {
-          gl_FragColor = vec4(0.02, 0.03, 0.06, 0.88);
+          gl_FragColor = vec4(lineCol, 0.96);
           return;
         }
         discard;
@@ -1513,6 +1579,7 @@ function createBloomPipeline(renderer, opts = {}) {
   function render(scene, camera, star, sunRadius, bodies, shipPass = null) {
     const usePixelShips = !!(shipPass && shipPass.pixelMode && shipPass.roots.length);
     if (usePixelShips) {
+      shipPixelCompMat.uniforms.uMinaMode.value = shipPass.minaMode ? 1.0 : 0.0;
       for (const sr of shipPass.roots) sr.visible = false;
     }
 
@@ -1913,7 +1980,7 @@ export function createSystem3DView(container, systemData, options = {}) {
   const shipRoots = [];
   const shipMaterials = [];
   const shipAnimated = [];
-  let shipStyle = options.shipStyle === 'pixel' ? 'pixel' : 'pbr';
+  let shipStyle = (options.shipStyle === 'pixel' || options.shipStyle === 'mina') ? options.shipStyle : 'pbr';
   const shipControllers = [];
 
   // Объёмные 3D-пояса астероидов (InstancedMesh, 1 draw call на пояс)
@@ -2205,7 +2272,9 @@ export function createSystem3DView(container, systemData, options = {}) {
       const normArr = new Float32Array(buf, sub.normOffset, sub.vertexCount * 3);
       const tangArr = new Float32Array(buf, sub.tangOffset, sub.vertexCount * 4);
       const uvArr = new Float32Array(buf, sub.uvOffset, sub.vertexCount * 2);
-      const idxArr = new Uint32Array(buf, sub.idxOffset, sub.indexCount);
+      const idxArr = sub.indexType === 'u16'
+        ? new Uint16Array(buf, sub.idxOffset, sub.indexCount)
+        : new Uint32Array(buf, sub.idxOffset, sub.indexCount);
       geo.setAttribute('position', new THREE.BufferAttribute(posArr, 3));
       geo.setAttribute('normal', new THREE.BufferAttribute(normArr, 3));
       geo.setAttribute('tangent', new THREE.BufferAttribute(tangArr, 4));
@@ -2217,13 +2286,13 @@ export function createSystem3DView(container, systemData, options = {}) {
       const matCfg = sub.material || {};
       const diffTex = matCfg.diffuse ? loadCachedTexture(matCfg.diffuse, true, false, () => {
         if (sm) fadeItems.push({ uniform: sm.uniforms.uDiffuseLoaded, start: performance.now() });
-      }, 1) : null;
+      }, 2) : null;
       const normTex = matCfg.normal ? loadCachedTexture(matCfg.normal, false, false, () => {
         if (sm) sm.uniforms.uNormalLoaded.value = 1.0;
-      }, 1) : null;
+      }, 3) : null;
       const specTex = matCfg.specular ? loadCachedTexture(matCfg.specular, false, false, () => {
         if (sm) sm.uniforms.uSpecLoaded.value = 1.0;
-      }, 1) : null;
+      }, 3) : null;
 
       sm = createShipMaterial({
         diffuse: diffTex,
@@ -2240,7 +2309,7 @@ export function createSystem3DView(container, systemData, options = {}) {
       if (diffTex && diffTex.userData.loaded) sm.uniforms.uDiffuseLoaded.value = 1.0;
       if (normTex && normTex.userData.loaded) sm.uniforms.uNormalLoaded.value = 1.0;
       if (specTex && specTex.userData.loaded) sm.uniforms.uSpecLoaded.value = 1.0;
-      sm.uniforms.uPixelMode.value = shipStyle === 'pixel' ? 1.0 : 0.0;
+      sm.uniforms.uPixelMode.value = shipStyle === 'mina' ? 2.0 : (shipStyle === 'pixel' ? 1.0 : 0.0);
       materials.add(sm);
       shipMaterials.push(sm);
 
@@ -2599,7 +2668,8 @@ export function createSystem3DView(container, systemData, options = {}) {
     controls.update();
     if (useBloom && bloom) {
       bloom.render(scene, camera, starMatBundle, sunRadius, systemData.bodies, {
-        pixelMode: shipStyle === 'pixel',
+        pixelMode: shipStyle === 'pixel' || shipStyle === 'mina',
+        minaMode: shipStyle === 'mina',
         roots: shipRoots,
       });
     } else {
@@ -2699,8 +2769,8 @@ export function createSystem3DView(container, systemData, options = {}) {
   }
 
   function setShipStyle(mode) {
-    shipStyle = mode === 'pixel' ? 'pixel' : 'pbr';
-    const val = shipStyle === 'pixel' ? 1.0 : 0.0;
+    shipStyle = (mode === 'pixel' || mode === 'mina') ? mode : 'pbr';
+    const val = shipStyle === 'mina' ? 2.0 : (shipStyle === 'pixel' ? 1.0 : 0.0);
     for (const sm of shipMaterials) {
       sm.uniforms.uPixelMode.value = val;
     }

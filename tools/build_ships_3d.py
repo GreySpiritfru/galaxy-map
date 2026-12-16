@@ -298,12 +298,12 @@ def export_ship_texture(src: Path, kind: str, rebuild: bool, cache: dict[tuple[s
         return rel
 
     im = Image.open(src).convert("RGBA")
-    max_dim = 2048
+    max_dim = 1024
     if kind == "diffuse":
         if max(im.width, im.height) > max_dim:
             scale = max_dim / max(im.width, im.height)
             im = im.resize((max(1, int(round(im.width * scale))), max(1, int(round(im.height * scale)))), Image.Resampling.LANCZOS)
-        im.save(dst, "WEBP", quality=84, method=4)
+        im.save(dst, "WEBP", quality=80, method=4)
     elif kind == "normal":
         arr = np.asarray(im, dtype=np.uint8)
         g_ch = arr[:, :, 1]
@@ -322,13 +322,12 @@ def export_ship_texture(src: Path, kind: str, rebuild: bool, cache: dict[tuple[s
         if max(out_im.width, out_im.height) > max_dim:
             scale = max_dim / max(out_im.width, out_im.height)
             out_im = out_im.resize((max(1, int(round(out_im.width * scale))), max(1, int(round(out_im.height * scale)))), Image.Resampling.LANCZOS)
-        has_emissive = bool((b_ch > 20).mean() > 0.001)
-        out_im.save(dst, "WEBP", quality=88, method=4, lossless=has_emissive)
+        out_im.save(dst, "WEBP", quality=84, method=4)
     else:
         if max(im.width, im.height) > max_dim:
             scale = max_dim / max(im.width, im.height)
             im = im.resize((max(1, int(round(im.width * scale))), max(1, int(round(im.height * scale)))), Image.Resampling.LANCZOS)
-        im.save(dst, "WEBP", quality=82, method=4)
+        im.save(dst, "WEBP", quality=76, method=4)
 
     cache[ck] = rel
     return rel
@@ -398,7 +397,8 @@ def convert_ship(spec: dict, tex_index: dict[str, Path], tex_cache: dict, rebuil
         n = sub["n"].astype("<f4")
         ta = sub["ta"].astype("<f4")
         uv = sub["uv"].astype("<f4")
-        idx = sub["idx"].astype("<u4")
+        use_u16 = len(p) <= 65535
+        idx = sub["idx"].astype("<u2" if use_u16 else "<u4")
         total_tris += len(idx) // 3
 
         def append_chunk(arr: np.ndarray) -> tuple[int, int]:
@@ -430,6 +430,7 @@ def convert_ship(spec: dict, tex_index: dict[str, Path], tex_cache: dict, rebuil
             "name": sub["name"],
             "vertexCount": int(len(p)),
             "indexCount": int(len(idx)),
+            "indexType": "u16" if use_u16 else "u32",
             "posOffset": p_off,
             "normOffset": n_off,
             "tangOffset": ta_off,
