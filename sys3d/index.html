@@ -177,6 +177,7 @@
       <button class="btn" data-focus="ship_cruiser">Крейсер</button>
       <button class="btn" data-focus="ship_station">Цитадель</button>
       <button class="btn" data-focus="ship_mega">Гигаструктура</button>
+      <button class="btn" data-focus="ship_grox">Грокс</button>
       <span id="testLog"></span>
     </div>
   </div>
@@ -190,7 +191,7 @@
   </div>
 
   <script type="module">
-    import { createSystem3DView } from './sys3d-view.js?v=15';
+    import { createSystem3DView } from './sys3d-view.js?v=16';
 
     if (window.Telegram && window.Telegram.WebApp) {
       const tg = Telegram.WebApp;
@@ -238,8 +239,8 @@
     async function boot() {
       const t0 = performance.now();
       const [sysResp, shipsResp] = await Promise.all([
-        fetch('./data/sol.json?v=15', { cache: 'no-cache' }),
-        fetch('./data/ships.json?v=15', { cache: 'no-cache' }),
+        fetch('./data/sol.json?v=16', { cache: 'no-cache' }),
+        fetch('./data/ships.json?v=16', { cache: 'no-cache' }),
       ]);
       systemData = await sysResp.json();
       if (shipsResp.ok) {

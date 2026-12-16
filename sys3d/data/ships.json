@@ -399,6 +399,70 @@
       "textureEmissive": "assets/ships/phenom_2d_emissive.webp",
       "fallbackColor": "#8fa4b8",
       "note": "Всегда смотрит прямо в камеру со всех ракурсов (включая вид сверху), с точкой привязки на эклиптике."
+    },
+    {
+      "id": "ship_grox",
+      "name": "Корабль Гроксов",
+      "role": "Истребитель Гроксов (Spore)",
+      "sourceMod": "Spore (Spore_Content.package · 0x6576dbd)",
+      "isShip": true,
+      "bin": "assets/ships/ship_grox.bin",
+      "pos": [
+        -19.85,
+        1.6,
+        60.9
+      ],
+      "rotY": 0.7,
+      "length": 3.6,
+      "spinY": 0.0,
+      "bobAmp": 0.04,
+      "fallbackColor": "#545d66",
+      "empireColor": "#9a4dff",
+      "emissiveColor": "#9ce8ff",
+      "emissiveBoost": 2.2,
+      "normSize": [
+        0.7188,
+        0.4461,
+        1.0
+      ],
+      "triangles": 18815,
+      "note": "Вытащен напрямую из запечённого .gmdl + .rast архива Spore; тот же пайплайн работает для редактора через GraphicsCache.package.",
+      "submeshes": [
+        {
+          "name": "spore_part_0",
+          "vertexCount": 17001,
+          "indexCount": 53853,
+          "indexType": "u16",
+          "posOffset": 0,
+          "normOffset": 204012,
+          "tangOffset": 408024,
+          "uvOffset": 680040,
+          "idxOffset": 816048,
+          "material": {
+            "shader": "PdxMeshShip",
+            "diffuse": "assets/ships/tex/ship_grox__diffuse.webp",
+            "normal": "assets/ships/tex/ship_grox__normal.webp",
+            "specular": "assets/ships/tex/ship_grox__specular.webp"
+          }
+        },
+        {
+          "name": "spore_part_1",
+          "vertexCount": 1234,
+          "indexCount": 2592,
+          "indexType": "u16",
+          "posOffset": 923756,
+          "normOffset": 938564,
+          "tangOffset": 953372,
+          "uvOffset": 973116,
+          "idxOffset": 982988,
+          "material": {
+            "shader": "PdxMeshShip",
+            "diffuse": "assets/ships/tex/ship_grox__diffuse.webp",
+            "normal": "assets/ships/tex/ship_grox__normal.webp",
+            "specular": "assets/ships/tex/ship_grox__specular.webp"
+          }
+        }
+      ]
     }
   ]
 }
