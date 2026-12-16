@@ -170,7 +170,7 @@
       <span style="color:#8da2bf;font-size:11px;margin-left:2px" title="Режим отрисовки кораблей">Корабли:</span>
       <button class="btn active" data-ship-style="pbr" title="Честный 3D PBR + Bloom">3D</button>
       <button class="btn" data-ship-style="pixel" title="Жёсткий пиксельный стиль + контур">Пиксели</button>
-      <button class="btn" data-ship-style="mina" title="Пикселизация в стиле Мины/Резе: лавандовые тени, мягкий дизеринг, индиго-контур">Наш стиль</button>
+      <button class="btn" data-ship-style="mina" title="Пикселизация в стиле GAME_SPRITE (Мина): 3 ступени света, чистые кластеры без сетки, селективный контур">Наш стиль</button>
       <button class="btn" data-focus="ship_phenom">Феном</button>
       <button class="btn" data-focus="ship_cruiser">Крейсер</button>
       <button class="btn" data-focus="ship_station">Цитадель</button>
@@ -188,7 +188,7 @@
   </div>
 
   <script type="module">
-    import { createSystem3DView } from './sys3d-view.js?v=13';
+    import { createSystem3DView } from './sys3d-view.js?v=14';
 
     if (window.Telegram && window.Telegram.WebApp) {
       const tg = Telegram.WebApp;
@@ -235,8 +235,8 @@
     async function boot() {
       const t0 = performance.now();
       const [sysResp, shipsResp] = await Promise.all([
-        fetch('./data/sol.json?v=13', { cache: 'no-cache' }),
-        fetch('./data/ships.json?v=13', { cache: 'no-cache' }),
+        fetch('./data/sol.json?v=14', { cache: 'no-cache' }),
+        fetch('./data/ships.json?v=14', { cache: 'no-cache' }),
       ]);
       systemData = await sysResp.json();
       if (shipsResp.ok) {

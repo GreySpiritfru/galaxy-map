@@ -475,14 +475,14 @@ function createShipMaterial(opts) {
         }
 
         if (uPixelMode > 1.5) {
-          // Наш стиль (Мина/Резе): 3 ступени света в линейном HDR-пространстве с мягкой тенью без чёрного
+          // Наш стиль (GAME_SPRITE): нейтральный 3-ступенчатый свет без фиолетового оттенка
           float nl = clamp((dot(N, L) + 0.14) / 1.14, 0.0, 1.0);
-          vec3 celTint = nl < 0.20 ? vec3(0.20, 0.16, 0.34)
-            : (nl < 0.56 ? vec3(0.46, 0.43, 0.54) : vec3(0.72, 0.70, 0.74));
-          vec3 softAlbedo = mix(vec3(0.13, 0.14, 0.17), pow(max(albedo, vec3(0.04)), vec3(0.82)), 0.82);
-          vec3 color = softAlbedo * celTint * (0.68 + 0.32 * uStarColor);
+          vec3 celTint = nl < 0.20 ? vec3(0.24, 0.26, 0.30)
+            : (nl < 0.56 ? vec3(0.54, 0.55, 0.57) : vec3(0.86, 0.85, 0.83));
+          vec3 softAlbedo = mix(vec3(0.12, 0.13, 0.14), pow(max(albedo, vec3(0.04)), vec3(0.85)), 0.85);
+          vec3 color = softAlbedo * celTint * (0.72 + 0.28 * uStarColor);
           float rim = pow(1.0 - max(dot(geomN, V), 0.0), 2.8) * smoothstep(0.2, 0.7, nl);
-          color += vec3(0.55, 0.50, 0.65) * rim * 0.22;
+          color += mix(vec3(0.45), uStarColor, 0.45) * rim * 0.20;
           if (emissiveMask > 0.01) {
             vec3 emBase = mix(uEmissiveColor, texCol * 1.2 + uEmissiveColor * 0.6, 0.45);
             color += emBase * emissiveMask * uEmissiveBoost * 1.15;
@@ -1476,27 +1476,6 @@ function createBloomPipeline(renderer, opts = {}) {
       uniform float uMinaMode;
       varying vec2 vUv;
 
-      float bayer4(vec2 p) {
-        vec2 c = floor(mod(p, 4.0));
-        int idx = int(c.x) + int(c.y) * 4;
-        if (idx == 0) return 0.0 / 16.0;
-        if (idx == 1) return 8.0 / 16.0;
-        if (idx == 2) return 2.0 / 16.0;
-        if (idx == 3) return 10.0 / 16.0;
-        if (idx == 4) return 12.0 / 16.0;
-        if (idx == 5) return 4.0 / 16.0;
-        if (idx == 6) return 14.0 / 16.0;
-        if (idx == 7) return 6.0 / 16.0;
-        if (idx == 8) return 3.0 / 16.0;
-        if (idx == 9) return 11.0 / 16.0;
-        if (idx == 10) return 1.0 / 16.0;
-        if (idx == 11) return 9.0 / 16.0;
-        if (idx == 12) return 15.0 / 16.0;
-        if (idx == 13) return 7.0 / 16.0;
-        if (idx == 14) return 13.0 / 16.0;
-        return 5.0 / 16.0;
-      }
-
       void main() {
         vec4 s = texture2D(tShips, vUv);
         if (uMinaMode < 0.5) {
@@ -1517,24 +1496,40 @@ function createBloomPipeline(renderer, opts = {}) {
           discard;
         }
 
-        // Наш стиль (Мина/Резе): глубокий тёмно-индиго контур (sRGB 41,26,61 -> linear HDR), мягкий дизеринг, без точек-артефактов
-        vec3 lineCol = vec3(0.014, 0.006, 0.032);
+        // Наш стиль (GAME_SPRITE): чистые кластеры без дизеринга (sprite_cleanup) и селективный контур
         vec4 sR = texture2D(tShips, vUv + vec2(uTexel.x, 0.0));
         vec4 sL = texture2D(tShips, vUv - vec2(uTexel.x, 0.0));
         vec4 sU = texture2D(tShips, vUv + vec2(0.0, uTexel.y));
         vec4 sD = texture2D(tShips, vUv - vec2(0.0, uTexel.y));
+
+        vec3 nbrSum = vec3(0.0);
+        float nbrCnt = 0.0;
+        if (sR.a > 0.5) { nbrSum += min(sR.rgb, vec3(1.0)); nbrCnt += 1.0; }
+        if (sL.a > 0.5) { nbrSum += min(sL.rgb, vec3(1.0)); nbrCnt += 1.0; }
+        if (sU.a > 0.5) { nbrSum += min(sU.rgb, vec3(1.0)); nbrCnt += 1.0; }
+        if (sD.a > 0.5) { nbrSum += min(sD.rgb, vec3(1.0)); nbrCnt += 1.0; }
+
         if (s.a > 0.01) {
           vec3 avg = s.rgb;
-          float em = max(0.0, max(avg.r, max(avg.g, avg.b)) - 1.0);
+          float maxCh = max(avg.r, max(avg.g, avg.b));
+          float em = max(0.0, maxCh - 1.0);
           vec3 base = min(avg, vec3(1.0));
-          float d = (bayer4(vUv / uTexel) - 0.5) * 0.035;
-          vec3 q = floor(clamp(base + d, 0.0, 1.0) * 22.0 + 0.5) / 22.0;
-          gl_FragColor = vec4(q + avg * (em / max(max(avg.r, max(avg.g, avg.b)), 0.001)), 1.0);
+          if (em < 0.05 && nbrCnt >= 3.0) {
+            vec3 nbrAvg = nbrSum / nbrCnt;
+            if (length(base - nbrAvg) > 0.14) {
+              base = nbrAvg;
+            }
+          }
+          // Перцептивное квантование (12 ступеней по sqrt-яркости) без дизеринга
+          vec3 per = sqrt(max(base, vec3(0.0)));
+          vec3 qPer = floor(per * 12.0 + 0.5) / 12.0;
+          vec3 q = qPer * qPer;
+          gl_FragColor = vec4(q + avg * (em / max(maxCh, 0.001)), 1.0);
           return;
         }
-        float nAlpha = max(max(sR.a, sL.a), max(sU.a, sD.a));
-        if (nAlpha > 0.5) {
-          gl_FragColor = vec4(lineCol, 0.96);
+        if (nbrCnt > 0.5) {
+          vec3 nbrCol = nbrSum / nbrCnt;
+          gl_FragColor = vec4(nbrCol * 0.32, 0.96);
           return;
         }
         discard;
