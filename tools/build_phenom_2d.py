@@ -1,16 +1,14 @@
 #!/usr/bin/env python3
-"""
+r"""
 Генератор 2D-спрайтов «Фенома» из ship/ship_side.png для sys3d:
   - phenom_2d_hd.webp      (чистый вырезанный силуэт 1024 px)
   - phenom_2d_emissive.webp (маска ярких белых световых полос)
   - phenom_2d_pixel.webp   (прогон через PixelatorPlus GAME_SPRITE)
-Добавляет/обновляет ship_phenom_standee и ship_phenom_sprite в sys3d/data/ships.json.
 
 Запускать через venv с PixelatorPlus:
   D:\neiro\video\anim-lab\.venv\Scripts\python.exe tools/build_phenom_2d.py
 """
 
-import json
 import sys
 from collections import deque
 from pathlib import Path
@@ -22,8 +20,6 @@ from scipy import ndimage
 ROOT = Path(__file__).resolve().parent.parent
 SRC_PNG = ROOT / "ship" / "ship_side.png"
 OUT_DIR = ROOT / "sys3d" / "assets" / "ships"
-SHIPS_JSON = ROOT / "sys3d" / "data" / "ships.json"
-SOL_JSON = ROOT / "sys3d" / "data" / "sol.json"
 
 PIXELATOR_SRC = Path(r"D:\neiro\video\anim-lab\source\pixelatorplus\src")
 sys.path.insert(0, str(PIXELATOR_SRC))
@@ -156,56 +152,6 @@ def main() -> None:
     px_im.save(px_path, "WEBP", lossless=True, method=4)
 
     aspect = round(hd_w / hd_h, 4)
-
-    earth_x, earth_y = -9.35, 59.40
-    if SOL_JSON.exists():
-        sol = json.loads(SOL_JSON.read_text(encoding="utf-8"))
-        for b in sol.get("bodies", []):
-            if str(b.get("id")) == "3" or b.get("name") == "Земля":
-                earth_x = float(b["x"])
-                earth_y = float(b["y"])
-                break
-
-    standee_rec = {
-        "id": "ship_phenom_standee",
-        "name": "Феном (стенд)",
-        "kind": "standee",
-        "role": "Настольная фишка-стенд (2D в 3D-подставке)",
-        "sourceMod": "Арт ship/ship_side.png + PixelatorPlus GAME_SPRITE",
-        "isShip": True,
-        "pos": [round(earth_x - 6.8, 2), 0.0, round(earth_y - 4.5, 2)],
-        "length": 5.4,
-        "aspect": aspect,
-        "bobAmp": 0.0,
-        "textureHd": "assets/ships/phenom_2d_hd.webp",
-        "texturePixel": "assets/ships/phenom_2d_pixel.webp",
-        "textureEmissive": "assets/ships/phenom_2d_emissive.webp",
-        "fallbackColor": "#8fa4b8",
-        "note": "Карточка стоит вертикально в 3D-подставке на орбите и поворачивается по горизонту к камере.",
-    }
-    billboard_rec = {
-        "id": "ship_phenom_sprite",
-        "name": "Феном (2D-маркер)",
-        "kind": "billboard",
-        "role": "Тактический 2D-маркер (всегда к камере)",
-        "sourceMod": "Арт ship/ship_side.png + PixelatorPlus GAME_SPRITE",
-        "isShip": True,
-        "pos": [round(earth_x + 2.6, 2), 2.3, round(earth_y + 8.6, 2)],
-        "length": 4.8,
-        "aspect": aspect,
-        "bobAmp": 0.05,
-        "textureHd": "assets/ships/phenom_2d_hd.webp",
-        "texturePixel": "assets/ships/phenom_2d_pixel.webp",
-        "textureEmissive": "assets/ships/phenom_2d_emissive.webp",
-        "fallbackColor": "#8fa4b8",
-        "note": "Всегда смотрит прямо в камеру со всех ракурсов (включая вид сверху), с точкой привязки на эклиптике.",
-    }
-
-    data = json.loads(SHIPS_JSON.read_text(encoding="utf-8")) if SHIPS_JSON.exists() else {"ships": []}
-    ships = [s for s in data.get("ships", []) if s.get("id") not in ("ship_phenom_standee", "ship_phenom_sprite")]
-    ships.extend([standee_rec, billboard_rec])
-    SHIPS_JSON.write_text(json.dumps({"ships": ships}, ensure_ascii=False, indent=2), encoding="utf-8")
-
     print(
         f"[OK] HD={hd_im.size} ({hd_path.stat().st_size//1024} KB), "
         f"Pixel={px_im.size} ({px_path.stat().st_size} B), "

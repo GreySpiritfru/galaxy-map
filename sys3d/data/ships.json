@@ -359,48 +359,6 @@
       ]
     },
     {
-      "id": "ship_phenom_standee",
-      "name": "Феном (стенд)",
-      "kind": "standee",
-      "role": "Настольная фишка-стенд (2D в 3D-подставке)",
-      "sourceMod": "Арт ship/ship_side.png + PixelatorPlus GAME_SPRITE",
-      "isShip": true,
-      "pos": [
-        -16.15,
-        0.0,
-        54.9
-      ],
-      "length": 5.4,
-      "aspect": 3.3139,
-      "bobAmp": 0.0,
-      "textureHd": "assets/ships/phenom_2d_hd.webp",
-      "texturePixel": "assets/ships/phenom_2d_pixel.webp",
-      "textureEmissive": "assets/ships/phenom_2d_emissive.webp",
-      "fallbackColor": "#8fa4b8",
-      "note": "Карточка стоит вертикально в 3D-подставке на орбите и поворачивается по горизонту к камере."
-    },
-    {
-      "id": "ship_phenom_sprite",
-      "name": "Феном (2D-маркер)",
-      "kind": "billboard",
-      "role": "Тактический 2D-маркер (всегда к камере)",
-      "sourceMod": "Арт ship/ship_side.png + PixelatorPlus GAME_SPRITE",
-      "isShip": true,
-      "pos": [
-        -6.75,
-        2.3,
-        68.0
-      ],
-      "length": 4.8,
-      "aspect": 3.3139,
-      "bobAmp": 0.05,
-      "textureHd": "assets/ships/phenom_2d_hd.webp",
-      "texturePixel": "assets/ships/phenom_2d_pixel.webp",
-      "textureEmissive": "assets/ships/phenom_2d_emissive.webp",
-      "fallbackColor": "#8fa4b8",
-      "note": "Всегда смотрит прямо в камеру со всех ракурсов (включая вид сверху), с точкой привязки на эклиптике."
-    },
-    {
       "id": "ship_grox",
       "name": "Корабль Гроксов",
       "role": "Истребитель Гроксов (Spore)",

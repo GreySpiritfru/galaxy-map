@@ -8,14 +8,17 @@ const samples = [
 
 export function createMarkers(scene, textures, pickables) {
   const plane = new THREE.PlaneGeometry();
-  const ring = new THREE.RingGeometry(.39,.48,48);
-  const stem = new THREE.CylinderGeometry(.025,.045,1,8);
+  const dot = new THREE.CircleGeometry(1,24);
+  const leader = new THREE.BufferGeometry().setFromPoints([
+    new THREE.Vector3(), new THREE.Vector3(0,1,0),
+  ]);
+  leader.setAttribute('lineDistance',new THREE.Float32BufferAttribute([0,1],1));
   const offset = new THREE.Vector3();
   const upright = new THREE.Quaternion();
   const axis = new THREE.Vector3(0,1,0);
   const smooth = THREE.MathUtils.smoothstep;
   const items = [];
-  let subject = 'points', style = 'projection';
+
 
   function canvasMap(w,h) {
     const canvas = document.createElement('canvas');
@@ -40,10 +43,14 @@ export function createMarkers(scene, textures, pickables) {
     const group = new THREE.Group();
     group.position.set(x,0,44);
     scene.add(group);
-    const mat = new THREE.MeshBasicMaterial({color, side:THREE.DoubleSide, transparent:true, depthWrite:false});
-    const foot = new THREE.Mesh(ring,mat);
-    foot.rotation.x = -Math.PI/2;
-    const pole = new THREE.Mesh(stem,mat);
+    const foot = new THREE.Mesh(dot,new THREE.MeshBasicMaterial({
+      color,transparent:true,depthWrite:false,
+    }));
+    foot.material.color.multiplyScalar(2.2);
+    const pole = new THREE.Line(leader,new THREE.LineDashedMaterial({
+      color,transparent:true,depthWrite:false,dashSize:4,gapSize:3,
+    }));
+    foot.renderOrder = 2;
     const pivot = new THREE.Group();
     group.add(foot,pole,pivot);
     const body = { name, note, x, y:44, marker:true, art:key !== 'points' };
@@ -127,16 +134,14 @@ export function createMarkers(scene, textures, pickables) {
   addArt('ship','Феном','./assets/ships/phenom_2d_hd.webp',1024,309);
   addArt('station','Гигаструктура G-UX71','../images/gxexp.jpg',700,740);
 
-  function setStyle(mode) {
-    if (mode === 'layers' || mode === 'projection') style = mode;
-    else subject = mode;
+  function setStyle(subject) {
     for (const item of items) {
       item.group.visible = item.key === subject;
       // Raycaster обходит и невидимые родительские группы.
       item.face.layers.set(item.group.visible ? 0 : 1);
     }
   }
-  setStyle(subject);
+  setStyle('points');
 
   function update(camera,height) {
     const focal = height * camera.projectionMatrix.elements[5] / 2;
@@ -152,37 +157,41 @@ export function createMarkers(scene, textures, pickables) {
       const size = THREE.MathUtils.clamp(2.35*focal/d,48,136)*d/focal;
       upright.setFromAxisAngle(axis,Math.atan2(offset.x,offset.z));
       pivot.quaternion.copy(camera.quaternion);
-      let lift, base;
+      let lift, lineHeight;
       if (key === 'points') {
         pivot.quaternion.slerp(upright,stand);
         pivot.scale.setScalar(size);
         item.target.material.opacity = 1-stand;
         item.border.material.opacity = stand;
         lift = size*.78*stand;
-        base = size*.48;
+        lineHeight = lift - size*.46;
       } else {
-        const layers = style === 'layers';
         const w = Math.max(key === 'ship' ? 8.6 : 5.7,62*d/focal);
         const h = w*item.ratio;
         pivot.scale.set(w,h,1);
-        if (layers) pivot.quaternion.slerp(upright,.88*stand);
-        else pivot.rotateX(-.76*side*(.6+.4*near));
-        const depth = layers ? .55*stand : .12*side;
-        item.shadow.position.set(0,layers ? .025*stand : -.08*side,-depth);
-        item.edge.position.set(0,layers ? .012*stand : 0,-depth*.45);
-        item.edge.scale.set(1+.023*side,1+.04*side,1);
-        item.shadow.material.opacity = side*.92;
-        item.edge.material.opacity = (layers ? stand : side)*.9;
-        lift = layers ? (h*.5+.62)*stand : h*.17*side;
-        base = 1.65;
+        // 02 → 03. Вблизи рисунок параллелен экрану, глубину даёт только кант.
+        const flat = (1-near)*side;
+        pivot.rotateX(-.36*flat);
+        item.shadow.position.set(0,-.012*side,-.04*side);
+        item.edge.position.set(0,0,-.015*side);
+        item.edge.scale.set(1+.008*side,1+.015*side,1);
+        item.shadow.material.opacity = side*.65;
+        item.edge.material.opacity = side*.8;
+        lift = (h*.5 + 1.15)*stand;
+        // В центре силуэта Фенома корпус уже колец, тянем линию под него.
+        lineHeight = lift - h*(key === 'ship' ? .16 : .47);
       }
       pivot.position.y = lift;
-      const support = key === 'points' || style === 'layers' ? stand : 0;
-      foot.visible = pole.visible = support > .005;
-      foot.material.opacity = Math.min(.9,support*2);
-      foot.scale.setScalar(base);
-      pole.scale.set(base,lift,base);
-      pole.position.y = lift/2;
+      // Точка на плоскости орбит. Пунктир заканчивается у нижнего края арта.
+      const pixels = focal/d;
+      const opacity = smooth(lineHeight*pixels,0,9);
+      foot.visible = pole.visible = opacity > 0;
+      foot.material.opacity = opacity;
+      pole.material.opacity = opacity*.94;
+      foot.quaternion.copy(camera.quaternion);
+      foot.scale.setScalar(3.4/pixels);
+      pole.scale.y = Math.max(0,lineHeight);
+      pole.material.scale = pole.scale.y*pixels;
     }
   }
   return {setStyle,update};

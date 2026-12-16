@@ -1,6 +1,6 @@
 import * as THREE from '../js/vendor/three/three.module.min.js?v=1';
 import { OrbitControls } from '../js/vendor/three/OrbitControls.js?v=1';
-import { createMarkers } from './markers.js?v=18';
+import { createMarkers } from './markers.js?v=19';
 
 const DEFAULT_CAM_POS = [0, 310, 410];
 const ORBIT_SEGMENTS = 128;
@@ -550,81 +550,6 @@ function createShipMaterial(opts) {
         gl_FragColor = vec4(max(color, vec3(0.0)), 1.0);
       }
     `,
-  });
-}
-
-/**
- * Материал 2D-карточки / настольного стенда: HD-спрайт или авторский пиксель-арт (NearestFilter),
- * честная глубина через alphaTest и HDR-эмиссив световых полос.
- */
-function createStandeeMaterial(opts) {
-  const lighting = opts.lighting || {};
-  const fallbackTex = opts.fallbackTex;
-  return new THREE.ShaderMaterial({
-    uniforms: {
-      uMapHd: { value: opts.hdTex || fallbackTex },
-      uMapPixel: { value: opts.pixelTex || opts.hdTex || fallbackTex },
-      uEmissive: { value: opts.emissiveTex || fallbackTex },
-      uUsePixelTex: { value: 0.0 },
-      uDiffuseLoaded: { value: opts.hdTex ? 0.0 : 1.0 },
-      uPixelLoaded: { value: 0.0 },
-      uEmissiveLoaded: { value: 0.0 },
-      uFallbackColor: { value: new THREE.Color(opts.fallbackColor || '#8fa4b8') },
-      uStarPos: { value: new THREE.Vector3(0, 0, 0) },
-      uStarColor: { value: new THREE.Color(lighting.starColor || '#fff0da') },
-      uIsStandee: { value: opts.isStandee ? 1.0 : 0.0 },
-    },
-    vertexShader: `
-      varying vec2 vUv;
-      varying vec3 vWorldPos;
-      void main() {
-        vUv = uv;
-        vec4 wPos = modelMatrix * vec4(position, 1.0);
-        vWorldPos = wPos.xyz;
-        gl_Position = projectionMatrix * viewMatrix * wPos;
-      }
-    `,
-    fragmentShader: `
-      precision highp float;
-      uniform sampler2D uMapHd;
-      uniform sampler2D uMapPixel;
-      uniform sampler2D uEmissive;
-      uniform float uUsePixelTex;
-      uniform float uDiffuseLoaded;
-      uniform float uPixelLoaded;
-      uniform float uEmissiveLoaded;
-      uniform vec3 uFallbackColor;
-      uniform vec3 uStarPos;
-      uniform vec3 uStarColor;
-      uniform float uIsStandee;
-      varying vec2 vUv;
-      varying vec3 vWorldPos;
-
-      void main() {
-        bool usePix = (uUsePixelTex > 0.5 && uPixelLoaded > 0.5);
-        vec4 tex = usePix ? texture2D(uMapPixel, vUv) : texture2D(uMapHd, vUv);
-        float loaded = usePix ? 1.0 : uDiffuseLoaded;
-        if (loaded > 0.5 && tex.a < 0.45) discard;
-
-        vec3 col = loaded > 0.001 ? mix(uFallbackColor, tex.rgb, clamp(loaded, 0.0, 1.0)) : uFallbackColor;
-        // Мягкая реакция карточки на направление Солнца без ухода в чёрный силуэт
-        vec3 toSun = normalize(uStarPos - vWorldPos);
-        vec3 toCam = normalize(cameraPosition - vWorldPos);
-        float sunSide = 0.74 + 0.26 * clamp(dot(toSun, toCam) * 0.5 + 0.5, 0.0, 1.0);
-        col *= sunSide * mix(vec3(1.0), uStarColor, 0.28);
-        if (uIsStandee > 0.5 && !usePix) {
-          // Лёгкий холодный акриловый оттенок по краям карточки стенда
-          float rim = smoothstep(0.45, 0.9, abs(vUv.x - 0.5) * 2.0) * 0.10;
-          col += vec3(0.45, 0.78, 1.0) * rim;
-        }
-        if (uEmissiveLoaded > 0.5) {
-          vec3 em = texture2D(uEmissive, vUv).rgb;
-          col += em * 1.95;
-        }
-        gl_FragColor = vec4(max(col, vec3(0.0)), 1.0);
-      }
-    `,
-    side: THREE.DoubleSide,
   });
 }
 
@@ -2050,10 +1975,7 @@ export function createSystem3DView(container, systemData, options = {}) {
   const labelItems = [];
   const orbitCache = new Set();
   const shipRoots = [];
-  const ship3dRoots = [];
   const shipMaterials = [];
-  const standeeMaterials = [];
-  const shipBillboards = [];
   const shipAnimated = [];
   let shipStyle = (options.shipStyle === 'pixel' || options.shipStyle === 'mina') ? options.shipStyle : 'pbr';
   const shipControllers = [];
@@ -2321,162 +2243,8 @@ export function createSystem3DView(container, systemData, options = {}) {
     labelItems.push({ body: b, group, radius: r, el, lastVis: null, lastX: -9999, lastY: -9999 });
   }
 
-  // Загрузка и размещение 3D-кораблей, гигаструктур и 2D/настольных маркеров из sys3d/data/ships.json
+  // Модели кораблей и гигаструктур из sys3d/data/ships.json
   const shipsList = Array.isArray(options.ships) ? options.ships : [];
-
-  function loadNearestTexture(relUrl, onLoad = null) {
-    const key = `${relUrl}|nearest`;
-    let tex = textureCache.get(key);
-    if (!tex) {
-      tex = new THREE.Texture();
-      tex.colorSpace = THREE.SRGBColorSpace;
-      tex.minFilter = THREE.NearestFilter;
-      tex.magFilter = THREE.NearestFilter;
-      tex.generateMipmaps = false;
-      tex.wrapS = THREE.ClampToEdgeWrapping;
-      tex.wrapT = THREE.ClampToEdgeWrapping;
-      tex.userData.listeners = [];
-      textureCache.set(key, tex);
-      textures.add(tex);
-      enqueue(relUrl, (img) => {
-        tex.image = img;
-        tex.needsUpdate = true;
-        tex.userData.loaded = true;
-        for (const cb of tex.userData.listeners.splice(0)) cb(tex);
-      }, 2);
-    }
-    if (onLoad) tex.userData.listeners.push(onLoad);
-    return tex;
-  }
-
-  function buildStandeeShip(ship) {
-    const isStandee = ship.kind === 'standee';
-    const px = ship.pos[0];
-    const py = ship.pos[1] || 0;
-    const pz = ship.pos[2];
-    const w = ship.length || 5.0;
-    const h = w / (ship.aspect || 3.2);
-
-    const group = new THREE.Group();
-    group.position.set(px, py, pz);
-    scene.add(group);
-    shipRoots.push(group);
-
-    let sm = null;
-    const hdTex = ship.textureHd ? loadCachedTexture(ship.textureHd, true, false, () => {
-      if (sm) fadeItems.push({ uniform: sm.uniforms.uDiffuseLoaded, start: performance.now() });
-    }, 2) : null;
-    const pixTex = ship.texturePixel ? loadNearestTexture(ship.texturePixel, () => {
-      if (sm) sm.uniforms.uPixelLoaded.value = 1.0;
-    }) : null;
-    const emTex = ship.textureEmissive ? loadCachedTexture(ship.textureEmissive, true, false, () => {
-      if (sm) sm.uniforms.uEmissiveLoaded.value = 1.0;
-    }, 3) : null;
-
-    sm = createStandeeMaterial({
-      hdTex,
-      pixelTex: pixTex,
-      emissiveTex: emTex,
-      lighting: lightingCfg,
-      fallbackTex,
-      fallbackColor: ship.fallbackColor,
-      isStandee,
-    });
-    if (hdTex && hdTex.userData.loaded) sm.uniforms.uDiffuseLoaded.value = 1.0;
-    if (pixTex && pixTex.userData.loaded) sm.uniforms.uPixelLoaded.value = 1.0;
-    if (emTex && emTex.userData.loaded) sm.uniforms.uEmissiveLoaded.value = 1.0;
-    sm.uniforms.uUsePixelTex.value = shipStyle === 'mina' ? 1.0 : 0.0;
-    materials.add(sm);
-    standeeMaterials.push(sm);
-
-    const cardGeo = new THREE.PlaneGeometry(w, h);
-    geometries.add(cardGeo);
-    const cardMesh = new THREE.Mesh(cardGeo, sm);
-    cardMesh.userData.body = ship;
-    if (isStandee) {
-      cardMesh.position.y = h * 0.5 + 0.42;
-      // 3D-подставка настольной фишки на плоскости y = 0
-      const baseDiscGeo = new THREE.CircleGeometry(1.15, 32);
-      const baseDiscMat = new THREE.MeshBasicMaterial({
-        color: 0x0b1524,
-        transparent: true,
-        opacity: 0.78,
-        side: THREE.DoubleSide,
-      });
-      const ringOutGeo = new THREE.RingGeometry(1.12, 1.24, 36);
-      const ringInGeo = new THREE.RingGeometry(0.70, 0.78, 32);
-      const ringMat = new THREE.MeshBasicMaterial({
-        color: 0x62c4ff,
-        transparent: true,
-        opacity: 0.85,
-        side: THREE.DoubleSide,
-      });
-      const pegGeo = new THREE.CylinderGeometry(0.06, 0.14, 0.52, 12);
-      const pegMat = new THREE.MeshBasicMaterial({ color: 0x7fd2ff });
-      geometries.add(baseDiscGeo, ringOutGeo, ringInGeo, pegGeo);
-      materials.add(baseDiscMat, ringMat, pegMat);
-
-      const disc = new THREE.Mesh(baseDiscGeo, baseDiscMat);
-      disc.rotation.x = -Math.PI / 2;
-      disc.userData.body = ship;
-      const ringOut = new THREE.Mesh(ringOutGeo, ringMat);
-      ringOut.rotation.x = -Math.PI / 2;
-      ringOut.position.y = 0.01;
-      const ringIn = new THREE.Mesh(ringInGeo, ringMat);
-      ringIn.rotation.x = -Math.PI / 2;
-      ringIn.position.y = 0.015;
-      const peg = new THREE.Mesh(pegGeo, pegMat);
-      peg.position.y = 0.26;
-      peg.userData.body = ship;
-      group.add(disc, ringOut, ringIn, peg);
-      pickables.push(disc, peg);
-    } else {
-      // Парящий тактический 2D-маркер + проекция на эклиптику y = 0
-      const anchorGeo = new THREE.RingGeometry(0.32, 0.44, 24);
-      const anchorMat = new THREE.MeshBasicMaterial({
-        color: 0x78d8ff,
-        transparent: true,
-        opacity: 0.68,
-        side: THREE.DoubleSide,
-        depthWrite: false,
-      });
-      const stemGeo = new THREE.BufferGeometry().setFromPoints([
-        new THREE.Vector3(0, -py, 0),
-        new THREE.Vector3(0, -h * 0.45, 0),
-      ]);
-      const stemMat = new THREE.LineBasicMaterial({
-        color: 0x67b8e8,
-        transparent: true,
-        opacity: 0.45,
-        depthWrite: false,
-      });
-      geometries.add(anchorGeo, stemGeo);
-      materials.add(anchorMat, stemMat);
-      const anchor = new THREE.Mesh(anchorGeo, anchorMat);
-      anchor.rotation.x = -Math.PI / 2;
-      anchor.position.y = -py;
-      const stem = new THREE.Line(stemGeo, stemMat);
-      group.add(anchor, stem);
-    }
-
-    group.add(cardMesh);
-    pickables.push(cardMesh);
-    shipBillboards.push({ group, cardMesh, isStandee, baseY: py, bobAmp: ship.bobAmp || 0, phase: shipRoots.length * 1.1 });
-
-    const el = document.createElement('div');
-    el.className = 'sys3d-label is-ship';
-    el.textContent = ship.name;
-    labelsLayer.appendChild(el);
-    labelItems.push({
-      body: ship,
-      group,
-      radius: isStandee ? h + 0.5 : h * 0.6,
-      el,
-      lastVis: null,
-      lastX: -9999,
-      lastY: -9999,
-    });
-  }
 
   async function loadShipModel(ship) {
     const binUrl = new URL(assetBase + ship.bin, document.baseURI);
@@ -2495,7 +2263,6 @@ export function createSystem3DView(container, systemData, options = {}) {
     group.scale.setScalar(ship.length || 4.0);
     scene.add(group);
     shipRoots.push(group);
-    ship3dRoots.push(group);
 
     for (const sub of ship.submeshes || []) {
       const geo = new THREE.BufferGeometry();
@@ -2579,11 +2346,7 @@ export function createSystem3DView(container, systemData, options = {}) {
     ship.y = ship.pos[2];
     ship.y3d = ship.pos[1] || 0;
     bodyById.set(ship.id, ship);
-    if (ship.kind === 'standee' || ship.kind === 'billboard') {
-      buildStandeeShip(ship);
-    } else {
-      shipControllers.push(loadShipModel(ship).catch(() => {}));
-    }
+    shipControllers.push(loadShipModel(ship).catch(() => {}));
   }
 
   // Плавный перелёт камеры
@@ -2631,9 +2394,6 @@ export function createSystem3DView(container, systemData, options = {}) {
     }
     const paths = new Set();
     if (b.isShip) {
-      if (b.textureHd) paths.add(b.textureHd);
-      if (b.texturePixel) paths.add(b.texturePixel);
-      if (b.textureEmissive) paths.add(b.textureEmissive);
       for (const sub of b.submeshes || []) {
         const m = sub.material || {};
         if (m.diffuse) paths.add(m.diffuse);
@@ -2657,7 +2417,7 @@ export function createSystem3DView(container, systemData, options = {}) {
     const hHalf = Math.atan(Math.tan(vHalf) * aspect);
     const minHalf = Math.min(vHalf, hHalf);
     if (b.isShip) {
-      const ty = b.kind === 'standee' ? ((b.length || 5) / (b.aspect || 3.2)) * 0.5 + 0.35 : (b.y3d || 0);
+      const ty = b.y3d || 0;
       const visualR = (b.length || 4) * 0.55;
       const dist = Math.max(2.6, visualR / (Math.sin(minHalf) * 0.52));
       const len = Math.hypot(b.x, b.y) || 1;
@@ -2922,22 +2682,12 @@ export function createSystem3DView(container, systemData, options = {}) {
     }
     controls.update();
     if (markers && viewH) markers.update(camera, viewH);
-    for (const sb of shipBillboards) {
-      if (sb.bobAmp) sb.group.position.y = sb.baseY + Math.sin(tSec * 0.9 + sb.phase) * sb.bobAmp;
-      if (sb.isStandee) {
-        const dx = camera.position.x - sb.group.position.x;
-        const dz = camera.position.z - sb.group.position.z;
-        sb.cardMesh.rotation.set(0, Math.atan2(dx, dz), 0);
-      } else {
-        sb.cardMesh.quaternion.copy(camera.quaternion);
-      }
-    }
 
     if (useBloom && bloom) {
       bloom.render(scene, camera, starMatBundle, sunRadius, systemData.bodies, {
         pixelMode: shipStyle === 'pixel' || shipStyle === 'mina',
         minaMode: shipStyle === 'mina',
-        roots: shipStyle === 'mina' ? ship3dRoots : shipRoots,
+        roots: shipRoots,
       });
     } else {
       renderer.render(scene, camera);
@@ -3041,10 +2791,6 @@ export function createSystem3DView(container, systemData, options = {}) {
     const val = shipStyle === 'mina' ? 2.0 : (shipStyle === 'pixel' ? 1.0 : 0.0);
     for (const sm of shipMaterials) {
       sm.uniforms.uPixelMode.value = val;
-    }
-    const usePixTex = shipStyle === 'mina' ? 1.0 : 0.0;
-    for (const stm of standeeMaterials) {
-      stm.uniforms.uUsePixelTex.value = usePixTex;
     }
   }
 
