@@ -25,10 +25,10 @@
     "nz": "assets/skybox/env_ldr/nz.webp"
   },
   "lighting": {
-    "starColor": "#ffe5bf",
+    "starColor": "#fff0da",
     "starIntensity": 2.5,
     "backLightColor": "#807e73",
-    "ambientColor": "#675c52",
+    "ambientColor": "#576272",
     "cubemapIntensity": 0.4
   },
   "starMaterial": {

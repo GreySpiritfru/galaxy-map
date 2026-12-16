@@ -720,10 +720,10 @@ def build_system(slug_ru: str, save_path: Path, mod_dir: Path, game_dir: Path, r
 
     # Настройки света из star_g_class.txt и star_lights.asset
     lighting = {
-        "starColor": "#ffe5bf" if star_class in ("sc_g", "pc_g_star") else "#f0e8cc",
+        "starColor": "#fff0da" if star_class in ("sc_g", "pc_g_star") else "#f0e8cc",
         "starIntensity": 2.5,
         "backLightColor": hsv_to_hex(0.15, 0.10, 0.50),
-        "ambientColor": "#675c52" if star_class in ("sc_g", "pc_g_star") else hsv_to_hex(0.55, 0.20, 0.60),
+        "ambientColor": "#576272" if star_class in ("sc_g", "pc_g_star") else hsv_to_hex(0.55, 0.20, 0.60),
         "cubemapIntensity": 0.4,
     }
 
