@@ -152,6 +152,16 @@
       color: #9ed9b6;
       font-size: 11px;
     }
+    .marker-tools { display:none; }
+    .marker-lab .hud-top, .marker-lab .sys3d-labels { display:none; }
+    .marker-lab .marker-tools {
+      position:fixed; display:flex; flex-wrap:wrap; justify-content:center;
+      gap:4px; top:calc(10px + var(--tg-content-safe-area-inset-top, env(safe-area-inset-top, 0px)));
+      left:50%; transform:translateX(-50%); width:min(340px,96vw); z-index:20;
+    }
+    .marker-tools .btn { flex:1 0 22%; padding:0 3px; min-height:48px; }
+    .marker-tools [data-marker] { flex-basis:30%; }
+    .marker-tools .active { color:white; border-color:#cddced; background:#344864; }
   </style>
 </head>
 <body>
@@ -162,6 +172,7 @@
   <div class="hud-top">
     <div class="hud-box hud-stats" id="statsBox">Загрузка 3D...</div>
     <div class="hud-box">
+      <button class="btn" id="btnMarkers">Маркеры</button>
       <button class="btn" id="btnReset" title="Вернуть обзорный ракурс камеры">Сброс</button>
       <button class="btn" id="btnSvg" title="Вид сверху + наложение схемы SVG для сверки координат">Сверка SVG</button>
       <span style="color:#8da2bf;font-size:11px;margin-left:2px" title="Потолок чёткости рендера (DPR)">DPR:</span>
@@ -182,6 +193,15 @@
     </div>
   </div>
 
+  <div class="marker-tools">
+    <button class="btn active" data-marker="stand" aria-pressed="true">Стенд</button>
+    <button class="btn" data-marker="flag" aria-pressed="false">Вымпел</button>
+    <button class="btn" data-marker="target" aria-pressed="false">Прицел</button>
+    <button class="btn" data-angle="near">Вблизи</button>
+    <button class="btn" data-angle="far">Издали</button>
+    <button class="btn" data-angle="top">Сверху</button>
+    <button class="btn" id="btnShips">Корабли</button>
+  </div>
   <div class="card" id="bodyCard">
     <div class="card-head">
       <div class="card-title" id="cardTitle">Объект</div>
@@ -191,7 +211,33 @@
   </div>
 
   <script type="module">
-    import { createSystem3DView } from './sys3d-view.js?v=16';
+    import { createSystem3DView } from './sys3d-view.js?v=17';
+    const markers = new URLSearchParams(location.search).has('markers');
+    document.body.classList.toggle('marker-lab', markers);
+    function toggleMarkers(enable) {
+      const params = new URLSearchParams(location.search);
+      if (enable) params.set('markers', '1');
+      else params.delete('markers');
+      location.search = params.toString();
+    }
+    document.getElementById('btnMarkers').onclick = () => toggleMarkers(true);
+    document.getElementById('btnShips').onclick = () => toggleMarkers(false);
+    for (const btn of document.querySelectorAll('[data-marker]')) {
+      btn.onclick = () => {
+        if (!view) return;
+        view.setMarkerStyle(btn.dataset.marker);
+        for (const b of document.querySelectorAll('[data-marker]')) {
+          b.classList.toggle('active', b === btn);
+          b.setAttribute('aria-pressed', String(b === btn));
+        }
+      };
+    }
+    for (const btn of document.querySelectorAll('[data-angle]')) {
+      btn.onclick = () => {
+        card.classList.remove('open');
+        view?.markerView(btn.dataset.angle);
+      };
+    }
 
     if (window.Telegram && window.Telegram.WebApp) {
       const tg = Telegram.WebApp;
@@ -225,7 +271,9 @@
 
     function showCard(b) {
       cardTitle.textContent = b.name;
-      if (b.isShip) {
+      if (b.marker) {
+        cardMeta.textContent = b.note;
+      } else if (b.isShip) {
         const triTxt = b.triangles ? ` · Треуг.: ${b.triangles}` : ' · Тип: 2D-спрайт';
         cardMeta.textContent = `${b.role} · Источник: ${b.sourceMod} · Усл. длина: ${b.length}${triTxt}. ${b.note}`;
       } else {
@@ -239,8 +287,8 @@
     async function boot() {
       const t0 = performance.now();
       const [sysResp, shipsResp] = await Promise.all([
-        fetch('./data/sol.json?v=16', { cache: 'no-cache' }),
-        fetch('./data/ships.json?v=16', { cache: 'no-cache' }),
+        fetch('./data/sol.json?v=17', { cache: 'no-cache' }),
+        fetch('./data/ships.json?v=17', { cache: 'no-cache' }),
       ]);
       systemData = await sysResp.json();
       if (shipsResp.ok) {
@@ -248,6 +296,7 @@
         shipsData = Array.isArray(sd.ships) ? sd.ships : [];
       }
       view = createSystem3DView(stage, systemData, {
+        markers,
         dprCap,
         ships: shipsData,
         shipStyle,
@@ -283,7 +332,7 @@
         const memAfter = view.dispose();
         maxLeakGeo = Math.max(maxLeakGeo, memAfter ? memAfter.geometries : -1);
         maxLeakTex = Math.max(maxLeakTex, memAfter ? memAfter.textures : -1);
-        view = createSystem3DView(stage, systemData, { dprCap, ships: shipsData, shipStyle, onSelect: showCard });
+        view = createSystem3DView(stage, systemData, { markers, dprCap, ships: shipsData, shipStyle, onSelect: showCard });
         await new Promise((r) => requestAnimationFrame(r));
       }
       const msg = `10× OK (after dispose max geo=${maxLeakGeo}, tex=${maxLeakTex})`;

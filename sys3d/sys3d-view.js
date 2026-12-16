@@ -1,5 +1,6 @@
 import * as THREE from '../js/vendor/three/three.module.min.js?v=1';
 import { OrbitControls } from '../js/vendor/three/OrbitControls.js?v=1';
+import { createMarkers } from './markers.js?v=17';
 
 const DEFAULT_CAM_POS = [0, 310, 410];
 const ORBIT_SEGMENTS = 128;
@@ -2040,6 +2041,7 @@ export function createSystem3DView(container, systemData, options = {}) {
   scene.add(new THREE.Points(starfield.geo, starfield.mat));
 
   const pickables = [];
+  const markers = options.markers ? createMarkers(scene, textures, pickables) : null;
   const animated = [];
   const starShaders = [];
   const flareSprites = [];
@@ -2603,7 +2605,17 @@ export function createSystem3DView(container, systemData, options = {}) {
     return [DEFAULT_CAM_POS[0], DEFAULT_CAM_POS[1] * k, DEFAULT_CAM_POS[2] * k];
   }
 
+  function markerView(angle = 'near') {
+    const framing = 1 / Math.min(1, camera.aspect);
+    const dist = angle === 'far'
+      ? Math.max(32 * framing, 2.35 * viewH * camera.projectionMatrix.elements[5] / (2 * 40))
+      : 14 * framing;
+    const pitch = angle === 'top' ? 1.565 : .38;
+    setCameraView([26, .8 + dist*Math.sin(pitch), 44 + dist*Math.cos(pitch)], [26,.8,44]);
+  }
+
   function resetView() {
+    if (markers) return markerView();
     flyTo(defaultCamPos(), [0, 0, 0], 520);
   }
 
@@ -2613,6 +2625,10 @@ export function createSystem3DView(container, systemData, options = {}) {
   function focusBody(idOrBody, backlit = false) {
     const b = typeof idOrBody === 'object' ? idOrBody : bodyById.get(idOrBody);
     if (!b || disposed) return;
+    if (b.marker) {
+      flyTo([b.x, 4, b.y + 7], [b.x, 1, b.y], 420);
+      return;
+    }
     const paths = new Set();
     if (b.isShip) {
       if (b.textureHd) paths.add(b.textureHd);
@@ -2782,6 +2798,7 @@ export function createSystem3DView(container, systemData, options = {}) {
     if (!hasInitialFrame) {
       hasInitialFrame = true;
       camera.position.set(...defaultCamPos());
+      if (markers) markerView();
       controls.update();
     }
   }
@@ -2900,6 +2917,8 @@ export function createSystem3DView(container, systemData, options = {}) {
       if (sa.spinY) sa.group.rotation.y += sa.spinY * dt;
       if (sa.bobAmp) sa.group.position.y = sa.baseY + Math.sin(tSec * 0.9 + sa.phase) * sa.bobAmp;
     }
+    controls.update();
+    if (markers && viewH) markers.update(camera, viewH);
     for (const sb of shipBillboards) {
       if (sb.bobAmp) sb.group.position.y = sb.baseY + Math.sin(tSec * 0.9 + sb.phase) * sb.bobAmp;
       if (sb.isStandee) {
@@ -2911,7 +2930,6 @@ export function createSystem3DView(container, systemData, options = {}) {
       }
     }
 
-    controls.update();
     if (useBloom && bloom) {
       bloom.render(scene, camera, starMatBundle, sunRadius, systemData.bodies, {
         pixelMode: shipStyle === 'pixel' || shipStyle === 'mina',
@@ -3086,6 +3104,8 @@ export function createSystem3DView(container, systemData, options = {}) {
     focusBody,
     setTopDownView,
     setCameraView,
+    markerView,
+    setMarkerStyle: mode => markers?.setStyle(mode),
     setDprCap,
     setShipStyle,
     getShipStyle: () => shipStyle,
