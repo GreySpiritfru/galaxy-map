@@ -363,6 +363,177 @@ function createPlanetMaterial(opts) {
   });
 }
 
+/**
+ * Шейдер кораблей Stellaris (PdxMeshShip): TBN из нормалей и тангентов,
+ * свет звезды, металлические блики, IBL-отражения, маска цвета империи,
+ * HDR-эмиссив в B-канале нормальки и квантование uPixelMode для полу-3D.
+ */
+function createShipMaterial(opts) {
+  const lighting = opts.lighting || {};
+  const fallbackTex = opts.fallbackTex;
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uDiffuse: { value: opts.diffuse || fallbackTex },
+      uNormal: { value: opts.normal || fallbackTex },
+      uSpec: { value: opts.specular || fallbackTex },
+      uEnvMap: { value: opts.envMap || null },
+      uFallbackColor: { value: new THREE.Color(opts.fallbackColor || '#78889a') },
+      uEmpireColor: { value: new THREE.Color(opts.empireColor || '#4da8ff') },
+      uEmissiveColor: { value: new THREE.Color(opts.emissiveColor || '#78d4ff') },
+      uEmissiveBoost: { value: opts.emissiveBoost ?? 2.2 },
+      uDiffuseLoaded: { value: opts.diffuse ? 0.0 : 1.0 },
+      uNormalLoaded: { value: 0.0 },
+      uSpecLoaded: { value: 0.0 },
+      uHasNormal: { value: opts.normal ? 1.0 : 0.0 },
+      uHasSpec: { value: opts.specular ? 1.0 : 0.0 },
+      uHasEnv: { value: opts.envMap ? 1.0 : 0.0 },
+      uPixelMode: { value: 0.0 },
+      uStarPos: { value: new THREE.Vector3(0, 0, 0) },
+      uStarColor: { value: new THREE.Color(lighting.starColor || '#fff0da') },
+      uStarIntensity: { value: lighting.starIntensity ?? 2.5 },
+      uBackLightColor: { value: new THREE.Color(lighting.backLightColor || '#807e73') },
+      uAmbientColor: { value: new THREE.Color(lighting.ambientColor || '#576272') },
+      uCubemapIntensity: { value: lighting.cubemapIntensity ?? 0.45 },
+    },
+    vertexShader: `
+      attribute vec4 tangent;
+      varying vec2 vUv;
+      varying vec3 vWorldPos;
+      varying vec3 vWorldN;
+      varying vec3 vWorldT;
+      varying vec3 vWorldB;
+      void main() {
+        vUv = uv;
+        mat3 m3 = mat3(modelMatrix);
+        vWorldN = normalize(m3 * normalize(normal));
+        vWorldT = normalize(m3 * normalize(tangent.xyz));
+        vWorldB = normalize(cross(vWorldN, vWorldT)) * (tangent.w < 0.0 ? -1.0 : 1.0);
+        vec4 wPos = modelMatrix * vec4(position, 1.0);
+        vWorldPos = wPos.xyz;
+        gl_Position = projectionMatrix * viewMatrix * wPos;
+      }
+    `,
+    fragmentShader: `
+      precision highp float;
+      uniform sampler2D uDiffuse;
+      uniform sampler2D uNormal;
+      uniform sampler2D uSpec;
+      uniform samplerCube uEnvMap;
+      uniform vec3 uFallbackColor;
+      uniform vec3 uEmpireColor;
+      uniform vec3 uEmissiveColor;
+      uniform float uEmissiveBoost;
+      uniform float uDiffuseLoaded;
+      uniform float uNormalLoaded;
+      uniform float uSpecLoaded;
+      uniform float uHasNormal;
+      uniform float uHasSpec;
+      uniform float uHasEnv;
+      uniform float uPixelMode;
+      uniform vec3 uStarPos;
+      uniform vec3 uStarColor;
+      uniform float uStarIntensity;
+      uniform vec3 uBackLightColor;
+      uniform vec3 uAmbientColor;
+      uniform float uCubemapIntensity;
+
+      varying vec2 vUv;
+      varying vec3 vWorldPos;
+      varying vec3 vWorldN;
+      varying vec3 vWorldT;
+      varying vec3 vWorldB;
+
+      vec3 fresnelSchlick(vec3 f0, float cosTheta) {
+        return f0 + (1.0 - f0) * pow(clamp(1.0 - cosTheta, 0.0, 1.0), 5.0);
+      }
+
+      void main() {
+        vec3 geomN = normalize(vWorldN);
+        vec3 L = normalize(uStarPos - vWorldPos);
+        vec3 V = normalize(cameraPosition - vWorldPos);
+
+        vec3 texCol = uFallbackColor;
+        float empireMask = 0.0;
+        if (uDiffuseLoaded > 0.001) {
+          vec4 d = texture2D(uDiffuse, vUv);
+          texCol = d.rgb;
+          empireMask = clamp(1.0 - d.a, 0.0, 1.0);
+        }
+        vec3 albedo = mix(uFallbackColor, texCol, clamp(uDiffuseLoaded, 0.0, 1.0));
+        albedo = mix(albedo, albedo * uEmpireColor * 1.4, empireMask * 0.75);
+
+        vec3 N = geomN;
+        float emissiveMask = 0.0;
+        if (uHasNormal > 0.5 && uNormalLoaded > 0.5) {
+          vec3 nTex = texture2D(uNormal, vUv).rgb;
+          vec2 xy = nTex.rg * 2.0 - 1.0;
+          float z = sqrt(max(0.0, 1.0 - dot(xy, xy)));
+          vec3 nLocal = normalize(vec3(xy * 1.15, max(0.08, z)));
+          N = normalize(normalize(vWorldT) * nLocal.x + normalize(vWorldB) * nLocal.y + geomN * nLocal.z);
+          emissiveMask = smoothstep(0.08, 0.85, nTex.b);
+        }
+
+        float specRemap = 0.06;
+        float metal = 0.35;
+        float gloss = 0.42;
+        if (uHasSpec > 0.5 && uSpecLoaded > 0.5) {
+          vec4 s = texture2D(uSpec, vUv);
+          specRemap = max(0.03, s.g * s.g * 0.48);
+          metal = clamp(1.0 - (1.0 - s.b) * (1.0 - s.b), 0.1, 0.88);
+          gloss = clamp(s.a, 0.12, 0.94);
+        }
+        float nonLinGloss = exp2(8.5 * gloss);
+
+        float NdotL = max(dot(N, L), 0.0);
+        float wrapL = clamp((dot(N, L) + 0.18) / 1.18, 0.0, 1.0);
+        if (uPixelMode > 0.5) {
+          wrapL = floor(wrapL * 4.0 + 0.35) / 4.0;
+        }
+
+        vec3 H = normalize(L + V);
+        float NdotH = max(dot(N, H), 0.0);
+        float VdotH = max(dot(V, H), 0.0);
+        vec3 f0 = mix(vec3(specRemap), albedo, metal);
+        vec3 F = fresnelSchlick(f0, VdotH);
+        float normFactor = min((nonLinGloss + 2.0) / 8.0, 5.0);
+
+        vec3 sunLight = uStarColor * uStarIntensity * 0.86;
+        vec3 directDiff = (1.0 - metal * 0.72) * wrapL * sunLight;
+        float specPow = pow(NdotH, nonLinGloss);
+        if (uPixelMode > 0.5) {
+          specPow = step(0.45, specPow) * 0.95;
+        }
+        vec3 directSpec = F * specPow * normFactor * max(NdotL, 0.12) * sunLight;
+
+        float backLit = max(dot(N, -L), 0.0);
+        vec3 backDiff = uBackLightColor * backLit * 0.18;
+        vec3 ambDiff = uAmbientColor * (uPixelMode > 0.5 ? 0.30 : 0.22);
+
+        vec3 color = (directDiff + backDiff + ambDiff) * albedo + directSpec;
+
+        if (uHasEnv > 0.5) {
+          vec3 R = reflect(-V, N);
+          vec3 envCol = textureCube(uEnvMap, R).rgb;
+          float NdotV = max(dot(N, V), 0.0);
+          vec3 fresEnv = fresnelSchlick(f0, NdotV) * (0.28 + 0.72 * gloss);
+          color += envCol * fresEnv * uCubemapIntensity * (0.45 + 0.55 * wrapL);
+        }
+
+        float rim = pow(1.0 - max(dot(geomN, V), 0.0), uPixelMode > 0.5 ? 2.2 : 2.8);
+        vec3 rimTint = mix(vec3(0.28, 0.38, 0.52), uStarColor, smoothstep(0.0, 0.5, NdotL));
+        color += rimTint * rim * (uPixelMode > 0.5 ? 0.42 : 0.26);
+
+        if (emissiveMask > 0.01) {
+          vec3 emBase = mix(uEmissiveColor, texCol * 1.4 + uEmissiveColor * 0.5, 0.45);
+          color += emBase * emissiveMask * uEmissiveBoost * (uPixelMode > 0.5 ? 1.35 : 1.0);
+        }
+
+        gl_FragColor = vec4(max(color, vec3(0.0)), 1.0);
+      }
+    `,
+  });
+}
+
 function createCloudShadowMaterial(shadowTex, opacity) {
   return new THREE.ShaderMaterial({
     uniforms: {
@@ -1086,6 +1257,16 @@ function createBloomPipeline(renderer, opts = {}) {
   const rtHalfB = new THREE.WebGLRenderTarget(1, 1, rtOpts);
   const rtQuarterA = new THREE.WebGLRenderTarget(1, 1, rtOpts);
   const rtQuarterB = new THREE.WebGLRenderTarget(1, 1, rtOpts);
+  const pixelScale = opts.isMobile ? 3.0 : 3.5;
+  const rtShips = new THREE.WebGLRenderTarget(1, 1, {
+    type: THREE.HalfFloatType,
+    minFilter: THREE.NearestFilter,
+    magFilter: THREE.NearestFilter,
+    format: THREE.RGBAFormat,
+    depthBuffer: true,
+    stencilBuffer: false,
+  });
+  const depthOnlyMat = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: true });
 
   const fsScene = new THREE.Scene();
   const fsCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
@@ -1263,6 +1444,42 @@ function createBloomPipeline(renderer, opts = {}) {
     depthWrite: false,
   });
 
+  const shipPixelCompMat = new THREE.ShaderMaterial({
+    uniforms: {
+      tShips: { value: rtShips.texture },
+      uTexel: { value: new THREE.Vector2(1, 1) },
+    },
+    vertexShader: quadVert,
+    fragmentShader: `
+      precision highp float;
+      uniform sampler2D tShips;
+      uniform vec2 uTexel;
+      varying vec2 vUv;
+      void main() {
+        vec4 s = texture2D(tShips, vUv);
+        if (s.a > 0.01) {
+          gl_FragColor = vec4(s.rgb, 1.0);
+          return;
+        }
+        float nAlpha = max(
+          max(texture2D(tShips, vUv + vec2(uTexel.x, 0.0)).a,
+              texture2D(tShips, vUv - vec2(uTexel.x, 0.0)).a),
+          max(texture2D(tShips, vUv + vec2(0.0, uTexel.y)).a,
+              texture2D(tShips, vUv - vec2(0.0, uTexel.y)).a)
+        );
+        if (nAlpha > 0.5) {
+          gl_FragColor = vec4(0.02, 0.03, 0.06, 0.88);
+          return;
+        }
+        discard;
+      }
+    `,
+    transparent: true,
+    blending: THREE.NormalBlending,
+    depthTest: false,
+    depthWrite: false,
+  });
+
   const fsMesh = new THREE.Mesh(fsGeo, brightMat);
   fsScene.add(fsMesh);
 
@@ -1270,6 +1487,8 @@ function createBloomPipeline(renderer, opts = {}) {
   let halfH = 1;
   let quarterW = 1;
   let quarterH = 1;
+  let shipW = 1;
+  let shipH = 1;
 
   function resize(rw, rh) {
     const w = Math.max(2, Math.floor(rw));
@@ -1278,19 +1497,81 @@ function createBloomPipeline(renderer, opts = {}) {
     halfH = Math.max(1, Math.floor(h / 2));
     quarterW = Math.max(1, Math.floor(w / 4));
     quarterH = Math.max(1, Math.floor(h / 4));
+    shipW = Math.max(2, Math.floor(w / pixelScale));
+    shipH = Math.max(2, Math.floor(h / pixelScale));
     rtScene.setSize(w, h);
     rtHalfA.setSize(halfW, halfH);
     rtHalfB.setSize(halfW, halfH);
     rtQuarterA.setSize(quarterW, quarterH);
     rtQuarterB.setSize(quarterW, quarterH);
+    rtShips.setSize(shipW, shipH);
+    shipPixelCompMat.uniforms.uTexel.value.set(1 / shipW, 1 / shipH);
   }
 
   const sunView = new THREE.Vector3();
   const blocker = new THREE.Vector3();
-  function render(scene, camera, star, sunRadius, bodies) {
+  function render(scene, camera, star, sunRadius, bodies, shipPass = null) {
+    const usePixelShips = !!(shipPass && shipPass.pixelMode && shipPass.roots.length);
+    if (usePixelShips) {
+      for (const sr of shipPass.roots) sr.visible = false;
+    }
+
     renderer.setRenderTarget(rtScene);
     renderer.clear();
     renderer.render(scene, camera);
+
+    if (usePixelShips) {
+      // 1. Записываем глубину планет и звезды в rtShips, скрыв прозрачные слои и фон
+      const hiddenOpaque = [];
+      scene.traverse((obj) => {
+        if ((obj.isMesh || obj.isSprite || obj.isPoints) && obj.visible) {
+          const mat = Array.isArray(obj.material) ? obj.material[0] : obj.material;
+          if (mat && (mat.transparent || mat.depthWrite === false)) {
+            obj.visible = false;
+            hiddenOpaque.push(obj);
+          }
+        }
+      });
+      const prevBg = scene.background;
+      const prevClearCol = renderer.getClearColor(new THREE.Color());
+      const prevClearAlpha = renderer.getClearAlpha();
+      scene.background = null;
+      scene.overrideMaterial = depthOnlyMat;
+      renderer.setRenderTarget(rtShips);
+      renderer.setClearColor(0x000000, 0.0);
+      renderer.clear(true, true, false);
+      renderer.render(scene, camera);
+      scene.overrideMaterial = null;
+      for (const obj of hiddenOpaque) obj.visible = true;
+
+      // 2. Рендерим корабли поверх depth-буфера планет в низком разрешении (без фона!)
+      const hiddenWorld = [];
+      scene.traverse((obj) => {
+        if ((obj.isMesh || obj.isSprite || obj.isPoints || obj.isLine) && obj.visible) {
+          obj.visible = false;
+          hiddenWorld.push(obj);
+        }
+      });
+      for (const sr of shipPass.roots) {
+        sr.visible = true;
+        sr.traverse((ch) => { ch.visible = true; });
+      }
+      const prevAutoClear = renderer.autoClear;
+      renderer.autoClear = false;
+      renderer.render(scene, camera);
+      renderer.autoClear = prevAutoClear;
+      scene.background = prevBg;
+      renderer.setClearColor(prevClearCol, prevClearAlpha);
+      for (const obj of hiddenWorld) obj.visible = true;
+
+      // 3. Композитим пиксельные корабли с контуром обратно в rtScene (до HDR Bloom)
+      fsMesh.material = shipPixelCompMat;
+      renderer.setRenderTarget(rtScene);
+      const ac2 = renderer.autoClear;
+      renderer.autoClear = false;
+      renderer.render(fsScene, fsCam);
+      renderer.autoClear = ac2;
+    }
 
     // 1. Bright-pass -> HalfA
     fsMesh.material = brightMat;
@@ -1375,11 +1656,14 @@ function createBloomPipeline(renderer, opts = {}) {
     rtHalfB.dispose();
     rtQuarterA.dispose();
     rtQuarterB.dispose();
+    rtShips.dispose();
     fsGeo.dispose();
     brightMat.dispose();
     blurMat.dispose();
     lensMat.dispose();
     compositeMat.dispose();
+    shipPixelCompMat.dispose();
+    depthOnlyMat.dispose();
   }
 
   return { resize, render, dispose };
@@ -1626,6 +1910,11 @@ export function createSystem3DView(container, systemData, options = {}) {
   const instancedBelts = [];
   const labelItems = [];
   const orbitCache = new Set();
+  const shipRoots = [];
+  const shipMaterials = [];
+  const shipAnimated = [];
+  let shipStyle = options.shipStyle === 'pixel' ? 'pixel' : 'pbr';
+  const shipControllers = [];
 
   // Объёмные 3D-пояса астероидов (InstancedMesh, 1 draw call на пояс)
   const belts = systemData.belts || [];
@@ -1890,6 +2179,109 @@ export function createSystem3DView(container, systemData, options = {}) {
     labelItems.push({ body: b, group, radius: r, el, lastVis: null, lastX: -9999, lastY: -9999 });
   }
 
+  // Загрузка и размещение 3D-кораблей и гигаструктур из sys3d/data/ships.json
+  const shipsList = Array.isArray(options.ships) ? options.ships : [];
+  async function loadShipModel(ship) {
+    const binUrl = new URL(assetBase + ship.bin, document.baseURI);
+    if (version) binUrl.searchParams.set('v', version);
+    const resp = await fetch(binUrl.href, { cache: 'no-cache' });
+    if (!resp.ok || disposed) return;
+    const buf = await resp.arrayBuffer();
+    if (disposed) return;
+
+    const group = new THREE.Group();
+    const px = ship.pos[0];
+    const py = ship.pos[1] || 0;
+    const pz = ship.pos[2];
+    group.position.set(px, py, pz);
+    group.rotation.y = ship.rotY || 0;
+    group.scale.setScalar(ship.length || 4.0);
+    scene.add(group);
+    shipRoots.push(group);
+
+    for (const sub of ship.submeshes || []) {
+      const geo = new THREE.BufferGeometry();
+      const posArr = new Float32Array(buf, sub.posOffset, sub.vertexCount * 3);
+      const normArr = new Float32Array(buf, sub.normOffset, sub.vertexCount * 3);
+      const tangArr = new Float32Array(buf, sub.tangOffset, sub.vertexCount * 4);
+      const uvArr = new Float32Array(buf, sub.uvOffset, sub.vertexCount * 2);
+      const idxArr = new Uint32Array(buf, sub.idxOffset, sub.indexCount);
+      geo.setAttribute('position', new THREE.BufferAttribute(posArr, 3));
+      geo.setAttribute('normal', new THREE.BufferAttribute(normArr, 3));
+      geo.setAttribute('tangent', new THREE.BufferAttribute(tangArr, 4));
+      geo.setAttribute('uv', new THREE.BufferAttribute(uvArr, 2));
+      geo.setIndex(new THREE.BufferAttribute(idxArr, 1));
+      geometries.add(geo);
+
+      let sm = null;
+      const matCfg = sub.material || {};
+      const diffTex = matCfg.diffuse ? loadCachedTexture(matCfg.diffuse, true, false, () => {
+        if (sm) fadeItems.push({ uniform: sm.uniforms.uDiffuseLoaded, start: performance.now() });
+      }, 1) : null;
+      const normTex = matCfg.normal ? loadCachedTexture(matCfg.normal, false, false, () => {
+        if (sm) sm.uniforms.uNormalLoaded.value = 1.0;
+      }, 1) : null;
+      const specTex = matCfg.specular ? loadCachedTexture(matCfg.specular, false, false, () => {
+        if (sm) sm.uniforms.uSpecLoaded.value = 1.0;
+      }, 1) : null;
+
+      sm = createShipMaterial({
+        diffuse: diffTex,
+        normal: normTex,
+        specular: specTex,
+        envMap: envMapTex,
+        lighting: lightingCfg,
+        fallbackTex,
+        fallbackColor: ship.fallbackColor,
+        empireColor: ship.empireColor,
+        emissiveColor: ship.emissiveColor,
+        emissiveBoost: ship.emissiveBoost,
+      });
+      if (diffTex && diffTex.userData.loaded) sm.uniforms.uDiffuseLoaded.value = 1.0;
+      if (normTex && normTex.userData.loaded) sm.uniforms.uNormalLoaded.value = 1.0;
+      if (specTex && specTex.userData.loaded) sm.uniforms.uSpecLoaded.value = 1.0;
+      sm.uniforms.uPixelMode.value = shipStyle === 'pixel' ? 1.0 : 0.0;
+      materials.add(sm);
+      shipMaterials.push(sm);
+
+      const mesh = new THREE.Mesh(geo, sm);
+      mesh.userData.body = ship;
+      group.add(mesh);
+      pickables.push(mesh);
+    }
+
+    shipAnimated.push({
+      group,
+      baseY: py,
+      spinY: ship.spinY || 0,
+      bobAmp: ship.bobAmp || 0,
+      phase: shipRoots.length * 1.4,
+    });
+
+    const el = document.createElement('div');
+    el.className = 'sys3d-label is-ship';
+    el.textContent = ship.name;
+    labelsLayer.appendChild(el);
+    labelItems.push({
+      body: ship,
+      group,
+      radius: (ship.length || 4) * 0.38,
+      el,
+      lastVis: null,
+      lastX: -9999,
+      lastY: -9999,
+    });
+    prioritize();
+  }
+
+  for (const ship of shipsList) {
+    ship.x = ship.pos[0];
+    ship.y = ship.pos[2];
+    ship.y3d = ship.pos[1] || 0;
+    bodyById.set(ship.id, ship);
+    shipControllers.push(loadShipModel(ship).catch(() => {}));
+  }
+
   // Плавный перелёт камеры
   let tween = null;
   function flyTo(camPos, targetPos, durationMs = 520) {
@@ -1920,22 +2312,47 @@ export function createSystem3DView(container, systemData, options = {}) {
     const b = typeof idOrBody === 'object' ? idOrBody : bodyById.get(idOrBody);
     if (!b || disposed) return;
     const paths = new Set();
-    for (const body of bodyById.values()) {
-      if (body === b || body.moonOf === b.id || body.id === b.moonOf) {
-        paths.add(body.texture);
-        if (body === b) {
-          for (const path of [b.normalMap, b.specularMap, b.nightLights, b.ringTexture,
-            b.clouds?.map, b.clouds?.normalMap, b.clouds?.shadowMap]) paths.add(path);
+    if (b.isShip) {
+      for (const sub of b.submeshes || []) {
+        const m = sub.material || {};
+        if (m.diffuse) paths.add(m.diffuse);
+        if (m.normal) paths.add(m.normal);
+        if (m.specular) paths.add(m.specular);
+      }
+    } else {
+      for (const body of bodyById.values()) {
+        if (body === b || body.moonOf === b.id || body.id === b.moonOf) {
+          paths.add(body.texture);
+          if (body === b) {
+            for (const path of [b.normalMap, b.specularMap, b.nightLights, b.ringTexture,
+              b.clouds?.map, b.clouds?.normalMap, b.clouds?.shadowMap]) paths.add(path);
+          }
         }
       }
     }
     prioritize(paths);
-    const r = bodyRadius(b);
-    const visualR = b.hasRing ? r * 2.7 : r;
     const vHalf = THREE.MathUtils.degToRad(camera.fov * 0.5);
     const aspect = viewW > 0 && viewH > 0 ? viewW / viewH : 1.6;
     const hHalf = Math.atan(Math.tan(vHalf) * aspect);
     const minHalf = Math.min(vHalf, hHalf);
+    if (b.isShip) {
+      const ty = b.y3d || 0;
+      const visualR = (b.length || 4) * 0.55;
+      const dist = Math.max(2.6, visualR / (Math.sin(minHalf) * 0.52));
+      const len = Math.hypot(b.x, b.y) || 1;
+      const ux = b.x / len;
+      const uz = b.y / len;
+      const px = -uz;
+      const pz = ux;
+      flyTo(
+        [b.x + (-ux * 0.52 + px * 0.78) * dist, ty + dist * 0.34, b.y + (-uz * 0.52 + pz * 0.78) * dist],
+        [b.x, ty, b.y],
+        540
+      );
+      return;
+    }
+    const r = bodyRadius(b);
+    const visualR = b.hasRing ? r * 2.7 : r;
     const fill = b.hasRing ? 0.72 : (b.isStar ? 0.48 : 0.54);
     const dist = Math.max(7.5, visualR / (Math.sin(minHalf) * fill));
     if (b.x !== 0 || b.y !== 0) {
@@ -2174,10 +2591,17 @@ export function createSystem3DView(container, systemData, options = {}) {
     for (const a of animated) {
       a.mesh.rotation.y += a.speed * dt;
     }
+    for (const sa of shipAnimated) {
+      if (sa.spinY) sa.group.rotation.y += sa.spinY * dt;
+      if (sa.bobAmp) sa.group.position.y = sa.baseY + Math.sin(tSec * 0.9 + sa.phase) * sa.bobAmp;
+    }
 
     controls.update();
     if (useBloom && bloom) {
-      bloom.render(scene, camera, starMatBundle, sunRadius, systemData.bodies);
+      bloom.render(scene, camera, starMatBundle, sunRadius, systemData.bodies, {
+        pixelMode: shipStyle === 'pixel',
+        roots: shipRoots,
+      });
     } else {
       renderer.render(scene, camera);
     }
@@ -2246,6 +2670,8 @@ export function createSystem3DView(container, systemData, options = {}) {
       retries,
       missingDiffuse: pickables.filter(m => !m.userData.body.isStar &&
         m.material.uniforms.uDiffuseLoaded.value < 1).map(m => m.userData.body.id),
+      shipsLoaded: shipRoots.length,
+      shipStyle,
       dpr: renderer.getPixelRatio(),
       bloom: useBloom,
     };
@@ -2270,6 +2696,14 @@ export function createSystem3DView(container, systemData, options = {}) {
     camera.position.set(camPos[0], camPos[1], camPos[2]);
     controls.target.set(targetPos[0], targetPos[1], targetPos[2]);
     controls.update();
+  }
+
+  function setShipStyle(mode) {
+    shipStyle = mode === 'pixel' ? 'pixel' : 'pbr';
+    const val = shipStyle === 'pixel' ? 1.0 : 0.0;
+    for (const sm of shipMaterials) {
+      sm.uniforms.uPixelMode.value = val;
+    }
   }
 
   function dispose() {
@@ -2332,6 +2766,8 @@ export function createSystem3DView(container, systemData, options = {}) {
     setTopDownView,
     setCameraView,
     setDprCap,
+    setShipStyle,
+    getShipStyle: () => shipStyle,
     setPaused(v) {
       paused = !!v;
       if (paused && rafId) {

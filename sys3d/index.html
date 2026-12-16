@@ -47,6 +47,11 @@
       color: #9cb4d4;
       font-size: 10px;
     }
+    .sys3d-label.is-ship {
+      color: #8ce8ff;
+      font-weight: 600;
+      font-size: 11px;
+    }
     #svgRef {
       position: absolute;
       inset: 0;
@@ -162,6 +167,13 @@
       <span style="color:#8da2bf;font-size:11px;margin-left:2px" title="Потолок чёткости рендера (DPR)">DPR:</span>
       <button class="btn active" data-dpr="1.5" title="Потолок DPR 1.5 (баланс чёткости и FPS)">1.5</button>
       <button class="btn" data-dpr="2" title="Потолок DPR 2.0 (максимальная чёткость)">2.0</button>
+      <span style="color:#8da2bf;font-size:11px;margin-left:2px" title="Режим отрисовки кораблей">Корабли:</span>
+      <button class="btn active" data-ship-style="pbr" title="Честный 3D PBR + Bloom">3D</button>
+      <button class="btn" data-ship-style="pixel" title="Стилизация под полу-3D / пиксели">Пиксели</button>
+      <button class="btn" data-focus="ship_phenom">Феном</button>
+      <button class="btn" data-focus="ship_cruiser">Крейсер</button>
+      <button class="btn" data-focus="ship_station">Цитадель</button>
+      <button class="btn" data-focus="ship_mega">Гигаструктура</button>
       <span id="testLog"></span>
     </div>
   </div>
@@ -175,7 +187,7 @@
   </div>
 
   <script type="module">
-    import { createSystem3DView } from './sys3d-view.js?v=11';
+    import { createSystem3DView } from './sys3d-view.js?v=12';
 
     if (window.Telegram && window.Telegram.WebApp) {
       const tg = Telegram.WebApp;
@@ -201,13 +213,19 @@
     const testLog = document.getElementById('testLog');
 
     let systemData = null;
+    let shipsData = [];
     let view = null;
     let dprCap = 1.5;
+    let shipStyle = 'pbr';
     let loadMs = 0;
 
     function showCard(b) {
       cardTitle.textContent = b.name;
-      cardMeta.textContent = `Класс: ${b.planetClass} · Размер: ${b.size} · Орбита: ${b.orbit} · Координаты: (${b.x}, ${b.y})`;
+      if (b.isShip) {
+        cardMeta.textContent = `${b.role} · Модель: ${b.sourceMod} · Усл. длина: ${b.length} · Треуг.: ${b.triangles}. ${b.note}`;
+      } else {
+        cardMeta.textContent = `Класс: ${b.planetClass} · Размер: ${b.size} · Орбита: ${b.orbit} · Координаты: (${b.x}, ${b.y})`;
+      }
       card.classList.add('open');
     }
 
@@ -215,10 +233,19 @@
 
     async function boot() {
       const t0 = performance.now();
-      const resp = await fetch('./data/sol.json?v=11', { cache: 'no-cache' });
-      systemData = await resp.json();
+      const [sysResp, shipsResp] = await Promise.all([
+        fetch('./data/sol.json?v=12', { cache: 'no-cache' }),
+        fetch('./data/ships.json?v=12', { cache: 'no-cache' }),
+      ]);
+      systemData = await sysResp.json();
+      if (shipsResp.ok) {
+        const sd = await shipsResp.json();
+        shipsData = Array.isArray(sd.ships) ? sd.ships : [];
+      }
       view = createSystem3DView(stage, systemData, {
         dprCap,
+        ships: shipsData,
+        shipStyle,
         onSelect: showCard,
         onContextLost: () => {
           statsBox.textContent = 'WebGL context lost';
@@ -231,6 +258,13 @@
         setTopDown: () => view && view.setTopDownView(),
         focusBody: (id, backlit) => view && view.focusBody(id, backlit),
         setCameraView: (camPos, targetPos) => view && view.setCameraView(camPos, targetPos),
+        setShipStyle: (mode) => {
+          shipStyle = mode === 'pixel' ? 'pixel' : 'pbr';
+          document.querySelectorAll('[data-ship-style]').forEach((b) => {
+            b.classList.toggle('active', b.dataset.shipStyle === shipStyle);
+          });
+          view && view.setShipStyle(shipStyle);
+        },
         resetView: () => view && view.resetView(),
       };
     }
@@ -244,7 +278,7 @@
         const memAfter = view.dispose();
         maxLeakGeo = Math.max(maxLeakGeo, memAfter ? memAfter.geometries : -1);
         maxLeakTex = Math.max(maxLeakTex, memAfter ? memAfter.textures : -1);
-        view = createSystem3DView(stage, systemData, { dprCap, onSelect: showCard });
+        view = createSystem3DView(stage, systemData, { dprCap, ships: shipsData, shipStyle, onSelect: showCard });
         await new Promise((r) => requestAnimationFrame(r));
       }
       const msg = `10× OK (after dispose max geo=${maxLeakGeo}, tex=${maxLeakTex})`;
@@ -269,6 +303,23 @@
         dprCap = Number(btn.dataset.dpr);
         document.querySelectorAll('[data-dpr]').forEach((b) => b.classList.toggle('active', b === btn));
         view && view.setDprCap(dprCap);
+      };
+    });
+
+    document.querySelectorAll('[data-ship-style]').forEach((btn) => {
+      btn.onclick = () => {
+        shipStyle = btn.dataset.shipStyle === 'pixel' ? 'pixel' : 'pbr';
+        document.querySelectorAll('[data-ship-style]').forEach((b) => b.classList.toggle('active', b === btn));
+        view && view.setShipStyle(shipStyle);
+      };
+    });
+
+    document.querySelectorAll('[data-focus]').forEach((btn) => {
+      btn.onclick = () => {
+        const id = btn.dataset.focus;
+        const ship = shipsData.find((s) => s.id === id);
+        if (ship) showCard(ship);
+        view && view.focusBody(id);
       };
     });
 
