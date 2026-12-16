@@ -172,6 +172,8 @@
       <button class="btn" data-ship-style="pixel" title="Жёсткий пиксельный стиль + контур">Пиксели</button>
       <button class="btn" data-ship-style="mina" title="Пикселизация в стиле GAME_SPRITE (Мина): 3 ступени света, чистые кластеры без сетки, селективный контур">Наш стиль</button>
       <button class="btn" data-focus="ship_phenom">Феном</button>
+      <button class="btn" data-focus="ship_phenom_standee">Феном-стенд</button>
+      <button class="btn" data-focus="ship_phenom_sprite">Феном 2D</button>
       <button class="btn" data-focus="ship_cruiser">Крейсер</button>
       <button class="btn" data-focus="ship_station">Цитадель</button>
       <button class="btn" data-focus="ship_mega">Гигаструктура</button>
@@ -188,7 +190,7 @@
   </div>
 
   <script type="module">
-    import { createSystem3DView } from './sys3d-view.js?v=14';
+    import { createSystem3DView } from './sys3d-view.js?v=15';
 
     if (window.Telegram && window.Telegram.WebApp) {
       const tg = Telegram.WebApp;
@@ -223,7 +225,8 @@
     function showCard(b) {
       cardTitle.textContent = b.name;
       if (b.isShip) {
-        cardMeta.textContent = `${b.role} · Модель: ${b.sourceMod} · Усл. длина: ${b.length} · Треуг.: ${b.triangles}. ${b.note}`;
+        const triTxt = b.triangles ? ` · Треуг.: ${b.triangles}` : ' · Тип: 2D-спрайт';
+        cardMeta.textContent = `${b.role} · Источник: ${b.sourceMod} · Усл. длина: ${b.length}${triTxt}. ${b.note}`;
       } else {
         cardMeta.textContent = `Класс: ${b.planetClass} · Размер: ${b.size} · Орбита: ${b.orbit} · Координаты: (${b.x}, ${b.y})`;
       }
@@ -235,8 +238,8 @@
     async function boot() {
       const t0 = performance.now();
       const [sysResp, shipsResp] = await Promise.all([
-        fetch('./data/sol.json?v=14', { cache: 'no-cache' }),
-        fetch('./data/ships.json?v=14', { cache: 'no-cache' }),
+        fetch('./data/sol.json?v=15', { cache: 'no-cache' }),
+        fetch('./data/ships.json?v=15', { cache: 'no-cache' }),
       ]);
       systemData = await sysResp.json();
       if (shipsResp.ok) {
