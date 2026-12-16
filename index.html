@@ -15,7 +15,7 @@
         || url.searchParams.get('startapp')
         || fragment.get('tgWebAppStartParam');
       if (startParam === 'sys3d') {
-        location.replace('sys3d/index.html' + location.hash);
+        location.replace('sys3d/index.html?v=9' + location.hash);
         return;
       }
       const entry = fragment.get('reader');

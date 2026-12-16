@@ -7,14 +7,14 @@
     126.0,
     -196.0
   ],
-  "distanceToCorePercent": 0.466,
+  "distanceToCorePercent": 0.4421,
   "skybox": {
-    "px": "assets/skybox/4_5_yellow/px.webp",
-    "nx": "assets/skybox/4_5_yellow/nx.webp",
-    "py": "assets/skybox/4_5_yellow/py.webp",
-    "ny": "assets/skybox/4_5_yellow/ny.webp",
-    "pz": "assets/skybox/4_5_yellow/pz.webp",
-    "nz": "assets/skybox/4_5_yellow/nz.webp"
+    "px": "assets/skybox/4_yellow_green/px.webp",
+    "nx": "assets/skybox/4_yellow_green/nx.webp",
+    "py": "assets/skybox/4_yellow_green/py.webp",
+    "ny": "assets/skybox/4_yellow_green/ny.webp",
+    "pz": "assets/skybox/4_yellow_green/pz.webp",
+    "nz": "assets/skybox/4_yellow_green/nz.webp"
   },
   "envMap": {
     "px": "assets/skybox/env_ldr/px.webp",
@@ -25,10 +25,10 @@
     "nz": "assets/skybox/env_ldr/nz.webp"
   },
   "lighting": {
-    "starColor": "#f0e8cc",
+    "starColor": "#ffe5bf",
     "starIntensity": 2.5,
     "backLightColor": "#807e73",
-    "ambientColor": "#7a9099",
+    "ambientColor": "#675c52",
     "cubemapIntensity": 0.4
   },
   "starMaterial": {
@@ -85,6 +85,8 @@
       ],
       "clouds": null,
       "atmosphere": null,
+      "entity": 0,
+      "entityName": null,
       "ringTexture": null
     },
     {
@@ -108,7 +110,13 @@
       "nightLights": null,
       "starColors": null,
       "clouds": null,
-      "atmosphere": null,
+      "atmosphere": {
+        "color": "#322e33",
+        "intensity": 0.1,
+        "width": 1.0
+      },
+      "entity": 10,
+      "entityName": "molten_planet_mercury_entity",
       "ringTexture": null
     },
     {
@@ -125,24 +133,20 @@
       "isMoon": false,
       "moonOf": null,
       "hasRing": false,
-      "texture": "assets/planets/toxic_01_venus_2048.webp",
-      "normalMap": "assets/planets/toxic_01_venus_normal_2048.webp",
+      "texture": "assets/planets/greenhouse_01_2048.webp",
+      "normalMap": "assets/planets/gas_giant_01_normal_2048.webp",
       "normalHasEmissive": false,
-      "specularMap": "assets/planets/toxic_01_venus_spec_2048.webp",
+      "specularMap": "assets/planets/gas_giant_01_spec_2048.webp",
       "nightLights": null,
       "starColors": null,
-      "clouds": {
-        "map": "assets/clouds/heavy_diffuse.webp",
-        "normalMap": "assets/clouds/heavy_normal.webp",
-        "shadowMap": "assets/clouds/heavy_shadow.webp",
-        "opacity": 0.88,
-        "speed": 0.06
-      },
+      "clouds": null,
       "atmosphere": {
-        "color": "#ebd07a",
-        "intensity": 0.75,
-        "width": 0.85
+        "color": "#b2a6b1",
+        "intensity": 0.2,
+        "width": 1.0
       },
+      "entity": 17,
+      "entityName": "greenhouse_planet_01_entity",
       "ringTexture": null
     },
     {
@@ -166,17 +170,19 @@
       "nightLights": "assets/planets/night_lights_2048.webp",
       "starColors": null,
       "clouds": {
-        "map": "assets/clouds/medium_diffuse.webp",
-        "normalMap": "assets/clouds/medium_normal.webp",
-        "shadowMap": "assets/clouds/medium_shadow.webp",
-        "opacity": 0.78,
+        "map": "assets/clouds/clouds_medium_diffuse_2048.webp",
+        "normalMap": "assets/clouds/clouds_medium_normal_2048.webp",
+        "shadowMap": "assets/clouds/clouds_medium_shadow_diffuse_2048.webp",
+        "opacity": 0.9,
         "speed": 0.042
       },
       "atmosphere": {
-        "color": "#5ca8ff",
+        "color": "#85b7f2",
         "intensity": 1.0,
         "width": 0.5
       },
+      "entity": 3,
+      "entityName": "continental_planet_earth_entity",
       "ringTexture": null
     },
     {
@@ -200,7 +206,13 @@
       "nightLights": null,
       "starColors": null,
       "clouds": null,
-      "atmosphere": null,
+      "atmosphere": {
+        "color": "#86aebf",
+        "intensity": 1.0,
+        "width": 0.5
+      },
+      "entity": 18,
+      "entityName": "cold_barren_planet_luna_entity",
       "ringTexture": null
     },
     {
@@ -217,24 +229,26 @@
       "isMoon": false,
       "moonOf": null,
       "hasRing": false,
-      "texture": "assets/planets/wp_nw_canyon_1_2048.webp",
-      "normalMap": "assets/planets/wp_nw_canyon_1_normal_2048.webp",
+      "texture": "assets/planets/arid_05_2048.webp",
+      "normalMap": "assets/planets/arid_05_normal_2048.webp",
       "normalHasEmissive": false,
-      "specularMap": "assets/planets/wp_nw_canyon_1_spec_2048.webp",
+      "specularMap": "assets/planets/arid_05_spec_2048.webp",
       "nightLights": null,
       "starColors": null,
       "clouds": {
-        "map": "assets/clouds/thin_diffuse.webp",
-        "normalMap": "assets/clouds/thin_normal.webp",
-        "shadowMap": "assets/clouds/thin_shadow.webp",
-        "opacity": 0.24,
-        "speed": 0.028
+        "map": "assets/clouds/clouds_medium_diffuse_2048.webp",
+        "normalMap": "assets/clouds/clouds_medium_normal_2048.webp",
+        "shadowMap": "assets/clouds/clouds_medium_shadow_diffuse_2048.webp",
+        "opacity": 0.65,
+        "speed": 0.042
       },
       "atmosphere": {
-        "color": "#e08352",
-        "intensity": 0.45,
-        "width": 0.4
+        "color": "#7db2b2",
+        "intensity": 1.0,
+        "width": 0.5
       },
+      "entity": 1,
+      "entityName": "arid_planet_mars_entity",
       "ringTexture": null
     },
     {
@@ -251,14 +265,16 @@
       "isMoon": false,
       "moonOf": null,
       "hasRing": false,
-      "texture": "assets/planets/wp_nw_barren_05_2k_1024.webp",
-      "normalMap": "assets/planets/wp_nw_barren_05_2k_normal_1024.webp",
+      "texture": "assets/planets/asteroid_512.webp",
+      "normalMap": null,
       "normalHasEmissive": false,
       "specularMap": null,
       "nightLights": null,
       "starColors": null,
       "clouds": null,
       "atmosphere": null,
+      "entity": 0,
+      "entityName": "asteroid_01_entity",
       "ringTexture": null
     },
     {
@@ -275,14 +291,16 @@
       "isMoon": false,
       "moonOf": null,
       "hasRing": false,
-      "texture": "assets/planets/wp_nw_barren_05_2k_1024.webp",
-      "normalMap": "assets/planets/wp_nw_barren_05_2k_normal_1024.webp",
+      "texture": "assets/planets/asteroid_512.webp",
+      "normalMap": null,
       "normalHasEmissive": false,
       "specularMap": null,
       "nightLights": null,
       "starColors": null,
       "clouds": null,
       "atmosphere": null,
+      "entity": 0,
+      "entityName": "asteroid_01_entity",
       "ringTexture": null
     },
     {
@@ -299,14 +317,16 @@
       "isMoon": false,
       "moonOf": null,
       "hasRing": false,
-      "texture": "assets/planets/wp_nw_barren_05_2k_1024.webp",
-      "normalMap": "assets/planets/wp_nw_barren_05_2k_normal_1024.webp",
+      "texture": "assets/planets/asteroid_512.webp",
+      "normalMap": null,
       "normalHasEmissive": false,
       "specularMap": null,
       "nightLights": null,
       "starColors": null,
       "clouds": null,
       "atmosphere": null,
+      "entity": 0,
+      "entityName": "asteroid_01_entity",
       "ringTexture": null
     },
     {
@@ -323,14 +343,16 @@
       "isMoon": false,
       "moonOf": null,
       "hasRing": false,
-      "texture": "assets/planets/wp_nw_barren_05_2k_1024.webp",
-      "normalMap": "assets/planets/wp_nw_barren_05_2k_normal_1024.webp",
+      "texture": "assets/planets/asteroid_512.webp",
+      "normalMap": null,
       "normalHasEmissive": false,
       "specularMap": null,
       "nightLights": null,
       "starColors": null,
       "clouds": null,
       "atmosphere": null,
+      "entity": 0,
+      "entityName": "asteroid_01_entity",
       "ringTexture": null
     },
     {
@@ -355,10 +377,12 @@
       "starColors": null,
       "clouds": null,
       "atmosphere": {
-        "color": "#e2c396",
-        "intensity": 0.65,
-        "width": 0.45
+        "color": "#fff0d9",
+        "intensity": 1.21,
+        "width": 0.5
       },
+      "entity": 33,
+      "entityName": "gas_giant_jupiter_entity",
       "ringTexture": null
     },
     {
@@ -375,14 +399,21 @@
       "isMoon": true,
       "moonOf": 10,
       "hasRing": false,
-      "texture": "assets/planets/molten_02_1024.webp",
-      "normalMap": "assets/planets/molten_02_normal_1024.webp",
-      "normalHasEmissive": false,
-      "specularMap": "assets/planets/molten_02_spec_1024.webp",
+      "texture": "assets/planets/sulfur_01_1024.webp",
+      "normalMap": "assets/planets/sulfur_01_normal_1024.webp",
+      "normalHasEmissive": true,
+      "emissiveChannel": "b",
+      "specularMap": "assets/planets/barren_03_spec_1024.webp",
       "nightLights": null,
       "starColors": null,
       "clouds": null,
-      "atmosphere": null,
+      "atmosphere": {
+        "color": "#ffcf8c",
+        "intensity": 0.07,
+        "width": 1.0
+      },
+      "entity": 8,
+      "entityName": "sulfur_planet_01_entity",
       "ringTexture": null
     },
     {
@@ -399,14 +430,26 @@
       "isMoon": true,
       "moonOf": 10,
       "hasRing": false,
-      "texture": "assets/planets/frozen_01_1024.webp",
-      "normalMap": "assets/planets/frozen_01_normal_1024.webp",
+      "texture": "assets/planets/wp_nw_frozen_13_2k_1024.webp",
+      "normalMap": "assets/planets/wp_nw_frozen_13_2k_normal_1024.webp",
       "normalHasEmissive": false,
-      "specularMap": "assets/planets/frozen_01_spec_1024.webp",
+      "specularMap": "assets/planets/wp_nw_frozen_13_2k_spec_1024.webp",
       "nightLights": null,
       "starColors": null,
-      "clouds": null,
-      "atmosphere": null,
+      "clouds": {
+        "map": "assets/clouds/wp_nw_clouds_thin_02_4k_diffuse_1024.webp",
+        "normalMap": "assets/clouds/wp_nw_clouds_thin_02_4k_normal_1024.webp",
+        "shadowMap": "assets/clouds/wp_nw_clouds_thin_02_2k_shadow_diffuse_1024.webp",
+        "opacity": 0.65,
+        "speed": 0.042
+      },
+      "atmosphere": {
+        "color": "#98aab2",
+        "intensity": 1.0,
+        "width": 0.5
+      },
+      "entity": 12,
+      "entityName": "frozen_planet_13_entity",
       "ringTexture": null
     },
     {
@@ -423,14 +466,26 @@
       "isMoon": true,
       "moonOf": 10,
       "hasRing": false,
-      "texture": "assets/planets/frozen_02_1024.webp",
-      "normalMap": "assets/planets/frozen_02_normal_1024.webp",
+      "texture": "assets/planets/wp_nw_frozen_27_2k_1024.webp",
+      "normalMap": "assets/planets/wp_nw_frozen_27_2k_normal_1024.webp",
       "normalHasEmissive": false,
-      "specularMap": "assets/planets/frozen_02_spec_1024.webp",
+      "specularMap": "assets/planets/wp_nw_frozen_27_2k_spec_1024.webp",
       "nightLights": null,
       "starColors": null,
-      "clouds": null,
-      "atmosphere": null,
+      "clouds": {
+        "map": "assets/clouds/wp_nw_clouds_thin_03_4k_diffuse_1024.webp",
+        "normalMap": "assets/clouds/wp_nw_clouds_thin_03_4k_normal_1024.webp",
+        "shadowMap": "assets/clouds/wp_nw_clouds_thin_03_2k_shadow_diffuse_1024.webp",
+        "opacity": 0.65,
+        "speed": 0.042
+      },
+      "atmosphere": {
+        "color": "#98aab2",
+        "intensity": 1.0,
+        "width": 0.5
+      },
+      "entity": 26,
+      "entityName": "frozen_planet_27_entity",
       "ringTexture": null
     },
     {
@@ -447,14 +502,26 @@
       "isMoon": true,
       "moonOf": 10,
       "hasRing": false,
-      "texture": "assets/planets/wp_nw_cold_barren_05_2k_1024.webp",
-      "normalMap": "assets/planets/wp_nw_cold_barren_05_2k_normal_1024.webp",
+      "texture": "assets/planets/wp_nw_frozen_04_2k_1024.webp",
+      "normalMap": "assets/planets/wp_nw_frozen_04_2k_normal_1024.webp",
       "normalHasEmissive": false,
-      "specularMap": null,
+      "specularMap": "assets/planets/wp_nw_frozen_04_2k_spec_1024.webp",
       "nightLights": null,
       "starColors": null,
-      "clouds": null,
-      "atmosphere": null,
+      "clouds": {
+        "map": "assets/clouds/wp_nw_clouds_medium_10_4k_diffuse_1024.webp",
+        "normalMap": "assets/clouds/wp_nw_clouds_medium_10_4k_normal_1024.webp",
+        "shadowMap": "assets/clouds/wp_nw_clouds_medium_10_2k_shadow_diffuse_1024.webp",
+        "opacity": 0.65,
+        "speed": 0.042
+      },
+      "atmosphere": {
+        "color": "#98aab2",
+        "intensity": 1.0,
+        "width": 0.5
+      },
+      "entity": 3,
+      "entityName": "frozen_planet_04_entity",
       "ringTexture": null
     },
     {
@@ -479,10 +546,12 @@
       "starColors": null,
       "clouds": null,
       "atmosphere": {
-        "color": "#f2ddb2",
-        "intensity": 0.95,
-        "width": 0.45
+        "color": "#fff0d9",
+        "intensity": 1.21,
+        "width": 0.5
       },
+      "entity": 47,
+      "entityName": "gas_giant_saturn_entity",
       "ringTexture": "assets/rings/ring_01_large.webp"
     },
     {
@@ -499,14 +568,26 @@
       "isMoon": true,
       "moonOf": 15,
       "hasRing": false,
-      "texture": "assets/planets/toxic_01_orange_1024.webp",
-      "normalMap": "assets/planets/toxic_01_venus_normal_1024.webp",
+      "texture": "assets/planets/methane_01_1024.webp",
+      "normalMap": "assets/planets/alpine_02_normal_1024.webp",
       "normalHasEmissive": false,
-      "specularMap": "assets/planets/toxic_01_venus_spec_1024.webp",
+      "specularMap": "assets/planets/methane_01_spec_1024.webp",
       "nightLights": null,
       "starColors": null,
-      "clouds": null,
-      "atmosphere": null,
+      "clouds": {
+        "map": "assets/clouds/methane_clouds_01_diffuse_1024.webp",
+        "normalMap": "assets/clouds/methane_clouds_01_normal_1024.webp",
+        "shadowMap": "assets/clouds/methane_cloud_shadow_diffuse_1024.webp",
+        "opacity": 0.65,
+        "speed": 0.042
+      },
+      "atmosphere": {
+        "color": "#7ee68f",
+        "intensity": 0.1,
+        "width": 1.2
+      },
+      "entity": 11,
+      "entityName": "methane_planet_01_entity",
       "ringTexture": null
     },
     {
@@ -531,10 +612,12 @@
       "starColors": null,
       "clouds": null,
       "atmosphere": {
-        "color": "#7ed6e6",
-        "intensity": 0.7,
-        "width": 0.45
+        "color": "#6ec3e6",
+        "intensity": 0.1,
+        "width": 1.0
       },
+      "entity": 63,
+      "entityName": "gas_giant_uranus_entity",
       "ringTexture": null
     },
     {
@@ -559,10 +642,12 @@
       "starColors": null,
       "clouds": null,
       "atmosphere": {
-        "color": "#4d84ff",
-        "intensity": 0.75,
-        "width": 0.45
+        "color": "#325ee6",
+        "intensity": 0.1,
+        "width": 1.0
       },
+      "entity": 48,
+      "entityName": "gas_giant_neptune_entity",
       "ringTexture": null
     },
     {
@@ -579,14 +664,20 @@
       "isMoon": true,
       "moonOf": 18,
       "hasRing": false,
-      "texture": "assets/planets/frozen_03_1024.webp",
-      "normalMap": "assets/planets/frozen_03_normal_1024.webp",
+      "texture": "assets/planets/wp_nw_frozen_22_2k_1024.webp",
+      "normalMap": "assets/planets/wp_nw_frozen_22_2k_normal_1024.webp",
       "normalHasEmissive": false,
-      "specularMap": "assets/planets/frozen_03_spec_1024.webp",
+      "specularMap": "assets/planets/wp_nw_frozen_22_2k_spec_1024.webp",
       "nightLights": null,
       "starColors": null,
       "clouds": null,
-      "atmosphere": null,
+      "atmosphere": {
+        "color": "#98aab2",
+        "intensity": 1.0,
+        "width": 0.5
+      },
+      "entity": 21,
+      "entityName": "frozen_planet_22_entity",
       "ringTexture": null
     },
     {
@@ -603,14 +694,16 @@
       "isMoon": false,
       "moonOf": null,
       "hasRing": false,
-      "texture": "assets/planets/wp_nw_barren_05_2k_1024.webp",
-      "normalMap": "assets/planets/wp_nw_barren_05_2k_normal_1024.webp",
+      "texture": "assets/planets/asteroid_512.webp",
+      "normalMap": null,
       "normalHasEmissive": false,
       "specularMap": null,
       "nightLights": null,
       "starColors": null,
       "clouds": null,
       "atmosphere": null,
+      "entity": 0,
+      "entityName": "asteroid_01_entity",
       "ringTexture": null
     },
     {
@@ -627,14 +720,16 @@
       "isMoon": false,
       "moonOf": null,
       "hasRing": false,
-      "texture": "assets/planets/wp_nw_frozen_06_2k_1024.webp",
-      "normalMap": "assets/planets/wp_nw_frozen_06_2k_normal_1024.webp",
+      "texture": "assets/planets/ice_asteroids_512.webp",
+      "normalMap": null,
       "normalHasEmissive": false,
-      "specularMap": "assets/planets/wp_nw_frozen_06_2k_spec_1024.webp",
+      "specularMap": null,
       "nightLights": null,
       "starColors": null,
       "clouds": null,
       "atmosphere": null,
+      "entity": 0,
+      "entityName": "asteroid_ice_large_01_entity",
       "ringTexture": null
     },
     {
@@ -651,14 +746,16 @@
       "isMoon": false,
       "moonOf": null,
       "hasRing": false,
-      "texture": "assets/planets/wp_nw_frozen_06_2k_1024.webp",
-      "normalMap": "assets/planets/wp_nw_frozen_06_2k_normal_1024.webp",
+      "texture": "assets/planets/ice_asteroids_512.webp",
+      "normalMap": null,
       "normalHasEmissive": false,
-      "specularMap": "assets/planets/wp_nw_frozen_06_2k_spec_1024.webp",
+      "specularMap": null,
       "nightLights": null,
       "starColors": null,
       "clouds": null,
       "atmosphere": null,
+      "entity": 0,
+      "entityName": "asteroid_ice_large_01_entity",
       "ringTexture": null
     },
     {
@@ -675,14 +772,16 @@
       "isMoon": false,
       "moonOf": null,
       "hasRing": false,
-      "texture": "assets/planets/wp_nw_frozen_06_2k_1024.webp",
-      "normalMap": "assets/planets/wp_nw_frozen_06_2k_normal_1024.webp",
+      "texture": "assets/planets/ice_asteroids_512.webp",
+      "normalMap": null,
       "normalHasEmissive": false,
-      "specularMap": "assets/planets/wp_nw_frozen_06_2k_spec_1024.webp",
+      "specularMap": null,
       "nightLights": null,
       "starColors": null,
       "clouds": null,
       "atmosphere": null,
+      "entity": 0,
+      "entityName": "asteroid_ice_large_01_entity",
       "ringTexture": null
     }
   ]
