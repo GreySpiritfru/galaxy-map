@@ -183,7 +183,7 @@ function createPlanetMaterial(opts) {
           // PdxMeshGasGiant (pdxmesh.shader:591-602): NormalMap задаёт поток облаков, а нормаль сферы гладкая
           if (uDiffuseLoaded > 0.001) {
             if (uNormalLoaded > 0.5) {
-              vec2 flow = (texture2D(uNormal, vUv).rg - 0.5) * 2.0 * 0.04;
+              vec2 flow = (texture2D(uNormal, vUv).rg - 0.5) * 2.0 * 0.05;
               float phase = uTime * 0.06;
               float f0 = fract(phase);
               float f1 = fract(phase + 0.5);
@@ -238,7 +238,11 @@ function createPlanetMaterial(opts) {
         vec3 sunLight = uStarColor * uStarIntensity * 0.72;
         float luminance = dot(albedo, vec3(0.2126, 0.7152, 0.0722));
         albedo = max(mix(vec3(luminance), albedo, 1.14), vec3(0.0));
-        vec3 directDiff = (1.0 - metal) * NdotL * sunLight;
+        // Approximate a finite solar disc near the terminator. Keep specular
+        // and night lights tied to the original surface normal.
+        float mu = dot(N, L);
+        float diffuseCos = mu > 0.16 ? mu : pow(max(mu + 0.16, 0.0), 2.0) / 0.64;
+        vec3 directDiff = (1.0 - metal) * diffuseCos * sunLight;
         vec3 directSpec = F * pow(NdotH, nonLinGloss) * normFactor * NdotL * sunLight;
 
         // Контровой свет звезды на ночной стороне (SystemBackLightDiffuse) + глобальный Ambient
@@ -246,8 +250,8 @@ function createPlanetMaterial(opts) {
         if (uHasNightLights > 0.5 && uSpecLoaded > 0.5) {
           directSpec += sunLight * pow(NdotH, 95.0) * smoothstep(0.35, 0.85, gloss) * NdotL * 2.4;
         }
-        vec3 backDiff = uBackLightColor * backLit * 0.105;
-        vec3 ambDiff = uAmbientColor * 0.085;
+        vec3 backDiff = uBackLightColor * backLit * 0.14;
+        vec3 ambDiff = uAmbientColor * 0.11;
 
         vec3 color = (directDiff + backDiff + ambDiff) * albedo + directSpec;
 
@@ -539,9 +543,11 @@ function createStarMaterial(starMatData, fallbackColors) {
     },
     vertexShader: `
       varying vec3 vPos;
+      varying vec2 vStarUv;
       varying vec3 vWorldPos;
       varying vec3 vWorldN;
       void main() {
+        vStarUv = uv;
         vPos = normalize(position);
         vec4 wPos = modelMatrix * vec4(position, 1.0);
         vWorldPos = wPos.xyz;
@@ -563,23 +569,11 @@ function createStarMaterial(starMatData, fallbackColors) {
       varying vec3 vWorldPos;
       varying vec3 vWorldN;
 
-      vec3 triplanarTex(sampler2D tex, vec3 p, vec3 n, float scale) {
-        vec3 w = abs(n);
-        w = pow(w, vec3(4.0));
-        w /= max(0.0001, w.x + w.y + w.z);
-        vec3 cx = texture2D(tex, p.yz * scale).rgb;
-        vec3 cy = texture2D(tex, p.xz * scale).rgb;
-        vec3 cz = texture2D(tex, p.xy * scale).rgb;
-        return cx * w.x + cy * w.y + cz * w.z;
-      }
-
+      varying vec2 vStarUv;
       void main() {
-        // Порт PixelPdxMeshStar (pdxmesh.shader:859-916) с HDR-выходом
-        vec3 n = normalize(vPos);
-        float noise1 = textureCube(uLavaNoise, n).r - 0.5;
-        float noise2 = textureCube(uLavaNoise, normalize(n * 4.0 + vec3(0.31, -0.17, 0.23))).r - 0.5;
-        float noise3 = textureCube(uLavaNoise, normalize(n * 8.0 - vec3(0.19, 0.41, -0.13))).r - 0.5;
-        float noise = noise1 + noise2 + noise3;
+        // PixelPdxMeshStar samples the same cube direction at 1x, 4x and 8x.
+        // Scaling a cube vector leaves the lookup direction unchanged.
+        float noise = 3.0 * (textureCube(uLavaNoise, normalize(vPos)).r - 0.5);
 
         float animTime = uTime * 0.08;
         float animatedNoise = sin((noise + animTime) * 10.0);
@@ -589,31 +583,91 @@ function createStarMaterial(starMatData, fallbackColors) {
         lavaMask *= lavaMask;
 
         vec3 toCam = normalize(cameraPosition - vWorldPos);
-        vec3 pShift = n + toCam * (invAnim * 0.05);
-        vec3 lavaTex = triplanarTex(uLavaDiffuse, pShift + vec3(uTime * 0.003, 0.0, -uTime * 0.002), n, 3.5);
-        vec3 stoneTex = triplanarTex(uStoneDiffuse, pShift - vec3(uTime * 0.002, uTime * 0.0025, 0.0), n, 7.5);
-
-        vec3 heatedStone = stoneTex * uHotStoneColor * (sqrt(invAnim2) + 0.14);
+        vec2 shift = invAnim * toCam.xz;
+        vec3 lavaTex = texture2D(uLavaDiffuse, vStarUv * 10.0 - shift * 0.10).rgb;
+        vec3 stoneTex = texture2D(uStoneDiffuse, vStarUv * 25.0 - shift * 0.15).rgb;
+        vec3 heatedStone = stoneTex * uHotStoneColor * (sqrt(invAnim2) + 0.10);
         float stoneLerp = 1.0 - clamp(animatedNoise, 0.0, 1.0);
         heatedStone = mix(heatedStone + stoneTex * uColdStoneColor, heatedStone, stoneLerp);
-        vec3 lava = lavaTex * uBrightColor * pow(lavaMask, 0.7) * 1.65;
+        vec3 lava = lavaTex * uBrightColor * pow(lavaMask, 0.7);
 
         vec3 vColor = clamp(heatedStone + lava, 0.0, 1.0);
 
         // Поверхностная атмосфера звезды (pdxmesh.shader:893-895)
         vec3 worldN = normalize(vWorldN);
         float vAtm = clamp(dot(worldN, -toCam) + 1.9, 0.0, 1.0);
-        vColor = mix(vColor, uAtmColor, vAtm * vAtm * 0.25);
-        vColor = mix(vColor, vec3(1.0, 0.43, 0.048), 0.45);
+        vColor = mix(vColor, uAtmColor, vAtm * vAtm * 0.5);
 
         float vRim = smoothstep(0.5, 1.0, 1.0 - max(dot(worldN, toCam), 0.0));
-        vColor += vec3(1.0, 0.82, 0.32) * vRim * 2.8;
+        vColor = min(vColor * (1.0 + vRim * 3.5), vec3(1.0));
+        vColor += vec3(1.0, 0.84, 0.46) * vRim;
 
         // HDR выход для Bloom (pdxmesh.shader:916)
         gl_FragColor = vec4(vColor * 1.82, 1.0);
       }
     `,
   });
+}
+
+// g_class_star.asset / Surface_fire. One instanced quad per billboard.
+function createSurfaceFire(tex, radius) {
+  const count = 2800; // 700 per second, four seconds on average (limit 2900).
+  const geo = new THREE.InstancedBufferGeometry();
+  const quad = new THREE.PlaneGeometry(1, 1);
+  geo.index = quad.index;
+  geo.setAttribute('position', quad.attributes.position);
+  geo.setAttribute('uv', quad.attributes.uv);
+  const centers = new Float32Array(count * 3);
+  const params = new Float32Array(count * 4);
+  let seed = 127;
+  const rand = () => ((seed = (1664525 * seed + 1013904223) >>> 0) / 4294967296);
+  for (let i = 0; i < count; i++) {
+    const y = rand() * 2 - 1;
+    const a = rand() * Math.PI * 2;
+    const h = Math.sqrt(1 - y * y);
+    centers.set([h * Math.cos(a), y, h * Math.sin(a)], i * 3);
+    params.set([rand(), 2 + rand() * 4, 0.08 + rand() * 0.32, rand() * Math.PI * 2], i * 4);
+  }
+  geo.setAttribute('centerDir', new THREE.InstancedBufferAttribute(centers, 3));
+  geo.setAttribute('life', new THREE.InstancedBufferAttribute(params, 4));
+  geo.instanceCount = count;
+  const mat = new THREE.ShaderMaterial({
+    uniforms: { uFire: { value: tex }, uTime: { value: 0 } },
+    vertexShader: `
+      attribute vec3 centerDir;
+      attribute vec4 life;
+      uniform float uTime;
+      varying vec2 vUv;
+      varying float vFade;
+      void main() {
+        float age = fract(life.x + uTime / life.y);
+        vFade = min(age / 0.4, (1.0 - age) / 0.6);
+        float angle = life.w + floor(life.x + uTime / life.y) * 2.4;
+        float c = cos(angle), s = sin(angle);
+        vUv = uv;
+        vec4 p = modelViewMatrix * vec4(centerDir * 1.007, 1.0);
+        // Adapt billboard size to the projected diameter of the Three.js sphere.
+        float radius = length(modelMatrix[0].xyz) * 0.72;
+        p.xy += mat2(c, s, -s, c) * position.xy * life.z * (1.0 + 2.0 * age) * radius / 4.51;
+        gl_Position = projectionMatrix * p;
+      }
+    `,
+    fragmentShader: `
+      uniform sampler2D uFire;
+      varying vec2 vUv;
+      varying float vFade;
+      void main() {
+        vec4 flame = texture2D(uFire, vUv);
+        gl_FragColor = vec4(flame.rgb * vec3(1.0, 0.78, 0.0) * 2.2, flame.a * vFade);
+      }
+    `,
+    blending: THREE.AdditiveBlending, transparent: true, depthWrite: false,
+  });
+  const fire = new THREE.Mesh(geo, mat);
+  fire.scale.setScalar(radius);
+  // Emitter radius plus the half-diagonal of the largest billboard.
+  geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1.16);
+  return fire;
 }
 
 function createStarAtmosphereMaterial(colorHex = '#ffc458') {
@@ -917,7 +971,7 @@ function createBloomPipeline(renderer, opts = {}) {
     uniforms: {
       tDiffuse: { value: null },
       uTexel: { value: new THREE.Vector2(1, 1) },
-      uThreshold: { value: 1.08 },
+      uThreshold: { value: 0.95 },
     },
     vertexShader: quadVert,
     fragmentShader: `
@@ -969,11 +1023,50 @@ function createBloomPipeline(renderer, opts = {}) {
     depthWrite: false,
   });
 
+  // downsample.shader: mirrored bloom samples, dispersion and radial halo.
+  // Reuse the horizontal blur target once the vertical pass is finished.
+  const lensMat = new THREE.ShaderMaterial({
+    uniforms: {
+      tBright: { value: rtQuarterA.texture },
+      tLensColor: { value: null },
+      tLensDirt: { value: null },
+      uShift: { value: 0 },
+    },
+    vertexShader: quadVert,
+    fragmentShader: `
+      uniform sampler2D tBright, tLensColor, tLensDirt;
+      uniform float uShift;
+      varying vec2 vUv;
+      vec3 ghost(vec2 uv, vec2 shift) {
+        vec3 c = vec3(texture2D(tBright, uv - shift).r,
+                      texture2D(tBright, uv).g, texture2D(tBright, uv + shift).b);
+        return max(c - 0.1, vec3(0.0)) * 0.2;
+      }
+      void main() {
+        vec2 uv = 1.0 - vUv;
+        vec2 offset = (0.5 - uv) * 0.3;
+        vec2 dir = offset / max(length(offset), 0.00001);
+        vec2 shift = dir * uShift;
+        vec3 flare = vec3(0.0);
+        for (int i = 0; i < 8; ++i) {
+          flare += ghost(fract(uv + float(i) * offset), shift);
+        }
+        float radial = length(uv - 0.5) * 1.414214;
+        flare *= texture2D(tLensColor, vec2(radial, 0.5)).rgb;
+        vec2 halo = uv + dir * 0.6;
+        float weight = max(0.0, 1.0 - length(fract(halo) - 0.5) * 1.414214);
+        flare += ghost(halo, shift) * pow(weight, 15.0);
+        gl_FragColor = vec4(flare * texture2D(tLensDirt, vUv).rgb, 1.0);
+      }
+    `,
+    depthTest: false, depthWrite: false,
+  });
   const compositeMat = new THREE.ShaderMaterial({
     uniforms: {
       tScene: { value: null },
       tBloomHalf: { value: null },
       tBloomQuarter: { value: null },
+      tLens: { value: null },
       uExposure: { value: 1.95 },
     },
     vertexShader: quadVert,
@@ -982,6 +1075,7 @@ function createBloomPipeline(renderer, opts = {}) {
       uniform sampler2D tScene;
       uniform sampler2D tBloomHalf;
       uniform sampler2D tBloomQuarter;
+      uniform sampler2D tLens;
       uniform float uExposure;
       varying vec2 vUv;
 
@@ -1001,6 +1095,7 @@ function createBloomPipeline(renderer, opts = {}) {
         vec3 bHalf = texture2D(tBloomHalf, vUv).rgb;
         vec3 bQuarter = texture2D(tBloomQuarter, vUv).rgb;
         vec3 hdr = col + bHalf * 0.39 + bQuarter * 0.56;
+        hdr += texture2D(tLens, vUv).rgb;
 
         hdr *= uExposure;
         vec3 mapped = uncharted2(hdr) / uncharted2(vec3(11.2));
@@ -1037,7 +1132,7 @@ function createBloomPipeline(renderer, opts = {}) {
     rtQuarterB.setSize(quarterW, quarterH);
   }
 
-  function render(scene, camera) {
+  function render(scene, camera, star) {
     renderer.setRenderTarget(rtScene);
     renderer.clear();
     renderer.render(scene, camera);
@@ -1072,7 +1167,17 @@ function createBloomPipeline(renderer, opts = {}) {
     renderer.setRenderTarget(rtQuarterA);
     renderer.render(fsScene, fsCam);
 
-    // 4. Composite + Uncharted 2 ToneMap -> Screen
+    if (star?.lensColor?.userData.loaded && star.lensDirt?.userData.loaded) {
+      fsMesh.material = lensMat;
+      lensMat.uniforms.tLensColor.value = star.lensColor;
+      lensMat.uniforms.tLensDirt.value = star.lensDirt;
+      lensMat.uniforms.uShift.value = 1.5 / quarterW;
+      renderer.setRenderTarget(rtQuarterB);
+      renderer.render(fsScene, fsCam);
+      compositeMat.uniforms.tLens.value = rtQuarterB.texture;
+    }
+
+    // Composite + Uncharted 2 ToneMap -> Screen
     fsMesh.material = compositeMat;
     compositeMat.uniforms.tScene.value = rtScene.texture;
     compositeMat.uniforms.tBloomHalf.value = rtHalfA.texture;
@@ -1090,6 +1195,7 @@ function createBloomPipeline(renderer, opts = {}) {
     fsGeo.dispose();
     brightMat.dispose();
     blurMat.dispose();
+    lensMat.dispose();
     compositeMat.dispose();
   }
 
@@ -1302,6 +1408,9 @@ export function createSystem3DView(container, systemData, options = {}) {
       lavaNoiseTex: sm.lavaNoise ? loadCubemap(sm.lavaNoise, false) : null,
       lavaDiffTex: sm.lavaDiffuse ? loadCachedTexture(sm.lavaDiffuse, true, true) : null,
       stoneDiffTex: sm.stoneDiffuse ? loadCachedTexture(sm.stoneDiffuse, true, true) : null,
+      fireTex: sm.surfaceFire ? loadCachedTexture(sm.surfaceFire, false, false, null, 0) : null,
+      lensColor: useBloom && sm.lensColor ? loadCachedTexture(sm.lensColor, false) : null,
+      lensDirt: useBloom && sm.lensDirt ? loadCachedTexture(sm.lensDirt, false) : null,
       flaresTex: sm.flares ? loadCachedTexture(sm.flares, true, false) : null,
       flareWideTex: sm.flareWide ? loadCachedTexture(sm.flareWide, true, false) : null,
     };
@@ -1406,10 +1515,12 @@ export function createSystem3DView(container, systemData, options = {}) {
       const nightTex = b.nightLights ? loadCachedTexture(b.nightLights, true, false, () => {
         if (pm) pm.uniforms.uNightLoaded.value = 1.0;
       }) : null;
+      // Some toxic worlds (Venus) also use the gas giant flow shader.
+      const useFlow = b.surfaceShader ? b.surfaceShader === 'PdxMeshGasGiant' : b.planetClass === 'pc_gas_giant';
       pm = createPlanetMaterial({
         diffuse: diffTex,
         normal: normTex,
-        isGasGiant: b.planetClass === 'pc_gas_giant',
+        isGasGiant: useFlow,
         normalHasEmissive: !!b.normalHasEmissive,
         emissiveChannel: b.emissiveChannel,
         normalScale: b.planetClass === 'pc_continental' ? 1.28 : 0.85,
@@ -1426,7 +1537,7 @@ export function createSystem3DView(container, systemData, options = {}) {
       if (specTex && specTex.userData.loaded) pm.uniforms.uSpecLoaded.value = 1.0;
       if (nightTex && nightTex.userData.loaded) pm.uniforms.uNightLoaded.value = 1.0;
       mat = pm;
-      if (b.planetClass === 'pc_gas_giant' && normTex) {
+      if (useFlow && normTex) {
         starShaders.push(mat);
       }
     }
@@ -1442,6 +1553,11 @@ export function createSystem3DView(container, systemData, options = {}) {
     animated.push({ mesh, speed: b.isStar ? 0.012 : 0.032 });
 
     if (b.isStar) {
+      if (starMatBundle?.fireTex) {
+        const fire = createSurfaceFire(starMatBundle.fireTex, r);
+        starShaders.push(fire.material);
+        group.add(fire);
+      }
       // 3D-атмосфера звезды (PixelPdxMeshAtmosphereStar, r * 1.93)
       const starAtmMat = createStarAtmosphereMaterial('#ffc458');
       materials.add(starAtmMat);
@@ -1848,9 +1964,10 @@ export function createSystem3DView(container, systemData, options = {}) {
       if (p >= 1) tween = null;
     }
 
-    const tSec = ((now - bootTime) * 0.001) % 628.3185;
+    const elapsed = (now - bootTime) * 0.001;
+    const tSec = elapsed % 628.3185;
     for (const sm of starShaders) {
-      sm.uniforms.uTime.value = tSec;
+      sm.uniforms.uTime.value = sm.uniforms.uFire ? elapsed : tSec;
     }
     for (const fs of flareSprites) {
       fs.mat.opacity = fs.baseOp * (0.72 + 0.28 * Math.sin(tSec * 1.7 + fs.phase));
@@ -1868,7 +1985,7 @@ export function createSystem3DView(container, systemData, options = {}) {
 
     controls.update();
     if (useBloom && bloom) {
-      bloom.render(scene, camera);
+      bloom.render(scene, camera, starMatBundle);
     } else {
       renderer.render(scene, camera);
     }

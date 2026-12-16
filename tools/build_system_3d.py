@@ -429,6 +429,7 @@ class PlanetAssets:
             body = self.entities.get(field(body, "part1"), "")
         layers = {field(s, "name"): s for _, s in blocks(body, "meshsettings")}
         surface = layers.get("planet_geosphereShape", "")
+        b["surfaceShader"] = field(surface, "shader")
         diffuse = self.texture(field(surface, "texture_diffuse"))
         normal = self.texture(field(surface, "texture_normal"))
         spec = self.texture(field(surface, "texture_specular"))
@@ -544,6 +545,11 @@ def build_system(slug_ru: str, save_path: Path, mod_dir: Path, game_dir: Path, r
         ["gfx/particles/flare_wide.dds", "gfx/particles/flare_wide2.dds"],
     )
 
+    fire_src = find_asset(mod_dir, game_dir, "gfx/particles/fire03_des.dds")
+    fire_rel = convert_dds_webp(
+        fire_src, assets_dir / "star/fire03_des.webp", 128, 128, rgba=True,
+        quality=95, check_equirect=False, rebuild=rebuild
+    ) if fire_src else None
     flares_rel = None
     if flares_src:
         flares_rel = convert_dds_webp(
@@ -555,13 +561,23 @@ def build_system(slug_ru: str, save_path: Path, mod_dir: Path, game_dir: Path, r
             flare_wide_src, assets_dir / "star/flare_wide.webp", 512, 128, rgba=True, quality=88, check_equirect=False, rebuild=rebuild
         )
 
+    lens_maps = {}
+    for key, name, w, h in (("lensColor", "lenscolor", 256, 1), ("lensDirt", "lensdirt", 960, 540)):
+        src = find_asset(mod_dir, game_dir, f"gfx/{name}.dds")
+        if src:
+            lens_maps[key] = convert_dds_webp(
+                src, assets_dir / f"star/{name}.webp", w, h, quality=94,
+                check_equirect=False, rebuild=rebuild
+            )
     star_material = {
+        **lens_maps,
         "lavaNoise": export_cubemap_webp(lava_noise_src, assets_dir / "star/lava_noise", size=256, quality=85, rebuild=rebuild),
         "lavaDiffuse": convert_dds_webp(lava_d_src, assets_dir / "star/lava_d.webp", 512, 512, rgba=False, quality=88, check_equirect=False, rebuild=rebuild),
         "stoneDiffuse": convert_dds_webp(stone_d_src, assets_dir / "star/stone_d.webp", 512, 512, rgba=False, quality=88, check_equirect=False, rebuild=rebuild),
         "flares": flares_rel,
+        "surfaceFire": fire_rel,
         "flareWide": flare_wide_rel,
-        "brightColor": "#ffdf85",
+        "brightColor": hsv_to_hex(0.45, 0.30, 0.50),
         "hotStoneColor": hsv_to_hex(0.15, 0.70, 1.00),
         "coldStoneColor": hsv_to_hex(0.09, 0.85, 0.90),
     }
@@ -685,6 +701,7 @@ def build_system(slug_ru: str, save_path: Path, mod_dir: Path, game_dir: Path, r
             "moonOf": b["moonOf"],
             "hasRing": b["hasRing"],
             "texture": tex_rel,
+            **({"surfaceShader": b["surfaceShader"]} if b.get("surfaceShader") else {}),
             "normalMap": normal_rel,
             "normalHasEmissive": normal_emissive,
             **({"emissiveChannel": "b"} if normal_emissive else {}),
