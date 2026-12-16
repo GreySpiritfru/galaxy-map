@@ -1,123 +1,188 @@
 import * as THREE from '../js/vendor/three/three.module.min.js?v=1';
 
-// Локальные примеры для сравнения в одной и той же точке системы.
 const samples = [
-  ['Бездна', '#c398ff', 'Аномалия'],
-  ['Маяк', '#65d9ff', 'Локация'],
-  ['Место встречи', '#ffc069', 'Метка игрока'],
+  ['Бездна', '#c398ff', '../images/markers/bezdna.webp'],
+  ['Корпорация Картограф', '#7fe0ff', '../images/nodes/korporatsiya-kartograf-marker.jpg?v=1790454931'],
+  ['Переворот на Феноме', '#ffc069', '../images/markers/from-ashes.webp'],
 ];
-
-function emblem(i, mode) {
-  const c = document.createElement('canvas');
-  c.width = c.height = 256;
-  const g = c.getContext('2d');
-  g.translate(128, 128);
-  g.lineJoin = g.lineCap = 'round';
-  const color = samples[i][1];
-  const path = (d, ink, width = 8, fill = null) => {
-    const p = new Path2D(d);
-    if (fill) { g.fillStyle = fill; g.fill(p); }
-    g.strokeStyle = ink;
-    g.lineWidth = width;
-    g.stroke(p);
-  };
-  const dark = '#091224';
-  if (mode === 'flag') {
-    const banner = 'M-80 46 V-94 H46 L87 -53 V46 H24 L0 68 L-24 46 Z';
-    path(banner, dark, 18, dark);
-    path(banner, color, 8);
-    path('M49 -90 V-56 H83', color, 5, color);
-    g.translate(-2, -22);
-    g.scale(.89,.89);
-  } else if (mode === 'stand') {
-    const hex = 'M0 -108 L92 -54 V48 L0 105 L-92 48 V-54 Z';
-    path(hex, dark, 20, dark);
-    path(hex, color, 7);
-    path('M-35 67 L0 88 L35 67', color, 5);
-  } else {
-    g.beginPath();
-    g.arc(0,0,66,0,Math.PI*2);
-    g.fillStyle = '#061125db';
-    g.fill();
-    const corners = 'M-42 -81 H-81 V-42 M42 -81 H81 V-42 M-81 42 V81 H-42 M81 42 V81 H42';
-    path(corners, dark, 16);
-    path(corners, color, 8);
-  }
-  const white = '#f2fbff';
-  if (i === 0) {
-    path('M-53 16 C-52 -42 3 -70 43 -32 C3 -47 -20 -21 -16 8 M53 -14 C52 42 -3 70 -43 32 C-3 47 20 21 16 -8', color, 5, color);
-    path('M-7 0 H7', white, 13);
-  } else if (i === 1) {
-    path('M-49 -7 L0 -43 L49 -7 M-37 -11 V36 H37 V-11', white, 10);
-    path('M-10 33 V6 H10 V33', color, 8, color);
-  } else {
-    path('M-33 42 V-44 L38 -25 L-32 1', white, 9, color);
-    path('M-48 43 H-14', white, 8);
-  }
-  const map = new THREE.CanvasTexture(c);
-  map.colorSpace = THREE.SRGBColorSpace;
-  return map;
-}
 
 export function createMarkers(scene, textures, pickables) {
   const plane = new THREE.PlaneGeometry();
   const ring = new THREE.RingGeometry(.39,.48,48);
   const stem = new THREE.CylinderGeometry(.025,.045,1,8);
-  const items = samples.map(([name,color,note], i) => {
-    const x = 26 + (i-1)*4, y = 44;
-    const body = { name, note, x, y, marker: true };
-    const group = new THREE.Group();
-    group.position.set(x,0,y);
-    scene.add(group);
-    const maps = new Map();
-    const face = new THREE.Mesh(plane, new THREE.MeshBasicMaterial({transparent:true, depthWrite:false}));
-    const mat = new THREE.MeshBasicMaterial({color, side: THREE.DoubleSide, transparent:true, depthWrite:false});
-    const foot = new THREE.Mesh(ring,mat);
-    foot.rotation.x = -Math.PI/2;
-    const pole = new THREE.Mesh(stem,mat);
-    face.userData.body = body;
-    face.renderOrder = 5;
-    group.add(foot,pole,face);
-    pickables.push(face);
-    return {group,face,foot,pole,maps};
-  });
-  let style;
-  function setStyle(mode) {
-    style = mode;
-    items.forEach(({face,maps},i) => {
-      if (!maps.has(mode)) {
-        const map = emblem(i,mode);
-        maps.set(mode,map);
-        textures.add(map);
-      }
-      face.material.map = maps.get(mode);
-      face.material.needsUpdate = true;
-    });
-  }
-  setStyle('stand');
   const offset = new THREE.Vector3();
   const upright = new THREE.Quaternion();
   const axis = new THREE.Vector3(0,1,0);
+  const smooth = THREE.MathUtils.smoothstep;
+  const items = [];
+  let subject = 'points', style = 'projection';
+
+  function canvasMap(w,h) {
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const map = new THREE.CanvasTexture(canvas);
+    map.colorSpace = THREE.SRGBColorSpace;
+    textures.add(map);
+    return map;
+  }
+
+  function sheet(group,map,order,color = 0xffffff) {
+    const mesh = new THREE.Mesh(plane,new THREE.MeshBasicMaterial({
+      map, color, transparent:true, depthWrite:false,
+    }));
+    mesh.renderOrder = order;
+    group.add(mesh);
+    return mesh;
+  }
+
+  function makeItem(key,name,note,x,color) {
+    const group = new THREE.Group();
+    group.position.set(x,0,44);
+    scene.add(group);
+    const mat = new THREE.MeshBasicMaterial({color, side:THREE.DoubleSide, transparent:true, depthWrite:false});
+    const foot = new THREE.Mesh(ring,mat);
+    foot.rotation.x = -Math.PI/2;
+    const pole = new THREE.Mesh(stem,mat);
+    const pivot = new THREE.Group();
+    group.add(foot,pole,pivot);
+    const body = { name, note, x, y:44, marker:true, art:key !== 'points' };
+    const item = {key,group,foot,pole,pivot,body};
+    items.push(item);
+    return item;
+  }
+
+  for (const [i,[name,color,url]] of samples.entries()) {
+    const item = makeItem('points',name,'Метка карты',22 + 4*i,color);
+    const {pivot,body} = item;
+    const photo = canvasMap(256,256);
+    const g = photo.image.getContext('2d');
+    const image = new Image();
+    image.onload = () => {
+      const n = Math.min(image.width,image.height);
+      g.beginPath();
+      g.roundRect(34,34,188,188,28);
+      g.clip();
+      g.filter = i === 0 ? 'brightness(175%)' : 'none';
+      g.drawImage(image,(image.width-n)/2,(image.height-n)/2,n,n,34,34,188,188);
+      photo.needsUpdate = true;
+    };
+    image.src = url;
+    item.face = sheet(pivot,photo,5);
+    item.face.userData.body = body;
+    pickables.push(item.face);
+    function frame(path) {
+      const map = canvasMap(256,256);
+      const ctx = map.image.getContext('2d');
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      for (const [ink,width] of [['#091224',17],[color,8]]) {
+        ctx.strokeStyle = ink;
+        ctx.lineWidth = width;
+        ctx.stroke(new Path2D(path));
+      }
+      return sheet(pivot,map,6);
+    }
+    item.target = frame('M68 22H22V68 M188 22H234V68 M22 188V234H68 M234 188V234H188');
+    item.border = frame('M128 8L234 54V200L128 248L22 200V54Z');
+  }
+
+  // Две прозрачные плоскости позади рисунка образуют кромку и глубину.
+  function addArt(key,name,url,width,height) {
+    const item = makeItem(key,name,'Двумерный арт',26,0xaadfff);
+    const {pivot,body} = item;
+    const map = canvasMap(width,height);
+    const silhouette = canvasMap(width,height);
+    const g = map.image.getContext('2d');
+    const image = new Image();
+    image.onload = () => {
+      if (key === 'station') {
+        // Контур самой G-UX71 на исходном листе 1280×853.
+        g.translate(-254,-24);
+        g.clip(new Path2D('M590 32H616L943 395V427L617 754H588L263 427V395Z'));
+        g.filter = 'brightness(175%)';
+      }
+      g.drawImage(image,0,0);
+      const ink = silhouette.image.getContext('2d');
+      ink.drawImage(map.image,0,0);
+      ink.globalCompositeOperation = 'source-in';
+      ink.fillStyle = '#fff';
+      ink.fillRect(0,0,width,height);
+      silhouette.needsUpdate = true;
+      map.needsUpdate = true;
+    };
+    image.src = url;
+    item.ratio = height/width;
+    item.face = sheet(pivot,map,5);
+    item.face.userData.body = body;
+    item.face.userData.hitArt = uv => {
+      const x = Math.min(width-1,Math.floor(uv.x*width));
+      const y = Math.min(height-1,Math.floor((1-uv.y)*height));
+      return g.getImageData(x,y,1,1).data[3] > 32;
+    };
+    pickables.push(item.face);
+    item.shadow = sheet(pivot,silhouette,3,0x152941);
+    item.edge = sheet(pivot,silhouette,4,0xa0e0ff);
+  }
+  addArt('ship','Феном','./assets/ships/phenom_2d_hd.webp',1024,309);
+  addArt('station','Гигаструктура G-UX71','../images/gxexp.jpg',700,740);
+
+  function setStyle(mode) {
+    if (mode === 'layers' || mode === 'projection') style = mode;
+    else subject = mode;
+    for (const item of items) {
+      item.group.visible = item.key === subject;
+      // Raycaster обходит и невидимые родительские группы.
+      item.face.layers.set(item.group.visible ? 0 : 1);
+    }
+  }
+  setStyle(subject);
+
   function update(camera,height) {
     const focal = height * camera.projectionMatrix.elements[5] / 2;
-    for (const {group,face,foot,pole} of items) {
+    for (const item of items) {
+      const {group,pivot,foot,pole,key} = item;
+      if (!group.visible) continue;
       offset.subVectors(camera.position,group.position);
       const d = Math.max(.01,offset.length());
       const elevation = Math.abs(offset.y)/d;
+      const side = 1-smooth(elevation,.38,.94);
+      const near = smooth(2.35*focal/d,44,74);
+      const stand = near*side;
       const size = THREE.MathUtils.clamp(2.35*focal/d,48,136)*d/focal;
-      const near = THREE.MathUtils.smoothstep(2.35*focal/d,44,74);
-      const side = 1-THREE.MathUtils.smoothstep(elevation,.38,.94);
-      const stand = style === 'stand' ? near*side : 0;
       upright.setFromAxisAngle(axis,Math.atan2(offset.x,offset.z));
-      face.quaternion.copy(camera.quaternion).slerp(upright,stand);
-      face.scale.setScalar(size);
-      const lift = style === 'flag' ? .74*side : .75*stand;
-      face.position.y = size*lift;
-      foot.visible = pole.visible = lift > .005;
-      foot.material.opacity = Math.min(.9,lift*2);
-      foot.scale.setScalar(size*.49);
-      pole.scale.set(size*.63,size*lift,size*.63);
-      pole.position.y = size*lift/2;
+      pivot.quaternion.copy(camera.quaternion);
+      let lift, base;
+      if (key === 'points') {
+        pivot.quaternion.slerp(upright,stand);
+        pivot.scale.setScalar(size);
+        item.target.material.opacity = 1-stand;
+        item.border.material.opacity = stand;
+        lift = size*.78*stand;
+        base = size*.48;
+      } else {
+        const layers = style === 'layers';
+        const w = Math.max(key === 'ship' ? 8.6 : 5.7,62*d/focal);
+        const h = w*item.ratio;
+        pivot.scale.set(w,h,1);
+        if (layers) pivot.quaternion.slerp(upright,.88*stand);
+        else pivot.rotateX(-.76*side*(.6+.4*near));
+        const depth = layers ? .55*stand : .12*side;
+        item.shadow.position.set(0,layers ? .025*stand : -.08*side,-depth);
+        item.edge.position.set(0,layers ? .012*stand : 0,-depth*.45);
+        item.edge.scale.set(1+.023*side,1+.04*side,1);
+        item.shadow.material.opacity = side*.92;
+        item.edge.material.opacity = (layers ? stand : side)*.9;
+        lift = layers ? (h*.5+.62)*stand : h*.17*side;
+        base = 1.65;
+      }
+      pivot.position.y = lift;
+      const support = key === 'points' || style === 'layers' ? stand : 0;
+      foot.visible = pole.visible = support > .005;
+      foot.material.opacity = Math.min(.9,support*2);
+      foot.scale.setScalar(base);
+      pole.scale.set(base,lift,base);
+      pole.position.y = lift/2;
     }
   }
   return {setStyle,update};

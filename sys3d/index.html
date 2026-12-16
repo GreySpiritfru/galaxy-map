@@ -161,6 +161,7 @@
     }
     .marker-tools .btn { flex:1 0 22%; padding:0 3px; min-height:48px; }
     .marker-tools [data-marker] { flex-basis:30%; }
+    .marker-tools [data-art] { flex-basis:46%; }
     .marker-tools .active { color:white; border-color:#cddced; background:#344864; }
   </style>
 </head>
@@ -194,9 +195,11 @@
   </div>
 
   <div class="marker-tools">
-    <button class="btn active" data-marker="stand" aria-pressed="true">Стенд</button>
-    <button class="btn" data-marker="flag" aria-pressed="false">Вымпел</button>
-    <button class="btn" data-marker="target" aria-pressed="false">Прицел</button>
+    <button class="btn active" data-marker="points" aria-pressed="true">Метки</button>
+    <button class="btn" data-marker="ship" aria-pressed="false">Феном</button>
+    <button class="btn" data-marker="station" aria-pressed="false">G-UX71</button>
+    <button class="btn active" data-art="projection" aria-pressed="true" hidden>Проекция</button>
+    <button class="btn" data-art="layers" aria-pressed="false" hidden>Слои</button>
     <button class="btn" data-angle="near">Вблизи</button>
     <button class="btn" data-angle="far">Издали</button>
     <button class="btn" data-angle="top">Сверху</button>
@@ -211,7 +214,7 @@
   </div>
 
   <script type="module">
-    import { createSystem3DView } from './sys3d-view.js?v=17';
+    import { createSystem3DView } from './sys3d-view.js?v=18';
     const markers = new URLSearchParams(location.search).has('markers');
     document.body.classList.toggle('marker-lab', markers);
     function toggleMarkers(enable) {
@@ -222,11 +225,16 @@
     }
     document.getElementById('btnMarkers').onclick = () => toggleMarkers(true);
     document.getElementById('btnShips').onclick = () => toggleMarkers(false);
-    for (const btn of document.querySelectorAll('[data-marker]')) {
+    for (const btn of document.querySelectorAll('[data-marker],[data-art]')) {
       btn.onclick = () => {
         if (!view) return;
-        view.setMarkerStyle(btn.dataset.marker);
-        for (const b of document.querySelectorAll('[data-marker]')) {
+        card.classList.remove('open');
+        view.setMarkerStyle(btn.dataset.marker || btn.dataset.art);
+        if (btn.dataset.marker) {
+          for (const b of document.querySelectorAll('[data-art]')) b.hidden = btn.dataset.marker === 'points';
+          view.markerView();
+        }
+        for (const b of document.querySelectorAll(btn.dataset.marker ? '[data-marker]' : '[data-art]')) {
           b.classList.toggle('active', b === btn);
           b.setAttribute('aria-pressed', String(b === btn));
         }
@@ -287,8 +295,8 @@
     async function boot() {
       const t0 = performance.now();
       const [sysResp, shipsResp] = await Promise.all([
-        fetch('./data/sol.json?v=17', { cache: 'no-cache' }),
-        fetch('./data/ships.json?v=17', { cache: 'no-cache' }),
+        fetch('./data/sol.json?v=18', { cache: 'no-cache' }),
+        fetch('./data/ships.json?v=18', { cache: 'no-cache' }),
       ]);
       systemData = await sysResp.json();
       if (shipsResp.ok) {

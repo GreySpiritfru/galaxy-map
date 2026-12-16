@@ -1,6 +1,6 @@
 import * as THREE from '../js/vendor/three/three.module.min.js?v=1';
 import { OrbitControls } from '../js/vendor/three/OrbitControls.js?v=1';
-import { createMarkers } from './markers.js?v=17';
+import { createMarkers } from './markers.js?v=18';
 
 const DEFAULT_CAM_POS = [0, 310, 410];
 const ORBIT_SEGMENTS = 128;
@@ -2626,7 +2626,7 @@ export function createSystem3DView(container, systemData, options = {}) {
     const b = typeof idOrBody === 'object' ? idOrBody : bodyById.get(idOrBody);
     if (!b || disposed) return;
     if (b.marker) {
-      flyTo([b.x, 4, b.y + 7], [b.x, 1, b.y], 420);
+      if (!b.art) flyTo([b.x, 4, b.y + 7], [b.x, 1, b.y], 420);
       return;
     }
     const paths = new Set();
@@ -2716,7 +2716,10 @@ export function createSystem3DView(container, systemData, options = {}) {
     const ndcY = -((clientY - rect.top) / rect.height) * 2 + 1;
     raycaster.setFromCamera(new THREE.Vector2(ndcX, ndcY), camera);
     const hits = raycaster.intersectObjects(pickables, false);
-    if (hits.length > 0) return hits[0].object.userData.body;
+    for (const hit of hits) {
+      const {body,hitArt} = hit.object.userData;
+      if (!hitArt || hitArt(hit.uv)) return body;
+    }
 
     // Помощь пальцу на мелких планетах и лунах: ближайший центр в радиусе 24 px
     let best = null;
