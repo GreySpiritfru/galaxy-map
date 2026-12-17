@@ -156,11 +156,14 @@ export function createMarkers(scene, textures, pickables, { lab, loadArt }) {
       if (!group.visible) continue;
       offset.subVectors(camera.position,group.position);
       const d = Math.max(.01,offset.length());
+      const dir = THREE.MathUtils.clamp(offset.y/(d*.08),-1,1);
+      const sign = dir < 0 ? -1 : 1;
       const elevation = Math.abs(offset.y)/d;
       const side = 1-smooth(elevation,.38,.94);
       const near = smooth(2.35*focal/d,44,74);
       const stand = near*side;
-      const size = THREE.MathUtils.clamp(2.35*focal/d,48,136)*d/focal;
+      const baseSize = 2.35*(item.scale ?? 1);
+      const size = Math.min(baseSize*1.1, THREE.MathUtils.clamp(baseSize*focal/d,48,136)*d/focal);
       upright.setFromAxisAngle(axis,Math.atan2(offset.x,offset.z));
       pivot.quaternion.copy(camera.quaternion);
       let lift, lineHeight;
@@ -172,32 +175,33 @@ export function createMarkers(scene, textures, pickables, { lab, loadArt }) {
         lift = size*.78*stand;
         lineHeight = lift - size*.46;
       } else {
-        const w = Math.max((key === 'ship' ? 8.6 : 5.7) * (item.scale ?? 1),62*d/focal);
+        const baseW = (key === 'ship' ? 8.6 : 5.7)*(item.scale ?? 1);
+        const w = THREE.MathUtils.clamp(62*d/focal,baseW,baseW*1.1);
         const h = w*item.ratio;
         pivot.scale.set(w,h,1);
         // 02 → 03. Вблизи рисунок параллелен экрану, глубину даёт только кант.
         const flat = (1-near)*side;
-        pivot.rotateX(-.36*flat);
-        item.shadow.position.set(0,-.012*side,-.04*side);
+        pivot.rotateX(-.36*flat*sign);
+        item.shadow.position.set(0,-.012*side*sign,-.04*side);
         item.edge.position.set(0,0,-.015*side);
         item.edge.scale.set(1+.008*side,1+.015*side,1);
         item.shadow.material.opacity = side*.65;
         item.edge.material.opacity = side*.8;
         lift = (h*.5 + 1.15)*stand;
-        // В центре силуэта Фенома корпус уже колец, тянем линию под него.
+        // В центре силуэта Фенома корпус уже колец, тянем линию от его края к точке.
         lineHeight = lift - h*(key === 'ship' ? .16 : .47);
       }
-      pivot.position.y = lift;
-      // Точка на плоскости орбит. Пунктир заканчивается у нижнего края арта.
+      pivot.position.y = dir*lift;
+      // Точка на плоскости орбит. Пунктир идёт от края арта к точке (сверху вниз или снизу вверх).
       const pixels = focal/d;
-      const opacity = smooth(lineHeight*pixels,0,9);
+      const opacity = smooth(lineHeight*Math.abs(dir)*pixels,0,9);
       foot.visible = pole.visible = opacity > 0;
       foot.material.opacity = opacity;
       pole.material.opacity = opacity*.94;
       foot.quaternion.copy(camera.quaternion);
       foot.scale.setScalar(3.4/pixels);
-      pole.scale.y = Math.max(0,lineHeight);
-      pole.material.scale = pole.scale.y*pixels;
+      pole.scale.y = dir*Math.max(0,lineHeight);
+      pole.material.scale = Math.abs(pole.scale.y)*pixels;
     }
   }
   return {setStyle,update,phenom};

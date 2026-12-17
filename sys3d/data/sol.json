@@ -561,7 +561,9 @@
       },
       "entity": 47,
       "entityName": "gas_giant_saturn_entity",
-      "ringTexture": "assets/rings/ring_01_large.webp"
+      "ringTexture": "assets/rings/ring_01_large.webp",
+      "ringInner": 1.42,
+      "ringOuter": 2.68
     },
     {
       "id": 16,
@@ -612,7 +614,7 @@
       "isStar": false,
       "isMoon": false,
       "moonOf": null,
-      "hasRing": false,
+      "hasRing": true,
       "texture": "assets/planets/gas_giant_08_2048.webp",
       "surfaceShader": "PdxMeshGasGiant",
       "normalMap": "assets/planets/gas_giant_01_normal_2048.webp",
@@ -628,7 +630,9 @@
       },
       "entity": 63,
       "entityName": "gas_giant_uranus_entity",
-      "ringTexture": null
+      "ringTexture": "assets/rings/ring_02_low.webp",
+      "ringInner": 1.42,
+      "ringOuter": 2.15
     },
     {
       "id": 18,

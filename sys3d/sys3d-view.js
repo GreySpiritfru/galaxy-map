@@ -1,12 +1,12 @@
 import * as THREE from '../js/vendor/three/three.module.min.js?v=1';
 import { OrbitControls } from '../js/vendor/three/OrbitControls.js?v=1';
-import { createMarkers, phenomMarker } from './markers.js?v=22';
+import { createMarkers, phenomMarker } from './markers.js?v=23';
 
 const DEFAULT_CAM_POS = [0, 310, 410];
 const ORBIT_SEGMENTS = 128;
 const TAU = 2 * Math.PI;
 const SOL_ORBITS = new Map([
-  [25, [75, 44]], [40, [145, 62]], [60, [210, 82]], [85, [320, 106]],
+  [25, [75, 50]], [40, [145, 68]], [60, [210, 88]], [85, [320, 112]],
   [115, [470, 155]], [160, [760, 225]], [215, [1150, 315]],
   [285, [1700, 425]], [370, [2350, 530]], [460, [2900, 625]],
 ]);
@@ -215,6 +215,7 @@ function createPlanetMaterial(opts) {
         uniform sampler2D uRingMap;
         uniform vec3 uRingNormal;
         uniform vec4 uRingBody;
+        uniform vec2 uRingBounds;
       #endif
       uniform sampler2D uDiffuse;
       uniform sampler2D uNormal;
@@ -325,8 +326,8 @@ function createPlanetMaterial(opts) {
           if (abs(incidence) > 0.001) {
             float t = -dot(uRingNormal, rel) / incidence;
             float radius = length(rel + t * L) / uRingBody.w;
-            if (t > 0.0 && radius > 1.42 && radius < 2.68) {
-              float v = (2.68 - radius) / 1.26;
+            if (t > 0.0 && radius > uRingBounds.x && radius < uRingBounds.y) {
+              float v = (uRingBounds.y - radius) / max(0.001, uRingBounds.y - uRingBounds.x);
               float opacity = texture2D(uRingMap, vec2(0.5, v), 2.0).a;
               transmission *= 1.0 - 0.84 * opacity;
             }
@@ -1838,7 +1839,7 @@ export function createSystem3DView(container, systemData, options = {}) {
   controls.minDistance = 4;
   controls.maxDistance = 1400;
   controls.minPolarAngle = 0;
-  controls.maxPolarAngle = Math.PI * 0.47;
+  controls.maxPolarAngle = Math.PI * 0.68;
   controls.screenSpacePanning = false;
 
   // Ресурсы для последующего dispose()
@@ -2041,7 +2042,8 @@ export function createSystem3DView(container, systemData, options = {}) {
   }
 
   function outerRadius(state) {
-    return Math.max(state.radius * (state.body.hasRing ? 2.7 : 1), ...state.moons.map(m => m.orbit + m.radius));
+    const ringOuter = state.body.hasRing ? (state.body.ringOuter || 2.68) : 1;
+    return Math.max(state.radius * ringOuter, ...state.moons.map(m => m.orbit + m.radius));
   }
 
   function layoutOrbits(items, innerEdge, moons) {
@@ -2449,11 +2451,13 @@ export function createSystem3DView(container, systemData, options = {}) {
       tiltGroup.add(atmMesh);
     }
 
-    // Кольца (Real Space PdxMeshPlanetRingsRS: 1.42×..2.68×, взаимные тени)
+    // Кольца (Real Space PdxMeshPlanetRingsRS, взаимные тени)
     if (b.hasRing && b.ringTexture) {
+      const ringInner = b.ringInner || 1.42;
+      const ringOuter = b.ringOuter || 2.68;
       const rTex = loadCachedTexture(b.ringTexture, true);
-      const rGeo = makeRadialRingGeometry(r * 1.42, r * 2.68, 128);
-      const rMat = createRingMaterial(rTex, 1.75, group.position, r, 0);
+      const rGeo = makeRadialRingGeometry(r * ringInner, r * ringOuter, 128);
+      const rMat = createRingMaterial(rTex, ringOuter < 2.3 ? 1.5 : 1.75, group.position, r, 0);
       geometries.add(rGeo);
       materials.add(rMat);
       const ringMesh = new THREE.Mesh(rGeo, rMat);
@@ -2463,6 +2467,7 @@ export function createSystem3DView(container, systemData, options = {}) {
       mat.uniforms.uRingMap = { value: rTex };
       mat.uniforms.uRingNormal = { value: new THREE.Vector3() };
       mat.uniforms.uRingBody = { value: new THREE.Vector4(px, 0, pz, r) };
+      mat.uniforms.uRingBounds = { value: new THREE.Vector2(ringInner, ringOuter) };
       state.ring = { mesh: ringMesh, uniforms: rMat.uniforms, planetUniforms: mat.uniforms };
     }
 
@@ -2663,7 +2668,7 @@ export function createSystem3DView(container, systemData, options = {}) {
       const { body, baseRadius, sol } = state;
       let radius = baseRadius;
       if (realistic) {
-        radius = sol?.[0] ?? (isSol && body.isStar ? 26 :
+        radius = sol?.[0] ?? (isSol && body.isStar ? 19.5 :
           isSol && isAsteroid(body) ? 0.32 + 0.1 * bodySeed(body.id) :
           Math.max(0.35, 0.9 * baseRadius ** 0.88));
       }
@@ -2671,7 +2676,8 @@ export function createSystem3DView(container, systemData, options = {}) {
       state.visual.scale.setScalar(radius / baseRadius);
     }
     for (const state of bodies) {
-      layoutOrbits(state.moons, state.radius * (state.body.hasRing ? 2.7 : 1), true);
+      const ringOuter = state.body.hasRing ? (state.body.ringOuter || 2.68) : 1;
+      layoutOrbits(state.moons, state.radius * ringOuter, true);
     }
     orbitByRadius.clear();
     systemEdge = layoutOrbits(planets, sunState?.radius ?? 0, false);
@@ -2808,7 +2814,7 @@ export function createSystem3DView(container, systemData, options = {}) {
     const hHalf = Math.atan(Math.tan(vHalf) * aspect);
     const minHalf = Math.min(vHalf, hHalf);
     const r = state.radius;
-    const visualR = b.hasRing ? r * 2.7 : r;
+    const visualR = b.hasRing ? r * (b.ringOuter || 2.68) : r;
     const fill = b.hasRing ? 0.72 : (b.isStar ? 0.48 : 0.54);
     const dist = Math.max(4, visualR / (Math.sin(minHalf) * fill));
     if (x !== 0 || z !== 0) {
@@ -3190,8 +3196,14 @@ export function createSystem3DView(container, systemData, options = {}) {
     const state = findState(id);
     if (!state) return null;
     const { x, y, z } = state.group.position;
-    return { x, y, z, radius: state.radius, orbit: state.orbit,
+    const res = { x, y, z, radius: state.radius, orbit: state.orbit,
       beltRotY: state.baseOrbit != null ? state.group.rotation.y : null };
+    if (state.body?.id === phenomMarker.id && markers?.phenom) {
+      res.pivotY = markers.phenom.pivot.position.y;
+      res.poleScaleY = markers.phenom.pole.scale.y;
+      res.artWidth = markers.phenom.pivot.scale.x;
+    }
+    return res;
   }
 
   function dispose() {
@@ -3273,6 +3285,7 @@ export function createSystem3DView(container, systemData, options = {}) {
       if (!Number.isFinite(sec)) return;
       orbitTime = Math.max(0, sec);
       applyOrbitTime();
+      if (markers && viewH) markers.update(camera, viewH);
     },
     toBaseCoords,
     fromBaseCoords,

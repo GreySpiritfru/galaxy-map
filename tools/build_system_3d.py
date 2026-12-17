@@ -342,23 +342,39 @@ def convert_normal_dds_webp(
     return str(dst.relative_to(ROOT / "sys3d")).replace("\\", "/"), has_emissive
 
 
-def export_ring_texture(mod_dir: Path, game_dir: Path, dst: Path, rebuild: bool = False) -> str:
-    """Экспортирует широкую текстуру колец из Real Space (без искажения альфы)."""
-    dst.parent.mkdir(parents=True, exist_ok=True)
-    if rebuild or not dst.exists():
-        src = find_asset(
-            mod_dir,
-            game_dir,
-            [
-                "gfx/models/planets/ring_tiling_01_large_diffuse.dds",
-                "gfx/models/planets/ring_tiling_diffuse.dds",
-            ],
-        )
+RING_PROFILES = {
+    "large": ("large", 1.42, 2.68),
+    "sparse": ("sparse", 1.42, 2.45),
+    "small": ("sparse", 1.42, 2.10),
+    "thin": ("thin", 1.42, 2.15),
+    "low": ("low", 1.42, 2.15),
+    "big": ("rare", 1.42, 2.15),
+    "rare": ("rare", 1.42, 2.15),
+}
+
+
+def export_ring_asset(mod_dir: Path, game_dir: Path, rings_dir: Path, ring_tag: tuple[str, str] | None, rebuild: bool = False) -> tuple[str, float, float]:
+    """Экспортирует текстуру колец из Real Space и возвращает (rel_path, inner_r, outer_r)."""
+    rings_dir.mkdir(parents=True, exist_ok=True)
+    candidates = []
+    if ring_tag:
+        num, kind = ring_tag
+        tex_kind, inner_r, outer_r = RING_PROFILES.get(kind, ("large", 1.42, 2.68))
+        out_name = f"ring_{num}_{kind}.webp"
+        candidates.append((f"gfx/models/planets/ring_tiling_{num}_{tex_kind}_diffuse.dds", out_name, inner_r, outer_r))
+    candidates.append(("gfx/models/planets/ring_tiling_01_large_diffuse.dds", "ring_01_large.webp", 1.42, 2.68))
+    candidates.append(("gfx/models/planets/ring_tiling_diffuse.dds", "ring_01_large.webp", 1.42, 2.68))
+
+    for rel_dds, out_name, inner_r, outer_r in candidates:
+        src = find_asset(mod_dir, game_dir, rel_dds)
         if not src:
-            raise RuntimeError("Не найдена текстура колец")
-        im = Image.open(src).convert("RGBA")
-        im.save(dst, "WEBP", quality=95, method=4)
-    return str(dst.relative_to(ROOT / "sys3d")).replace("\\", "/")
+            continue
+        dst = rings_dir / out_name
+        if rebuild or not dst.exists():
+            im = Image.open(src).convert("RGBA")
+            im.save(dst, "WEBP", quality=95, method=4)
+        return str(dst.relative_to(ROOT / "sys3d")).replace("\\", "/"), inner_r, outer_r
+    raise RuntimeError("Не найдена текстура колец")
 
 
 def blocks(source, key):
@@ -592,8 +608,6 @@ def build_system(slug_ru: str, save_path: Path, mod_dir: Path, game_dir: Path, r
         "coldStoneColor": hsv_to_hex(0.09, 0.85, 0.90),
     }
 
-    ring_rel = export_ring_texture(mod_dir, game_dir, assets_dir / "rings/ring_01_large.webp", rebuild=rebuild)
-
     # Парсим планеты системы
     pl_text = extract_block(gs, r"^planets=\s*\{\s*\n\tplanet=\s*\{")
     raw_bodies = []
@@ -614,6 +628,8 @@ def build_system(slug_ru: str, save_path: Path, mod_dir: Path, game_dir: Path, r
         sz_m = re.search(r"planet_size=(\d+)", pb)
         orb_m = re.search(r"orbit=([\d.]+)", pb)
         moon_of_m = re.search(r"moon_of=(\d+)", pb)
+        ring_m = re.search(r"\bhas_rings_(\d+)_(large|sparse|small|thin|low|big|rare)\b", pb)
+        ring_tag = (ring_m.group(1), ring_m.group(2)) if ring_m else None
         raw_bodies.append({
             "id": int(pid),
             "rawName": raw_name,
@@ -628,7 +644,8 @@ def build_system(slug_ru: str, save_path: Path, mod_dir: Path, game_dir: Path, r
             "isStar": pclass.endswith("_star") or pclass == "pc_black_hole",
             "isMoon": "is_moon=yes" in pb,
             "moonOf": int(moon_of_m.group(1)) if moon_of_m else None,
-            "hasRing": "has_ring=yes" in pb,
+            "hasRing": ("has_ring=yes" in pb) or bool(ring_tag),
+            "ringTag": ring_tag,
         })
 
     ru_loc = load_ru_localisation(game_dir, mod_dir, name_keys)
@@ -714,6 +731,11 @@ def build_system(slug_ru: str, save_path: Path, mod_dir: Path, game_dir: Path, r
         if is_asteroid and b["orbit"] > 0:
             asteroid_orbits.add(round(b["orbit"], 2))
 
+        ring_rel, ring_inner, ring_outer = (
+            export_ring_asset(mod_dir, game_dir, assets_dir / "rings", b["ringTag"], rebuild=rebuild)
+            if b["hasRing"] else (None, None, None)
+        )
+
         bodies.append({
             "id": b["id"],
             "name": display_name,
@@ -741,7 +763,8 @@ def build_system(slug_ru: str, save_path: Path, mod_dir: Path, game_dir: Path, r
             "atmosphere": b["atmosphere"],
             "entity": b["entity"],
             "entityName": b["entityName"],
-            "ringTexture": ring_rel if b["hasRing"] else None,
+            "ringTexture": ring_rel,
+            **({"ringInner": ring_inner, "ringOuter": ring_outer} if ring_rel else {}),
         })
 
     # В каталоге лежат общие текстуры других систем, --rebuild их не удаляет.
