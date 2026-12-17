@@ -39,16 +39,16 @@
    + записи стопки; по ней, как и раньше, — History API, фокус и ✕/↩.
    Временные слои (Flappy, обучение, статья в модале) — по-прежнему по DOM.
    ============================================================ */
-import { closeModal, isArticleOpen } from './modal.js?v=279';
-import { closeSystem, isSystemOpen, isSystemLoreOpen, showSystemMap, getOpenSystem } from './system-view.js?v=279';
-import { closePhenom, isPhenomOpen } from './phenom.js?v=279';
-import { closeStory, isStoryOpen } from './stories.js?v=279';
-import { closeCharacter, isCharacterOpen } from './characters.js?v=279';
-import { closeTour, isTourOpen } from './tour.js?v=279';
-import { isViewerOpen, closeViewer } from './viewer.js?v=279';
-import { postsReaderDepth, postsReaderBack } from './posts-reader.js?v=279';
-import { planshetDepth, planshetBack } from './planshet.js?v=279';
-import { wakePanel } from './panel-idle.js?v=279';
+import { closeModal, isArticleOpen } from './modal.js?v=280';
+import { closeSystem, isSystemOpen, isSystemLoreOpen, showSystemMap, getOpenSystem, isSystemNodesOpen, setSystemNodesOpen } from './system-view.js?v=280';
+import { closePhenom, isPhenomOpen } from './phenom.js?v=280';
+import { closeStory, isStoryOpen } from './stories.js?v=280';
+import { closeCharacter, isCharacterOpen } from './characters.js?v=280';
+import { closeTour, isTourOpen } from './tour.js?v=280';
+import { isViewerOpen, closeViewer } from './viewer.js?v=280';
+import { postsReaderDepth, postsReaderBack } from './posts-reader.js?v=280';
+import { planshetDepth, planshetBack } from './planshet.js?v=280';
+import { wakePanel } from './panel-idle.js?v=280';
 
 /* Мини-игра (js/flappy.js, v=195) — модуль грузится только по нажатию, поэтому
    отсюда его не импортируем: смотрим на класс слоя, закрываем событием. */
@@ -96,6 +96,7 @@ document.addEventListener('viewer-change', () => scheduleSync());
 /* Планшет («Ноды», js/planshet.js, с 02.11.2026 — прямо в карте): шторка разделов, поиск, своя
    карточка/новость — свои шаги «назад». Он ниже окон карты: закрывается, когда их уже нет. */
 document.addEventListener('planshet-change', () => scheduleSync());
+document.addEventListener('system-change', () => scheduleSync());
 document.addEventListener('layer-closed', (e) => {
   screens = screens.filter(s => s.layer !== e.detail);
   scheduleSync();
@@ -132,7 +133,7 @@ function transientDepth() {
 
 function depth() {
   syncScreens();
-  return transientDepth() + screens.length + planshetDepth();
+  return transientDepth() + screens.length + (isSystemOpen() && isSystemNodesOpen() ? 1 : 0) + planshetDepth();
 }
 
 /* Закрывает ровно один верхний слой. Порядок — по фактическому z-index
@@ -171,6 +172,10 @@ function closeTop() {
     screens.pop();
     if (restorer(prev) !== false) { scheduleSync(); return true; }
     screens.push(top);
+  }
+  if (top.layer === 'system') {
+    if (planshetDepth() > 0) return !!planshetBack();
+    if (isSystemNodesOpen()) { setSystemNodesOpen(false); return true; }
   }
   layerOf(top.layer).close();
   return true;

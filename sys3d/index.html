@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Феном — 3D прототип системы (Солнце)</title>
-  <script src="../js/vendor/telegram-web-app.js?v=279"></script>
+  <script src="../js/vendor/telegram-web-app.js?v=280"></script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html, body {
@@ -212,7 +212,7 @@
   </div>
 
   <script type="module">
-    import { createSystem3DView } from './sys3d-view.js?v=24';
+    import { createSystem3DView } from './sys3d-view.js?v=25';
     const markers = new URLSearchParams(location.search).has('markers');
     document.body.classList.toggle('marker-lab', markers);
     function toggleMarkers(enable) {
@@ -317,8 +317,8 @@
     async function boot() {
       const t0 = performance.now();
       const [sysResp, shipsResp] = await Promise.all([
-        fetch('./data/sol.json?v=24', { cache: 'no-cache' }),
-        fetch('./data/ships.json?v=24', { cache: 'no-cache' }),
+        fetch('./data/sol.json?v=25', { cache: 'no-cache' }),
+        fetch('./data/ships.json?v=25', { cache: 'no-cache' }),
       ]);
       systemData = await sysResp.json();
       if (shipsResp.ok) {

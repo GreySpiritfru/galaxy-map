@@ -605,7 +605,8 @@ body:has(.modal-backdrop.open, .phenom-overlay.open, .system-overlay.open) .edit
 body:has(.modal-backdrop.open, .phenom-overlay.open, .system-overlay.open) .editor-toast { display: none; }
 /* Панель карты под окнами тоже не нужна (v=202): сквозь полупрозрачные края
    окна её подписи ложились под текст (альбомная ориентация, подсказка «?»). */
-body:has(.modal-backdrop.open, .phenom-overlay.open, .system-overlay.open, .flappy-overlay.open) .map-dock { visibility: hidden; }
+body:has(.modal-backdrop.open, .phenom-overlay.open, .flappy-overlay.open) .map-dock { visibility: hidden; }
+body:has(.modal-backdrop.open, .phenom-overlay.open, .flappy-overlay.open) .system-strip-dock { visibility: hidden; }
 
 .editor-toast {
   position: absolute;
@@ -996,10 +997,20 @@ body:has(.modal-backdrop.open, .phenom-overlay.open, .system-overlay.open, .flap
   line-height: 1;
   white-space: nowrap;
 }
+.dock-brand-arrow {
+  flex: 0 0 auto;
+  font-size: 11px;
+  line-height: 1;
+  opacity: 0.78;
+  margin-left: 1px;
+  transition: transform 0.2s ease;
+}
+.map-dock.menu-open .dock-brand-arrow { transform: rotate(180deg); }
 /* Открытая шторка «Феном» не подсвечивает (v=233, владелец): видно, что таблетка выросла в шторку. */
 @media (max-width: 380px) {
-  .dock-brand { padding: 0 2px 0 10px; }
-  .dock-brand-name { font-size: 25px; }
+  .dock-brand { padding: 0 7px 0 10px; gap: 3px; }
+  .dock-brand-name { font-size: 21px; }
+  .dock-brand-arrow { font-size: 10px; margin-left: 0; }
 }
 /* Новичку, пока не открыл справку, — мягкое кольцо у «Феном ▴» (onboarding.js; до v=227 — у круглой «?»). Только opacity. */
 .dock-brand.pulse::before {
@@ -3780,7 +3791,7 @@ mark.find-hit.find-cur { animation: findFlash 2.2s ease-out; }
   --panel-idle-bg: rgba(16,16,24,0.37);
   --panel-idle-ink: 0.80;
 }
-body.planshet-on #svgWidget :where(.map-dock, .p-menu, .p-search) {
+body.planshet-on #svgWidget :where(.map-dock, .system-strip-dock, .p-menu, .p-search) {
   --panel-awake-bg: rgba(12,12,18,0.97);
   --panel-idle-bg: rgba(12,12,18,0.65);
 }
@@ -4089,3 +4100,113 @@ body:has(.posts-reader-overlay.open) .view-lens { visibility: hidden; }
 .reader-footer { display: grid; justify-items: center; gap: 4px; padding-block: 8px; text-align: center; }
 .reader-message { margin: 0; color: var(--ui-muted); }
 .posts-reader-overlay [hidden] { display: none; }
+
+/* ===== Двухъярусная нижняя плашка и 3D-слой внутри системы (Этап 3, Вариант 3) ===== */
+body.system-open #planshet { z-index: 205; }
+body.system-open .map-dock { z-index: 215; }
+body.system-open .dock-bar { border-radius: 0 0 20px 20px; }
+.system-strip-dock {
+  position: fixed;
+  left: var(--dock-l, 5px);
+  right: auto;
+  width: var(--dock-w, calc(100% - 10px));
+  bottom: var(--dock-top, 78px);
+  z-index: 216;
+  margin: 0;
+  max-width: none;
+  border-radius: 20px 20px 0 0;
+  box-shadow: 0 -6px 20px var(--panel-shadow);
+  transform: translateY(var(--sys-menu-y, 0px));
+  will-change: transform;
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.system-strip-dock[hidden],
+.node-dock[hidden] { display: none !important; }
+.system-strip-dock::after {
+  border-radius: 20px 20px 0 0;
+  box-shadow: inset 1px 0 var(--panel-line), inset -1px 0 var(--panel-line), inset 0 1px var(--panel-line);
+}
+.system-strip-dock.single > .tabbar {
+  height: 48px;
+  border-radius: 20px 0 0 0;
+}
+.system-strip-dock.single > .tabbar .toolbar-close-btn {
+  width: 52px;
+  min-height: 48px;
+}
+.system-strip-dock.single > .node-links {
+  border-radius: 20px 20px 0 0;
+  border-bottom: 1px solid var(--panel-line);
+}
+.system-strip-dock.single > .node-links > .node-strip {
+  height: 48px;
+  padding-left: 54px;
+}
+body:not(:has(.tour-overlay.open)) #svgWidget.panel-idle:not(:has(.map-dock :focus-visible, .system-strip-dock :focus-visible, .p-menu :focus-visible, .p-menu:focus-visible, .p-search :focus)) .system-strip-dock {
+  --panel-bg: var(--panel-idle-bg, rgba(12,12,18,0.83));
+  --panel-fade: var(--panel-idle-duration) ease;
+  --panel-shadow: rgba(0,0,0,0.15);
+  --panel-line: rgba(255,255,255,0.045);
+  --panel-ink: var(--panel-idle-ink, 0.86);
+}
+.sys3d-labels {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.sys3d-labels.labels-hidden { display: none; }
+#systemContainer svg.system-labels-hidden text { display: none; }
+.sys3d-label {
+  position: absolute;
+  top: 0;
+  left: 0;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-size: 11px;
+  font-weight: 500;
+  color: #dce8f8;
+  text-shadow: 0 1px 3px #000, 0 0 6px #000;
+  white-space: nowrap;
+  user-select: none;
+}
+.sys3d-label.is-star {
+  color: #ffe28a;
+  font-weight: 600;
+  font-size: 12px;
+}
+.sys3d-label.is-moon {
+  color: #9cb4d4;
+  font-size: 10px;
+}
+.sys3d-label.is-ship {
+  color: #8ce8ff;
+  font-weight: 600;
+  font-size: 11px;
+}
+.sys3d-label.is-marker {
+  color: #ececf2;
+  font-weight: 600;
+  font-size: 11px;
+}
+.system-toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(var(--dock-top, 78px) + 58px);
+  transform: translateX(-50%);
+  z-index: 220;
+  max-width: calc(100vw - 24px);
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: rgba(14,14,20,0.92);
+  box-shadow: inset 0 0 0 1px rgba(175,238,238,0.45), 0 8px 22px rgba(0,0,0,0.5);
+  color: #ececf2;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-size: 13px;
+  line-height: 1.35;
+  text-align: center;
+  pointer-events: none;
+}
+.system-toast[hidden] { display: none; }

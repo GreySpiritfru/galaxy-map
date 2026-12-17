@@ -15,14 +15,14 @@
    (нижний, он же умеет тайловую карту), stories.js (средний) и characters.js
    (верхний, персонаж; с 24.09.2026 — раньше он был статьёй в модале).
    ============================================================ */
-import { escapeHtml } from './modal.js?v=279';
-import { REF_ARTICLES } from './articles.js?v=279';
-import { renderMirror, renderModule, mirrorDoc, scrollToAnchor, anchorOf, openExternal } from './reader.js?v=279';
-import { renderSheetCard } from './sheet-card.js?v=279';
-import { wireImageGallery } from './viewer.js?v=279';
-import { frameHtml, safeHttps } from './net.js?v=279';
-import { loadRolls, rollsOf, rollRowHtml, d20Faces, average, NPC_SIDE, NPC_DEFAULT } from './rolls.js?v=279';
-import { wakePanel } from './panel-idle.js?v=279';
+import { escapeHtml } from './modal.js?v=280';
+import { REF_ARTICLES } from './articles.js?v=280';
+import { renderMirror, renderModule, mirrorDoc, scrollToAnchor, anchorOf, openExternal } from './reader.js?v=280';
+import { renderSheetCard } from './sheet-card.js?v=280';
+import { wireImageGallery } from './viewer.js?v=280';
+import { frameHtml, safeHttps } from './net.js?v=280';
+import { loadRolls, rollsOf, rollRowHtml, d20Faces, average, NPC_SIDE, NPC_DEFAULT } from './rolls.js?v=280';
+import { wakePanel } from './panel-idle.js?v=280';
 
 /* Куда идти новичку: шаблон анкеты и контакты админов — посты инфоканала.
    Одни и те же в обучении (js/tour.js) и в плашке набора ниже. */
@@ -902,7 +902,7 @@ function stripEl(view, parent, title, stacks, canOpen, go) {
     crumb.className = 'node-crumb';
     const pname = parent.name || parent.label || '';
     crumb.title = parent.kindLabel ? `${parent.kindLabel}: ${pname}` : pname;
-    crumb.appendChild(markerEl(parent, 'node-strip-marker'));
+    if (!parent.noMarker) crumb.appendChild(markerEl(parent, 'node-strip-marker'));
     const name = document.createElement('span');
     name.className = 'node-crumb-name';
     name.textContent = parent.label || pname;

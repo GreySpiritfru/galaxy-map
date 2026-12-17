@@ -1,6 +1,6 @@
 import * as THREE from '../js/vendor/three/three.module.min.js?v=1';
 import { OrbitControls } from '../js/vendor/three/OrbitControls.js?v=1';
-import { createMarkers, phenomMarker } from './markers.js?v=24';
+import { createMarkers, phenomMarker } from './markers.js?v=25';
 
 const DEFAULT_CAM_POS = [0, 310, 410];
 const ORBIT_SEGMENTS = 128;
@@ -1839,7 +1839,7 @@ export function createSystem3DView(container, systemData, options = {}) {
 
   // HTML-слой подписей
   const labelsLayer = document.createElement('div');
-  labelsLayer.className = 'sys3d-labels';
+  labelsLayer.className = 'sys3d-labels' + (options.labelsVisible === false ? ' labels-hidden' : '');
   container.appendChild(labelsLayer);
 
   const scene = new THREE.Scene();
@@ -2196,11 +2196,17 @@ export function createSystem3DView(container, systemData, options = {}) {
 
   const pickables = [];
   const markerLab = !!options.markers;
-  const markers = markerLab || isSol
+  const worldMarkers = Array.isArray(options.worldMarkers) ? options.worldMarkers : [];
+  const showDemoPhenom = options.showDemoPhenom !== false && isSol;
+  const needMarkers = markerLab || showDemoPhenom || worldMarkers.length > 0;
+  const markers = needMarkers
     ? createMarkers(scene, textures, pickables, {
-      lab: markerLab, loadArt: (path, ready) => enqueue(path, ready, 1),
+      lab: markerLab,
+      points: worldMarkers,
+      showDemoPhenom,
+      loadArt: (path, ready) => enqueue(path, ready, 1),
     }) : null;
-  if (markers && !markerLab) {
+  if (markers?.phenom && !markerLab) {
     const state = { body: phenomMarker, group: markers.phenom.group, baseRadius: 4.3, baseY: 0 };
     states.set(phenomMarker.id, state);
     followers.push(state);
@@ -2211,6 +2217,18 @@ export function createSystem3DView(container, systemData, options = {}) {
   const fadeItems = [];
   const instancedBelts = [];
   const labelItems = [];
+  if (markers?.worldItems?.length) {
+    for (const item of markers.worldItems) {
+      const state = { body: item.body, group: item.group, markerItem: item, baseRadius: 2.35, radius: 2.35, baseY: 0 };
+      states.set(item.body.id, state);
+      followers.push(state);
+      const el = document.createElement('div');
+      el.className = 'sys3d-label is-marker';
+      el.textContent = item.body.name;
+      labelsLayer.appendChild(el);
+      labelItems.push({ body: item.body, group: item.group, state, el, lastVis: null, lastX: -9999, lastY: -9999 });
+    }
+  }
   const orbitCache = new Set();
   const shipRoots = [];
   const shipMaterials = [];
@@ -2502,7 +2520,7 @@ export function createSystem3DView(container, systemData, options = {}) {
     labelItems.push({ body: b, group, state, el, lastVis: null, lastX: -9999, lastY: -9999 });
   }
 
-  if (markers && !markerLab) {
+  if (markers?.phenom && !markerLab) {
     const el = document.createElement('div');
     el.className = 'sys3d-label is-ship';
     el.textContent = phenomMarker.name;
@@ -2741,7 +2759,8 @@ export function createSystem3DView(container, systemData, options = {}) {
       state.orbit = Math.hypot(state.body.x, state.body.y);
       state.group.position.y = state.baseY * scale;
       if (state.body.isShip) state.group.scale.setScalar((state.body.length || 4) * scale);
-      else markers.phenom.scale = scale;
+      else if (state.markerItem) state.markerItem.scale = scale;
+      else if (markers?.phenom) markers.phenom.scale = scale;
     }
     applyOrbitTime();
     updateCameraLimits();
@@ -2914,6 +2933,8 @@ export function createSystem3DView(container, systemData, options = {}) {
     }
   };
 
+  const eclipticPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+  const planeHit = new THREE.Vector3();
   const onPointerUp = (e) => {
     const start = pointerDownPos.get(e.pointerId);
     pointerDownPos.delete(e.pointerId);
@@ -2922,6 +2943,24 @@ export function createSystem3DView(container, systemData, options = {}) {
     if (Math.hypot(e.clientX - start.x, e.clientY - start.y) > slop) return;
 
     suppressClickUntil = performance.now() + 450;
+    if (typeof options.isPicking === 'function' && options.isPicking()) {
+      const hit = pickBodyAt(e.clientX, e.clientY);
+      if (hit?.worldMarker) {
+        options.onPickPlane?.({ x: Math.round(hit.x * 10) / 10, y: Math.round(hit.y * 10) / 10 });
+        return;
+      }
+      const rect = canvas.getBoundingClientRect();
+      if (rect.width && rect.height) {
+        const ndcX = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+        const ndcY = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+        raycaster.setFromCamera(new THREE.Vector2(ndcX, ndcY), camera);
+        if (raycaster.ray.intersectPlane(eclipticPlane, planeHit)) {
+          const base = toBaseCoords(planeHit.x, planeHit.z, orbitTime);
+          options.onPickPlane?.({ x: Math.round(base.x * 10) / 10, y: Math.round(base.z * 10) / 10 });
+        }
+      }
+      return;
+    }
     const now = performance.now();
     if (now - lastTapTime < 320 && Math.hypot(e.clientX - lastTapX, e.clientY - lastTapY) < 40) {
       lastTapTime = 0;
@@ -2935,7 +2974,11 @@ export function createSystem3DView(container, systemData, options = {}) {
     const hit = pickBodyAt(e.clientX, e.clientY);
     if (hit) {
       focusBody(hit);
-      onSelect(hit);
+      if (hit.worldMarker && typeof options.onSelectMarker === 'function') {
+        options.onSelectMarker(hit.id);
+      } else {
+        onSelect(hit);
+      }
     }
   };
 
@@ -3288,6 +3331,13 @@ export function createSystem3DView(container, systemData, options = {}) {
     dispose,
     resetView,
     focusBody,
+    focusById(id) {
+      const state = findState(id);
+      if (state) focusBody(state.body);
+    },
+    setLabelsVisible(flag) {
+      labelsLayer.classList.toggle('labels-hidden', !flag);
+    },
     setTopDownView,
     setCameraView,
     markerView,

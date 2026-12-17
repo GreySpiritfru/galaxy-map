@@ -15,7 +15,7 @@
         || url.searchParams.get('startapp')
         || fragment.get('tgWebAppStartParam');
       if (startParam === 'sys3d') {
-        location.replace('sys3d/index.html?v=24' + location.hash);
+        location.replace('sys3d/index.html?v=25' + location.hash);
         return;
       }
       const entry = fragment.get('reader');
@@ -33,15 +33,15 @@
       }
     })();
   </script>
-  <script src="js/vendor/telegram-web-app.js?v=279"></script>
+  <script src="js/vendor/telegram-web-app.js?v=280"></script>
   <!-- Самый тяжёлый файл на странице (~2.7 МБ после пережатия подложки в WebP,
        см. tools/optimize-map-svg.py) — без preload браузер начинает качать его
        только после разбора HTML и выполнения JS до строки с fetch() в map.js;
        так эта загрузка стартует параллельно с остальным. -->
   <link rel="preload" href="map.svg" as="fetch" crossorigin />
   <link rel="preload" href="images/splash-logo.webp" as="image" />
-  <link rel="stylesheet" href="css/styles.css?v=279" />
-  <link rel="stylesheet" href="css/sheet-card.css?v=279" />
+  <link rel="stylesheet" href="css/styles.css?v=280" />
+  <link rel="stylesheet" href="css/sheet-card.css?v=280" />
 </head>
 <body>
 
@@ -100,6 +100,12 @@
   <!-- Планшет (режим «Ноды», js/planshet.js): с 02.11.2026 (v=219) — прямо здесь, не во фрейме;
        модули planshet/ грузятся при первом показе. -->
   <div class="planshet-surface" id="planshet" hidden></div>
+  <div class="node-dock single system-strip-dock" id="systemStripDock" hidden>
+    <div class="node-links system-links" id="systemLinks" hidden></div>
+    <div class="tabbar system-strip-bar">
+      <button type="button" class="toolbar-close-btn" id="systemBack" aria-label="Закрыть"><svg class="ui-x" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </div>
+  </div>
   <div class="map-dock" id="controls">
     <!-- Скрытые входы (v=228): «?» — справка (шторка жмёт его, onHelp в js/planshet.js); 🏷️ «меньше подписей» и
          ▦ планшет/граф — одна кнопка в шторке «Феном ▴» (#menuLabels на карте / #menuGraph в нодах), логика — на этих
@@ -112,7 +118,7 @@
            сюжет, вид, помощь) и 🔍 (поиск по Феному, и на карте); справа отдельной плашкой — все три режима, и в «Нодах». -->
       <div class="dock-planshet" id="dockPlanshet">
         <button id="planshetBrand" class="dock-brand" aria-haspopup="dialog" aria-expanded="false" title="Схема корабля, разделы, сюжет, помощь">
-          <span class="dock-brand-name">Феном</span>
+          <span class="dock-brand-name">Феном</span><span class="dock-brand-arrow" aria-hidden="true">▴</span>
         </button>
         <button id="planshetSearch" class="dock-tool" title="Поиск" aria-label="Поиск"><svg class="dock-svg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg></button>
       </div>
@@ -174,13 +180,9 @@
      самый явный и понятный "путь назад", отдельная стрелка тут только
      дублировала бы то, что видно и так. -->
 <div class="system-overlay" id="systemOverlay" role="dialog" aria-modal="true" aria-label="Система">
-  <!-- Плашка ВНИЗУ (v=179), как у окна точки (.node-dock): строка «Точки в
-       системе» с раскрывающимися колонками и под ней панель. Панель при
-       статье расы переезжает в модал и там стоит на том же месте капсулой. -->
-  <div class="node-dock system-dock">
-  <div class="node-links system-links" id="systemLinks" hidden></div>
+  <!-- Скрытая прежняя панель («Контролирующая раса» сохранена для Этапа 4, код не удалён). -->
+  <div class="node-dock system-dock" hidden>
   <div class="system-toolbar lore-toolbar tabbar">
-    <button class="toolbar-close-btn" id="systemBack" aria-label="Закрыть"><svg class="ui-x" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
     <button class="tabbar-btn active" id="systemMapTab">
       <span class="tabbar-btn-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3.5 6.5 9 4.5l6 2 5.5-2v13l-5.5 2-6-2-5.5 2z"/><path d="M9 4.5v13M15 6.5v13"/></svg></span><span class="tabbar-btn-label">Карта системы</span>
     </button>
@@ -190,6 +192,8 @@
   </div>
   </div>
   <div id="systemContainer" style="position:absolute; inset:0; touch-action:none;"></div>
+  <div id="system3dContainer" style="position:absolute; inset:0; touch-action:none;" hidden></div>
+  <div class="system-toast" id="systemToast" role="status" hidden></div>
 </div>
 
 <!-- Окно-вкладыш "Корабль-город Феном" — открывается поверх карты галактики,
@@ -366,6 +370,6 @@
 </section>
 <div class="flappy-overlay" id="flappyOverlay" role="dialog" aria-modal="true" aria-label="Мини-игра Flappy Phenome"></div>
 
-<script type="module" src="js/main.js?v=279" onerror="window.__bootFail && window.__bootFail()"></script>
+<script type="module" src="js/main.js?v=280" onerror="window.__bootFail && window.__bootFail()"></script>
 </body>
 </html>
