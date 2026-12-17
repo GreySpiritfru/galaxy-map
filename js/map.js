@@ -1,27 +1,27 @@
 /* ============================================================
    Загрузка и инициализация карты галактики
    ============================================================ */
-import { createPanZoom, prefersReducedMotion } from './panzoom.js?v=280';
-import { closeModal } from './modal.js?v=280';
-import { openSystem, slugify, closeSystem, isSystemOpen, getOpenSystem, setSystemDecorator, setSystemTabs, setSystemPickHandler, trySystemPick, isSystemPicking, getSystemViewMode, setSystemViewMode, isSystemNodesOpen, setSystemNodesOpen, setSystem3DMarkersProvider, setSystemLabelsHidden, areSystemLabelsHidden } from './system-view.js?v=280';
-import { openWorldWindow, setSubmapCharacters, closePhenom, isPhenomOpen, setSubmapPickHandler, openSubmapView, focusSubmap, focusSubmapChar, setSubmapRecordHandler } from './phenom.js?v=280';
-import { initEditor, isEditMode, showEditorList, canEdit, showNodeEditor, applyPendingEdits, showPendingToast } from './editor.js?v=280';
-import { openStory, setCharacterNavigator, closeStory, isStoryOpen } from './stories.js?v=280';
-import { openCharacter, closeCharacter } from './characters.js?v=280';
-import { buildNodes, layoutNodes, layoutGraphView, siblingLinks, WIDE_ASPECT } from './graph.js?v=280';
-import { markerEl } from './node-window.js?v=280';
-import { registerTourHooks, startTour, tourSeen } from './tour.js?v=280';
-import { hideSplash } from './splash.js?v=280';
-import { fetchT, showLoadError } from './net.js?v=280';
-import { noteRecord, setRestorer } from './navigation.js?v=280';
-import { buildRecords, resolveAddress } from './records.js?v=280';
-import { setRegistry, setRecordOpener, openRecord, getRegistry } from './open-record.js?v=280';
-import { decodeAddress } from './address.js?v=280';
-import { findInRecord } from './find-in-text.js?v=280';
-import { setPlanshetPlayer, showPlanshet, isPlanshetShown, planshetSurface, togglePlanshetMenu, openPlanshetSearch, setPlanshetData, warmPlanshet } from './planshet.js?v=280';
-import { REF_ARTICLES } from './articles.js?v=280';
-import { LOCAL_ARTICLES } from './reader.js?v=280';
-import { hasReaderSession, openPostsReader, isPostsReaderOpen, closePostsReader } from './posts-reader.js?v=280';
+import { createPanZoom, prefersReducedMotion } from './panzoom.js?v=281';
+import { closeModal } from './modal.js?v=281';
+import { openSystem, slugify, closeSystem, isSystemOpen, getOpenSystem, setSystemDecorator, setSystemTabs, setSystemPickHandler, trySystemPick, isSystemPicking, getSystemViewMode, setSystemViewMode, isSystemNodesOpen, setSystemNodesOpen, setSystem3DMarkersProvider, setSystemLabelsHidden, areSystemLabelsHidden } from './system-view.js?v=281';
+import { openWorldWindow, setSubmapCharacters, closePhenom, isPhenomOpen, setSubmapPickHandler, openSubmapView, focusSubmap, focusSubmapChar, setSubmapRecordHandler } from './phenom.js?v=281';
+import { initEditor, isEditMode, showEditorList, canEdit, showNodeEditor, applyPendingEdits, showPendingToast } from './editor.js?v=281';
+import { openStory, setCharacterNavigator, closeStory, isStoryOpen } from './stories.js?v=281';
+import { openCharacter, closeCharacter } from './characters.js?v=281';
+import { buildNodes, layoutNodes, layoutGraphView, siblingLinks, WIDE_ASPECT } from './graph.js?v=281';
+import { markerEl } from './node-window.js?v=281';
+import { registerTourHooks, startTour, tourSeen } from './tour.js?v=281';
+import { hideSplash } from './splash.js?v=281';
+import { fetchT, showLoadError } from './net.js?v=281';
+import { noteRecord, setRestorer } from './navigation.js?v=281';
+import { buildRecords, resolveAddress } from './records.js?v=281';
+import { setRegistry, setRecordOpener, openRecord, getRegistry } from './open-record.js?v=281';
+import { decodeAddress } from './address.js?v=281';
+import { findInRecord } from './find-in-text.js?v=281';
+import { setPlanshetPlayer, showPlanshet, isPlanshetShown, planshetSurface, togglePlanshetMenu, openPlanshetSearch, setPlanshetData, warmPlanshet } from './planshet.js?v=281';
+import { REF_ARTICLES } from './articles.js?v=281';
+import { LOCAL_ARTICLES } from './reader.js?v=281';
+import { hasReaderSession, openPostsReader, isPostsReaderOpen, closePostsReader } from './posts-reader.js?v=281';
 
 setPlanshetPlayer({hasPosts: hasReaderSession, onPosts: openPostsReader, hasEditor: isEditMode, onEditor: showEditorList});
 
@@ -185,7 +185,7 @@ function finishMapPick(p) {
 
   // Замер кадра на живом устройстве — только с ?fps=1 в адресе (js/fps.js).
   if (new URLSearchParams(location.search).has('fps')) {
-    import('./fps.js?v=280').then(m => m.startFpsMeter(svg)).catch(() => {});
+    import('./fps.js?v=281').then(m => m.startFpsMeter(svg)).catch(() => {});
   }
 
   /* Декоративный "космос" для маски — вместо плоской заливки одним цветом.
@@ -1160,6 +1160,10 @@ function finishMapPick(p) {
      noteRecord): «назад» вернёт к предыдущей записи того же слоя (персонаж →
      союзник → назад = первый персонаж). Вкладка персонажа (броски, заметки) —
      тоже в историю; правка — нет. */
+  function openSystemRecord(id, title, focusId) {
+    void openSystem(title, {focusId});
+    noteRecord(id, 'system');
+  }
   function openNode(node, opts) {
     if (node.kind === 'character') {
       openCharacterNode(node, opts);
@@ -1168,8 +1172,7 @@ function finishMapPick(p) {
     }
     // Система (родитель точки «system:<слаг>»): её окно, камера — на точку focusId внутри.
     if (node.kind === 'system') {
-      openSystem(node.data.title, {focusId: opts && opts.focusId});
-      noteRecord(node.id, 'system');
+      openSystemRecord(node.id, node.data.title, opts?.focusId);
       return;
     }
     noteRecord(node.id, openWorldNode(node, opts));
@@ -1405,31 +1408,34 @@ function finishMapPick(p) {
   // opts — передаются в openNode (у системы: focusId — на какую точку внутри навести камеру).
   const systemOf = node => { for (let n = node.parent; n; n = n.parent) if (n.kind === 'system') return n; return null; };
   function goToNode(node, instant, opts) {
+    const targetSys = node.mapHidden && node.kind !== 'system' ? systemOf(node) : null;
+    if (isSystemOpen()) {
+      if (targetSys) {
+        if (getOpenSystem()?.slug !== targetSys.data.slug || isSystemNodesOpen()) {
+          openNode(targetSys, {focusId: node.id});
+          if (!opts?.showOnly) openNode(node, opts);
+        } else {
+          void openSystem(targetSys.data.title, {focusId: node.id});
+          if (!opts?.showOnly) openNode(node, opts);
+        }
+        return;
+      }
+      if (isSystemNodesOpen() || node.mapHidden) { openNode(node, opts); return; }
+    }
     if (!node.onMap) { openNode(node, opts); return; }
     /* В режиме "Ноды" весь граф помещается в кадр целиком (камера наведена на
        кластер), так что лететь некуда — перелёт только сдвинул бы кластер под
        уже открывшимся окном, а после его закрытия игрок обнаружил бы граф не
        там, где оставил. Открываем сразу. */
     if (viewMode === 'nodes') {
-      if (isSystemOpen() && node.kind === 'system') { openNode(node, opts); return; }
-      const sysInNodes = isSystemOpen() && node.mapHidden && node.kind !== 'system' ? systemOf(node) : null;
-      if (sysInNodes) {
-        openNode(sysInNodes, {focusId: node.id});
-        if (!(opts && opts.showOnly)) openNode(node, opts);
-        return;
-      }
       openNode(node, opts);
       return;
     }
-    // Точка внутри системы на карте галактики стоит в звезде системы — камера
-    // летит к системе. Уже открытая система: камера карты не видна, сразу.
-    if (node.mapHidden && isSystemOpen()) { openNode(node, opts); return; }
     /* Закрытая система (ночной аудит, п.4): перелёт к её звезде, потом вид системы с камерой на точке, поверх — окно
        точки; opts.showOnly («на карте» из поиска) — только система, без окна. */
-    const sys = node.mapHidden && node.kind !== 'system' ? systemOf(node) : null;
-    if (sys) {
+    if (targetSys) {
       focusAndOpen(node.x, node.y, () => {
-        openNode(sys, {focusId: node.id});
+        openNode(targetSys, {focusId: node.id});
         if (!(opts && opts.showOnly)) openNode(node, opts);
       }, instant);
       return;
@@ -2271,12 +2277,20 @@ function finishMapPick(p) {
     viewSwitchBtns.forEach(btn => btn.classList.toggle('active', !isPostsReaderOpen() && btn.dataset.view === active));
     placeViewLens();
   }
+  let dockSystem = null;
+  let dockNodesOn;
   function syncSystemDockUi() {
     const sysOn = isSystemOpen();
+    const opened = sysOn ? getOpenSystem() : null;
+    const nodesOn = sysOn ? isSystemNodesOpen() : (viewMode === 'nodes' && nodesArrangement === 'planshet');
     if (mapSwitchLabel) mapSwitchLabel.textContent = sysOn ? 'Схема' : 'Карта';
     if (mapSwitchBtn) mapSwitchBtn.setAttribute('aria-label', sysOn ? 'Схема' : 'Карта');
     updateViewSelection();
-    showPlanshet(sysOn ? isSystemNodesOpen() : (viewMode === 'nodes' && nodesArrangement === 'planshet'));
+    if (opened !== dockSystem || nodesOn !== dockNodesOn) {
+      dockSystem = opened;
+      dockNodesOn = nodesOn;
+      showPlanshet(nodesOn);
+    }
   }
   document.addEventListener('reader-change', updateViewSelection);
   document.addEventListener('system-change', syncSystemDockUi);
@@ -2474,8 +2488,10 @@ function finishMapPick(p) {
     }
   }
 
+  let systemSwitchSeq = 0;
   viewSwitchBtns.forEach(btn => {
     btn.addEventListener('click', async () => {
+      const seq = ++systemSwitchSeq;
       const fromReader = isPostsReaderOpen();
       if (fromReader) closePostsReader(false);
       if (isSystemOpen()) {
@@ -2486,20 +2502,19 @@ function finishMapPick(p) {
           return;
         }
         if (target === 'graphics') {
+          const opened = getOpenSystem();
           const ok = await setSystemViewMode('graphics');
-          if (ok) {
+          if (seq !== systemSwitchSeq || getOpenSystem() !== opened) return;
+          if (ok || isSystemNodesOpen()) {
+            if (!ok) void setSystemViewMode('scheme');
             setSystemNodesOpen(false);
             showPlanshet(false);
-          } else if (isSystemNodesOpen()) {
-            setSystemNodesOpen(false);
-            showPlanshet(false);
-            await setSystemViewMode('scheme');
           }
           return;
         }
+        void setSystemViewMode('scheme');
         setSystemNodesOpen(false);
         showPlanshet(false);
-        await setSystemViewMode('scheme');
         return;
       }
       void setViewMode(btn.dataset.view, false, null, 'planshet', fromReader);
@@ -2516,8 +2531,12 @@ function finishMapPick(p) {
   });
   /* «Феном ▴» — шторка (схема корабля, сюжет, вид карты, помощь), «Поиск» — сверху. С v=227 — и на карте, с v=228 —
      и над графом: шторка и поиск планшета встают поверх (over в js/planshet.js), режим не меняется. */
-  document.getElementById('planshetBrand')?.addEventListener('click', () => togglePlanshetMenu());
-  document.getElementById('planshetSearch')?.addEventListener('click', () => openPlanshetSearch());
+  for (const [id, open] of [['planshetBrand', togglePlanshetMenu], ['planshetSearch', openPlanshetSearch]]) {
+    document.getElementById(id)?.addEventListener('click', () => {
+      ++systemSwitchSeq;
+      void open();
+    });
+  }
   // Отклик нажатия (v=235, владелец): надпись/лупа темнеют, пока палец на кнопке, и не меньше 140 мс (css .pressed).
   ['planshetBrand', 'planshetSearch'].forEach(id => {
     const b = document.getElementById(id);
@@ -2550,6 +2569,7 @@ function finishMapPick(p) {
   // Раздел из шторки и новость из поиска над картой читаются в «Нодах» (js/planshet.js зовёт отсюда).
   window.__mapToPlanshet = () => {
     if (isSystemOpen()) {
+      ++systemSwitchSeq;
       setSystemNodesOpen(true);
       showPlanshet(true);
       return Promise.resolve();
@@ -2784,7 +2804,7 @@ function finishMapPick(p) {
   const openGraphRecord = (rec, anchor, options) => {
     const node = graphById.get(rec.id);
     if (node) { goToNode(node, !!options.instant, tabOpts(options.tab)); return true; }
-    if (rec.kind === 'system') { openSystem(rec.title); return true; }   // система без точек — не узел графа
+    if (rec.kind === 'system') { openSystemRecord(rec.id, rec.title); return true; }   // система без точек — не узел графа
     return false;
   };
   /* Планшет (js/planshet.js) открывает записи окнами карты: без перелёта
@@ -2820,7 +2840,7 @@ function finishMapPick(p) {
     if (srec?.kind === 'system') {
       if (isSystemOpen()) setSystemNodesOpen(false);
       if (viewMode === 'nodes') await setViewMode(savedMapMode(), false);
-      openSystem(srec.title);
+      openSystemRecord(srec.id, srec.title);
       return true;
     }
     const rec = shipRecordOf(id);

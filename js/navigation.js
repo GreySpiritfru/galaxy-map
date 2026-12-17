@@ -39,16 +39,16 @@
    + записи стопки; по ней, как и раньше, — History API, фокус и ✕/↩.
    Временные слои (Flappy, обучение, статья в модале) — по-прежнему по DOM.
    ============================================================ */
-import { closeModal, isArticleOpen } from './modal.js?v=280';
-import { closeSystem, isSystemOpen, isSystemLoreOpen, showSystemMap, getOpenSystem, isSystemNodesOpen, setSystemNodesOpen } from './system-view.js?v=280';
-import { closePhenom, isPhenomOpen } from './phenom.js?v=280';
-import { closeStory, isStoryOpen } from './stories.js?v=280';
-import { closeCharacter, isCharacterOpen } from './characters.js?v=280';
-import { closeTour, isTourOpen } from './tour.js?v=280';
-import { isViewerOpen, closeViewer } from './viewer.js?v=280';
-import { postsReaderDepth, postsReaderBack } from './posts-reader.js?v=280';
-import { planshetDepth, planshetBack } from './planshet.js?v=280';
-import { wakePanel } from './panel-idle.js?v=280';
+import { closeModal, isArticleOpen } from './modal.js?v=281';
+import { closeSystem, isSystemOpen, isSystemLoreOpen, showSystemMap, getOpenSystem, isSystemNodesOpen, setSystemNodesOpen } from './system-view.js?v=281';
+import { closePhenom, isPhenomOpen } from './phenom.js?v=281';
+import { closeStory, isStoryOpen } from './stories.js?v=281';
+import { closeCharacter, isCharacterOpen } from './characters.js?v=281';
+import { closeTour, isTourOpen } from './tour.js?v=281';
+import { isViewerOpen, closeViewer } from './viewer.js?v=281';
+import { isPostsReaderOpen, postsReaderDepth, postsReaderBack } from './posts-reader.js?v=281';
+import { planshetDepth, planshetBack } from './planshet.js?v=281';
+import { wakePanel } from './panel-idle.js?v=281';
 
 /* Мини-игра (js/flappy.js, v=195) — модуль грузится только по нажатию, поэтому
    отсюда его не импортируем: смотрим на класс слоя, закрываем событием. */
@@ -162,9 +162,12 @@ function closeTop() {
   if (isArticleOpen()) { if (isSystemLoreOpen()) showSystemMap(); else closeModal(); return true; }
   syncScreens();
   const top = screens[screens.length - 1];
-  if (!top) {
+  if (!top || top.layer === 'system') {
     if (document.getElementById('planshetBrand')?.getAttribute('aria-expanded') === 'true') return !!planshetBack();
-    return postsReaderBack() || !!planshetBack();
+    if (postsReaderBack()) return true;
+    if (planshetDepth() > 0) return !!planshetBack();
+    if (isSystemNodesOpen()) { setSystemNodesOpen(false); return true; }
+    if (!top) return false;
   }
   const prev = screens[screens.length - 2];
   // Под верхней записью — другая запись того же слоя: открыть её снова.
@@ -172,10 +175,6 @@ function closeTop() {
     screens.pop();
     if (restorer(prev) !== false) { scheduleSync(); return true; }
     screens.push(top);
-  }
-  if (top.layer === 'system') {
-    if (planshetDepth() > 0) return !!planshetBack();
-    if (isSystemNodesOpen()) { setSystemNodesOpen(false); return true; }
   }
   layerOf(top.layer).close();
   return true;
@@ -256,11 +255,8 @@ window.addEventListener('popstate', () => {
   history.pushState({guard: true}, '');
 });
 
-/* Кнопки-крестики трёх тулбаров (не системы, см. её собственное
-   исключение выше и в css/styles.css) вешаются СЮДА, а не в своих модулях —
-   closeTop() уже знает приоритет между всеми слоями разом, дублировать эту
-   логику в articles.js/characters.js/phenom.js/stories.js незачем (было —
-   каждый вручную проверял isArticleOpen() перед тем, как закрыть себя). */
+/* Кнопки этих панелей идут тем же путём, что Esc и Telegram BackButton.
+   Крестик системы закрывает статью расы или систему целиком в system-view.js. */
 ['charToolbarClose', 'phenomClose', 'storyClose', 'readerCloseBtn'].forEach(id => {
   document.getElementById(id).addEventListener('click', closeTop);
 });
@@ -288,7 +284,10 @@ function topCloseButton() {
   if (isCharacterOpen()) return document.getElementById('charToolbarClose');
   if (isStoryOpen()) return document.getElementById('storyClose');
   if (isPhenomOpen()) return document.getElementById('phenomClose');
-  if (isSystemOpen()) return document.getElementById('systemBack');
+  if (isSystemOpen()) {
+    if (planshetDepth() > 0 || isSystemNodesOpen() || isPostsReaderOpen()) return null;
+    return document.getElementById('systemBack');
+  }
   return null;
 }
 const focusStack = [];

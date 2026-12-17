@@ -1,12 +1,12 @@
 /* ============================================================
    П.3: полноэкранный просмотр системы (2D SVG «Схема» + 3D «Графика»)
    ============================================================ */
-import { createPanZoom } from './panzoom.js?v=280';
-import { openIframeModal, closeModal, isArticleOpen, isDockedWith, escapeHtml } from './modal.js?v=280';
-import { renderNodeLinks } from './node-window.js?v=280';
-import { fetchT } from './net.js?v=280';
+import { createPanZoom } from './panzoom.js?v=281';
+import { openIframeModal, closeModal, isDockedWith, escapeHtml } from './modal.js?v=281';
+import { renderNodeLinks } from './node-window.js?v=281';
+import { fetchT } from './net.js?v=281';
 
-const SYS3D_VERSION = 25;
+const SYS3D_VERSION = 26;
 const SYSTEM_MODE_KEY = 'galaxySystemViewMode';
 
 const systemOverlay = document.getElementById('systemOverlay');
@@ -27,6 +27,7 @@ try {
 } catch (e) {}
 
 let systemNodesOpen = false;
+let modeToken = 0;
 let systemLabelsHidden = false;
 let view3d = null;
 let view3dSlug = null;
@@ -90,7 +91,7 @@ function notifySystemChange() {
 
 function hasBlockingOverlay() {
   return !!document.querySelector(
-    '#planshet.searching, #planshet .p-menu:not([hidden]), .phenom-overlay.open, .story-overlay.open, .char-overlay.open, .modal-backdrop.open, #tourOverlay.open, #flappyOverlay.open'
+    '#planshet:not([hidden]).searching, #planshet:not([hidden]) .p-menu:not([hidden]), .phenom-overlay.open, .story-overlay.open, .char-overlay.open, .modal-backdrop.open, #tourOverlay.open, #flappyOverlay.open, .posts-reader-overlay.open'
   );
 }
 
@@ -106,6 +107,7 @@ export function sync3DPause() {
 
 document.addEventListener('visibilitychange', sync3DPause);
 document.addEventListener('planshet-change', sync3DPause);
+document.addEventListener('reader-change', sync3DPause);
 document.addEventListener('system-change', sync3DPause);
 const overlayObserver = new MutationObserver(sync3DPause);
 ['phenomOverlay', 'storyOverlay', 'charOverlay', 'modalBackdrop', 'tourOverlay', 'flappyOverlay'].forEach(id => {
@@ -123,9 +125,9 @@ export function isSystemLoreOpen() {
   return isSystemOpen() && isDockedWith(systemToolbarEl);
 }
 systemMapTab.addEventListener('click', showSystemMap);
-
 document.getElementById('systemBack').addEventListener('click', () => {
-  if (isArticleOpen()) showSystemMap();
+  document.dispatchEvent(new Event('nav-close'));
+  if (isSystemLoreOpen()) showSystemMap();
   else closeSystem();
 });
 
@@ -148,12 +150,16 @@ export function isSystemNodesOpen() {
   return isSystemOpen() && systemNodesOpen;
 }
 
-export function setSystemNodesOpen(on) {
+export function setSystemNodesOpen(on, focusId) {
+  ++modeToken;
   const next = !!on && isSystemOpen();
   if (systemNodesOpen === next) return;
   systemNodesOpen = next;
   document.body.classList.toggle('system-nodes', systemNodesOpen);
   notifySystemChange();
+  if (!next && current && current.has3d !== false && systemViewMode === 'graphics' && !view3d) {
+    void setSystemViewMode('graphics', { focusId, silent: true });
+  }
 }
 
 export function getSystemViewMode() {
@@ -187,6 +193,7 @@ function dispose3D() {
 }
 
 export function closeSystem() {
+  ++modeToken;
   closeModal();
   dispose3D();
   systemOverlay.classList.remove('open');
@@ -280,51 +287,63 @@ function sanitizeSvg(svgText) {
   return tpl.content;
 }
 
-async function mount3DView(opened, focusId) {
-  if (!current || current !== opened) return false;
-  if (view3d && view3dSlug === opened.slug) {
+async function mount3DView(opened, focusId, token) {
+  const isCurrent = () => current === opened && systemViewMode === 'graphics' && token === modeToken;
+  if (!isCurrent()) return false;
+  try {
+    if (!view3d || view3dSlug !== opened.slug) {
+      await opened.schemeReady;
+      if (!isCurrent()) return false;
+      const sysData = await load3dSystemData(opened.slug);
+      if (!isCurrent()) return false;
+      if (!sysData) throw new Error('Missing 3D system data');
+      const [{ createSystem3DView }, ships] = await Promise.all([
+        load3dModule(),
+        opened.slug === 'солнце' ? load3dShips() : Promise.resolve([]),
+      ]);
+      if (!isCurrent()) return false;
+
+      dispose3D();
+      const provided = markers3dProvider ? markers3dProvider(opened.slug) : { markers: [] };
+      system3dContainer.hidden = false;
+      view3d = createSystem3DView(system3dContainer, sysData, {
+        assetBase: 'sys3d/',
+        dprCap: 1.5,
+        ships,
+        showDemoPhenom: false,
+        worldMarkers: provided.markers || [],
+        labelsVisible: !systemLabelsHidden,
+        isPicking: isSystemPicking,
+        onPickPlane: p => trySystemPick(p),
+        onSelectMarker: id => provided.onSelectMarker?.(id),
+        onSelect: () => {},
+        onContextLost: () => {
+          showSystemToast('3D-контекст потерян, переключено на схему');
+          void setSystemViewMode('scheme');
+        },
+      });
+      view3dSlug = opened.slug;
+      focusId ??= opened.focusId;
+    }
     system3dContainer.hidden = false;
     systemContainer.hidden = true;
     view3d.setLabelsVisible(!systemLabelsHidden);
     sync3DPause();
     if (focusId) view3d.focusById(focusId);
     return true;
+  } catch {
+    if (!isCurrent()) return false;
+    dispose3D();
+    systemViewMode = 'scheme';
+    systemContainer.hidden = false;
+    showSystemToast('Не удалось запустить 3D, открыта схема');
+    notifySystemChange();
+    return false;
   }
-  const sysData = await load3dSystemData(opened.slug);
-  if (!current || current !== opened || !sysData) return false;
-  const [{ createSystem3DView }, ships] = await Promise.all([
-    load3dModule(),
-    opened.slug === 'солнце' ? load3dShips() : Promise.resolve([]),
-  ]);
-  if (!current || current !== opened) return false;
-
-  dispose3D();
-  system3dContainer.hidden = false;
-  systemContainer.hidden = true;
-  const provided = markers3dProvider ? markers3dProvider(opened.slug) : { markers: [] };
-  view3d = createSystem3DView(system3dContainer, sysData, {
-    assetBase: 'sys3d/',
-    dprCap: 1.5,
-    ships,
-    showDemoPhenom: false,
-    worldMarkers: provided.markers || [],
-    labelsVisible: !systemLabelsHidden,
-    isPicking: isSystemPicking,
-    onPickPlane: p => trySystemPick(p),
-    onSelectMarker: id => provided.onSelectMarker?.(id),
-    onSelect: () => {},
-    onContextLost: () => {
-      showSystemToast('3D-контекст потерян, переключено на схему');
-      void setSystemViewMode('scheme');
-    },
-  });
-  view3dSlug = opened.slug;
-  sync3DPause();
-  if (focusId) view3d.focusById(focusId);
-  return true;
 }
 
 export async function setSystemViewMode(mode, opts = {}) {
+  const token = ++modeToken;
   const next = mode === 'graphics' ? 'graphics' : 'scheme';
   if (!current) {
     systemViewMode = next;
@@ -335,21 +354,16 @@ export async function setSystemViewMode(mode, opts = {}) {
   const opened = current;
   if (next === 'graphics') {
     const manifest = await load3dManifest();
-    if (current !== opened) return false;
-    if (!manifest[opened.slug]) {
+    if (current !== opened || token !== modeToken) return false;
+    opened.has3d = !!manifest[opened.slug];
+    if (!opened.has3d) {
       if (!opts.silent) showSystemToast(`3D-режим для «${opened.name}» ещё собирается`);
       return false;
     }
     systemViewMode = 'graphics';
+    const ok = await mount3DView(opened, opts.focusId, token);
+    if (!ok || current !== opened || token !== modeToken) return false;
     try { localStorage.setItem(SYSTEM_MODE_KEY, 'graphics'); } catch (e) {}
-    const ok = await mount3DView(opened, opts.focusId);
-    if (!ok && current === opened) {
-      systemViewMode = 'scheme';
-      system3dContainer.hidden = true;
-      systemContainer.hidden = false;
-      notifySystemChange();
-      return false;
-    }
     notifySystemChange();
     return true;
   }
@@ -364,11 +378,19 @@ export async function setSystemViewMode(mode, opts = {}) {
 }
 
 export async function openSystem(name, opts = {}) {
+  const token = ++modeToken;
   const slug = slugify(name);
   if (isSystemOpen() && current && current.slug === slug) {
-    if (systemNodesOpen) setSystemNodesOpen(false);
+    if (opts.focusId) current.focusId = opts.focusId;
+    const fromNodes = systemNodesOpen;
+    if (fromNodes) setSystemNodesOpen(false, opts.focusId);
     if (systemDecorator) systemDecorator({ slug, svg: current.svg, pz: current.pz, focusId: opts.focusId });
-    if (systemViewMode === 'graphics' && view3d && opts.focusId) view3d.focusById(opts.focusId);
+    if (systemViewMode === 'graphics') {
+      if (view3d && opts.focusId) view3d.focusById(opts.focusId);
+      else if (!view3d && !fromNodes && current.has3d !== false) {
+        await setSystemViewMode('graphics', { focusId: opts.focusId, silent: true });
+      }
+    }
     return;
   }
   dispose3D();
@@ -380,13 +402,31 @@ export async function openSystem(name, opts = {}) {
   if (systemToast) systemToast.hidden = true;
   systemContainer.innerHTML = '';
   systemContainer.hidden = false;
-  current = { slug, name, svg: null, pz: null, has3d: false };
+  current = { slug, name, svg: null, pz: null, has3d: null, focusId: opts.focusId };
   const opened = current;
   systemMapTab.classList.add('active');
   systemLoreBtn.classList.remove('active');
+  opened.schemeReady = loadSystemScheme(opened);
   notifySystemChange();
 
+  const manifestPromise = load3dManifest();
+  const hasScheme = await opened.schemeReady;
+  if (!hasScheme || current !== opened) return;
+  const manifest = await manifestPromise;
+  if (current !== opened) return;
+  opened.has3d = !!manifest[slug];
+  if (token !== modeToken) return;
+  if (systemViewMode === 'graphics' && opened.has3d) {
+    const ok = await mount3DView(opened, opened.focusId, token);
+    if (!ok || current !== opened || token !== modeToken) return;
+  }
+  notifySystemChange();
+}
+
+async function loadSystemScheme(opened) {
+  const {slug, name} = opened;
   const loreData = await loreDataPromise;
+  if (current !== opened) return;
   const lore = loreData && Object.prototype.hasOwnProperty.call(loreData, slug) ? loreData[slug] : null;
   if (lore && lore.url) {
     systemLoreLabel.textContent = lore.label || 'Контролирующая раса';
@@ -401,7 +441,6 @@ export async function openSystem(name, opts = {}) {
     systemLoreBtn.onclick = null;
   }
 
-  const manifestPromise = load3dManifest();
   let svgText = systemCache[slug];
   if (!svgText) {
     try {
@@ -445,16 +484,6 @@ export async function openSystem(name, opts = {}) {
     current.svg = innerSvg;
     current.pz = pz;
   }
-  if (systemDecorator) systemDecorator({ slug, svg: current.svg, pz: current.pz, focusId: opts.focusId });
-
-  const manifest = await manifestPromise;
-  if (current !== opened) return;
-  opened.has3d = !!manifest[slug];
-  if (systemViewMode === 'graphics' && opened.has3d) {
-    await mount3DView(opened, opts.focusId);
-  } else if (system3dContainer) {
-    system3dContainer.hidden = true;
-    systemContainer.hidden = false;
-  }
-  notifySystemChange();
+  if (systemDecorator) systemDecorator({ slug, svg: opened.svg, pz: opened.pz, focusId: opened.focusId });
+  return true;
 }

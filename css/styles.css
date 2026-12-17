@@ -606,7 +606,7 @@ body:has(.modal-backdrop.open, .phenom-overlay.open, .system-overlay.open) .edit
 /* Панель карты под окнами тоже не нужна (v=202): сквозь полупрозрачные края
    окна её подписи ложились под текст (альбомная ориентация, подсказка «?»). */
 body:has(.modal-backdrop.open, .phenom-overlay.open, .flappy-overlay.open) .map-dock { visibility: hidden; }
-body:has(.modal-backdrop.open, .phenom-overlay.open, .flappy-overlay.open) .system-strip-dock { visibility: hidden; }
+body:has(.modal-backdrop.open, .phenom-overlay.open, .flappy-overlay.open, .posts-reader-overlay.open) .system-strip-dock { visibility: hidden; }
 
 .editor-toast {
   position: absolute;
@@ -4103,6 +4103,8 @@ body:has(.posts-reader-overlay.open) .view-lens { visibility: hidden; }
 
 /* ===== Двухъярусная нижняя плашка и 3D-слой внутри системы (Этап 3, Вариант 3) ===== */
 body.system-open #planshet { z-index: 205; }
+body.system-open .posts-reader-overlay { z-index: 206; }
+body.system-open:has(.posts-reader-overlay.open) #planshet:has(.p-menu:not([hidden])) { z-index: 207; }
 body.system-open .map-dock { z-index: 215; }
 body.system-open .dock-bar { border-radius: 0 0 20px 20px; }
 .system-strip-dock {

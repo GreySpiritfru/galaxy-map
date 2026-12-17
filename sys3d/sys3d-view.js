@@ -1,6 +1,6 @@
 import * as THREE from '../js/vendor/three/three.module.min.js?v=1';
 import { OrbitControls } from '../js/vendor/three/OrbitControls.js?v=1';
-import { createMarkers, phenomMarker } from './markers.js?v=25';
+import { createMarkers, phenomMarker } from './markers.js?v=26';
 
 const DEFAULT_CAM_POS = [0, 310, 410];
 const ORBIT_SEGMENTS = 128;
@@ -1879,8 +1879,10 @@ export function createSystem3DView(container, systemData, options = {}) {
     while (!disposed && active.size < 6 && queue.length) {
       const job = queue.shift();
       const img = new Image();
-      const url = new URL(assetBase + job.path, document.baseURI);
-      if (version) url.searchParams.set('v', version);
+      // Маркеры приходят с готовым URL и могут иметь свою версию изображения.
+      const isAsset = !(job.path instanceof URL);
+      const url = isAsset ? new URL(assetBase + job.path, document.baseURI) : new URL(job.path);
+      if (isAsset && version) url.searchParams.set('v', version);
       if (job.attempt) url.searchParams.set('retry', job.attempt);
       const timer = setTimeout(() => finish(false), 15000);
       function cancel() {
@@ -1912,7 +1914,7 @@ export function createSystem3DView(container, systemData, options = {}) {
       active.add(cancel);
       img.onload = () => finish(true);
       img.onerror = () => finish(false);
-      img.crossOrigin = 'anonymous';
+      if (isAsset) img.crossOrigin = 'anonymous';
       img.src = url.href;
     }
   }
@@ -2205,6 +2207,7 @@ export function createSystem3DView(container, systemData, options = {}) {
       points: worldMarkers,
       showDemoPhenom,
       loadArt: (path, ready) => enqueue(path, ready, 1),
+      loadUrl: (url, ready) => enqueue(url, ready, 1),
     }) : null;
   if (markers?.phenom && !markerLab) {
     const state = { body: phenomMarker, group: markers.phenom.group, baseRadius: 4.3, baseY: 0 };

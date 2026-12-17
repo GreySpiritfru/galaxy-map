@@ -4,7 +4,7 @@
 
    SPLASH_MIN_MS — от открытия страницы, а не от вызова: из кэша карта
    готова за ~0.4 с, и заставка мелькнула бы, не успев проявить логотип. */
-import { wakePanel } from './panel-idle.js?v=280';
+import { wakePanel } from './panel-idle.js?v=281';
 
 const SPLASH_MIN_MS = 1000;
 const SPLASH_FADE_MS = 600; // = transition .splash в css (+ запас)

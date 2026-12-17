@@ -11,7 +11,7 @@ export const phenomMarker = {
   x: -1.85, y: 64.9, marker: true, art: true,
 };
 
-export function createMarkers(scene, textures, pickables, { lab, loadArt, points = [], showDemoPhenom = true }) {
+export function createMarkers(scene, textures, pickables, { lab, loadArt, loadUrl, points = [], showDemoPhenom = true }) {
   const plane = new THREE.PlaneGeometry();
   const dot = new THREE.CircleGeometry(1,24);
   const leader = new THREE.BufferGeometry().setFromPoints([
@@ -93,8 +93,7 @@ export function createMarkers(scene, textures, pickables, { lab, loadArt, points
     };
     drawFallback();
     if (pt.image) {
-      const image = new Image();
-      image.onload = () => {
+      loadUrl(new URL(pt.image, document.baseURI), image => {
         const n = Math.min(image.width, image.height);
         if (!n) return;
         g.clearRect(0, 0, 256, 256);
@@ -106,9 +105,7 @@ export function createMarkers(scene, textures, pickables, { lab, loadArt, points
         g.drawImage(image, (image.width - n) / 2, (image.height - n) / 2, n, n, 34, 34, 188, 188);
         g.restore();
         photo.needsUpdate = true;
-      };
-      image.onerror = drawFallback;
-      image.src = useLabImage ? pt.image : new URL(pt.image, document.baseURI).href;
+      });
     }
     item.face = sheet(pivot, photo, 5);
     item.face.userData.body = item.body;
