@@ -421,6 +421,70 @@
           }
         }
       ]
+    },
+    {
+      "id": "ship_bebryunchik",
+      "name": "Бебрюнчик",
+      "role": "Корабль из редактора Spore",
+      "sourceMod": "Spore",
+      "isShip": true,
+      "bin": "assets/ships/ship_bebryunchik.bin",
+      "pos": [
+        -19.85,
+        1.6,
+        51.4
+      ],
+      "rotY": -0.44,
+      "length": 3.6,
+      "spinY": 0.0,
+      "bobAmp": 0.04,
+      "fallbackColor": "#545d66",
+      "empireColor": "#9a4dff",
+      "emissiveColor": "#9ce8ff",
+      "emissiveBoost": 2.2,
+      "normSize": [
+        0.6418,
+        0.3999,
+        1.0
+      ],
+      "triangles": 7804,
+      "note": "Модель из ресурсов Spore (.gmdl и .rast).",
+      "submeshes": [
+        {
+          "name": "spore_part_0",
+          "vertexCount": 5055,
+          "indexCount": 11940,
+          "indexType": "u16",
+          "posOffset": 0,
+          "normOffset": 60660,
+          "tangOffset": 121320,
+          "uvOffset": 202200,
+          "idxOffset": 242640,
+          "material": {
+            "shader": "PdxMeshShip",
+            "diffuse": "assets/ships/tex/ship_bebryunchik__diffuse.webp",
+            "normal": "assets/ships/tex/ship_bebryunchik__normal.webp",
+            "specular": "assets/ships/tex/ship_bebryunchik__specular.webp"
+          }
+        },
+        {
+          "name": "spore_part_1",
+          "vertexCount": 4798,
+          "indexCount": 11472,
+          "indexType": "u16",
+          "posOffset": 266520,
+          "normOffset": 324096,
+          "tangOffset": 381672,
+          "uvOffset": 458440,
+          "idxOffset": 496824,
+          "material": {
+            "shader": "PdxMeshShip",
+            "diffuse": "assets/ships/tex/ship_bebryunchik__diffuse.webp",
+            "normal": "assets/ships/tex/ship_bebryunchik__normal.webp",
+            "specular": "assets/ships/tex/ship_bebryunchik__specular.webp"
+          }
+        }
+      ]
     }
   ]
 }

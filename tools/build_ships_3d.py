@@ -483,7 +483,11 @@ def main() -> None:
         )
 
     DATA_OUT.parent.mkdir(parents=True, exist_ok=True)
-    DATA_OUT.write_text(json.dumps({"ships": ships_out}, ensure_ascii=False, indent=2), encoding="utf-8")
+    data = json.loads(DATA_OUT.read_text(encoding="utf-8")) if DATA_OUT.exists() else {}
+    # Модели Spore собираются отдельно и не входят в каталог Stellaris.
+    imported = [s for s in data.get("ships", []) if s.get("sourceMod", "").startswith("Spore")]
+    data["ships"] = ships_out + imported
+    DATA_OUT.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
     total_bytes = sum(p.stat().st_size for p in OUT_DIR.rglob("*") if p.is_file())
     print(f"Готово: {len(ships_out)} моделей -> {DATA_OUT}, всего в sys3d/assets/ships: {total_bytes / (1024 * 1024):.2f} МБ")

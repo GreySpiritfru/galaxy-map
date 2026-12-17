@@ -367,7 +367,7 @@ function createPlanetMaterial(opts) {
 /**
  * Шейдер кораблей Stellaris (PdxMeshShip): TBN из нормалей и тангентов,
  * свет звезды, металлические блики, IBL-отражения, маска цвета империи,
- * B нормали хранит свечение. uShipStyle: 0 — PBR, 1 — рисунок, 2 — спрайт.
+ * B нормали хранит маску подсветки. uSprite выбирает пиксельное освещение.
  */
 function createShipMaterial(opts) {
   const lighting = opts.lighting || {};
@@ -388,7 +388,8 @@ function createShipMaterial(opts) {
       uHasNormal: { value: opts.normal ? 1.0 : 0.0 },
       uHasSpec: { value: opts.specular ? 1.0 : 0.0 },
       uHasEnv: { value: opts.envMap ? 1.0 : 0.0 },
-      uShipStyle: { value: 0.0 },
+      uSprite: { value: false },
+      uSpore: { value: opts.spore },
       uStarPos: { value: new THREE.Vector3(0, 0, 0) },
       uStarColor: { value: new THREE.Color(lighting.starColor || '#fff0da') },
       uStarIntensity: { value: lighting.starIntensity ?? 2.5 },
@@ -430,7 +431,8 @@ function createShipMaterial(opts) {
       uniform float uHasNormal;
       uniform float uHasSpec;
       uniform float uHasEnv;
-      uniform float uShipStyle;
+      uniform bool uSprite;
+      uniform bool uSpore;
       uniform vec3 uStarPos;
       uniform vec3 uStarColor;
       uniform float uStarIntensity;
@@ -456,12 +458,17 @@ function createShipMaterial(opts) {
         vec3 texCol = uFallbackColor;
         float empireMask = 0.0;
         if (uDiffuseLoaded > 0.001) {
-          vec4 d = texture2D(uDiffuse, vUv, uShipStyle > 0.5 ? 0.75 : 0.0);
+          vec4 d = texture2D(uDiffuse, vUv, uSprite ? 0.75 : 0.0);
           texCol = d.rgb;
           empireMask = clamp(1.0 - d.a, 0.0, 1.0);
         }
         vec3 albedo = mix(uFallbackColor, texCol, clamp(uDiffuseLoaded, 0.0, 1.0));
         albedo = mix(albedo, albedo * uEmpireColor * 1.4, empireMask * 0.75);
+        if (uSpore && !uSprite) {
+          // Подчеркнуть окраску на запечённых картах, не осветляя чёрную броню.
+          float luma = dot(albedo,vec3(.2126,.7152,.0722));
+          albedo = pow(max(mix(vec3(luma),albedo,1.14),vec3(0.)),vec3(1.09))*1.12;
+        }
 
         vec3 N = geomN;
         float emissiveMask = 0.0;
@@ -469,20 +476,19 @@ function createShipMaterial(opts) {
           vec3 nTex = texture2D(uNormal, vUv).rgb;
           vec2 xy = nTex.rg * 2.0 - 1.0;
           float z = sqrt(max(0.0, 1.0 - dot(xy, xy)));
-          float nScale = uShipStyle > 0.5 ? 0.42 : 1.15;
+          float nScale = uSprite ? 0.42 : 1.15;
           vec3 nLocal = normalize(vec3(xy * nScale, max(0.08, z)));
           N = normalize(normalize(vWorldT) * nLocal.x + normalize(vWorldB) * nLocal.y + geomN * nLocal.z);
           emissiveMask = smoothstep(0.08, 0.85, nTex.b);
         }
 
-        if (uShipStyle > 0.5) {
+        if (uSprite) {
           // Свет неба отделяет плоскости корпуса даже за терминатором.
-          bool sprite = uShipStyle > 1.5;
           float sun = dot(N,L);
           float sky = clamp(N.y * .5 + .5, 0., 1.);
           float facing = clamp(dot(geomN,V), 0., 1.);
           float key = smoothstep(-.16,.06,sun)*.48 + smoothstep(.44,.62,sun)*.52;
-          float fill = sprite ? floor(sky*3.99)/3. : sky;
+          float fill = floor(sky*3.99)/3.;
           vec3 shade = mix(vec3(.095,.12,.17), vec3(.36,.44,.55), fill);
           vec3 light = mix(shade, vec3(.94,.89,.81), key);
           vec3 paint = pow(max(albedo, vec3(.001)), vec3(.89));
@@ -493,9 +499,8 @@ function createShipMaterial(opts) {
           color += vec3(.08,.14,.21)*rim*(.38+.62*sky);
           float glint = max(dot(N, normalize(L+V)), 0.);
           color += vec3(.22,.21,.18)*smoothstep(.93,.975,glint)*max(sun,0.);
-          // Узкая тёмная кромка в полном разрешении, без отдельной отрисовки сцены.
-          if (!sprite) color *= .38 + .62*smoothstep(.03,.20,facing);
-          color += mix(uEmissiveColor,texCol,.32)*emissiveMask*uEmissiveBoost*.84;
+          vec3 accent = uSpore ? texCol*.58 : mix(uEmissiveColor,texCol,.32)*uEmissiveBoost*.84;
+          color += accent*emissiveMask;
           gl_FragColor = vec4(color,1.);
           return;
         }
@@ -525,6 +530,9 @@ function createShipMaterial(opts) {
         vec3 directDiff = (1.0 - metal * 0.72) * wrapL * sunLight;
         float specPow = pow(NdotH, nonLinGloss);
         vec3 directSpec = F * specPow * normFactor * max(NdotL, 0.12) * sunLight;
+        // Мягко ограничиваем солнечный отблеск с сохранением его оттенка.
+        float peak = max(directSpec.r,max(directSpec.g,directSpec.b));
+        directSpec /= 1. + peak * (uSpore ? 4.5 : 2.);
 
         float backLit = max(dot(N, -L), 0.0);
         vec3 backDiff = uBackLightColor * backLit * 0.18;
@@ -542,11 +550,11 @@ function createShipMaterial(opts) {
 
         float rim = pow(1.0 - max(dot(geomN, V), 0.0), 2.8);
         vec3 rimTint = mix(vec3(0.28, 0.38, 0.52), uStarColor, smoothstep(0.0, 0.5, NdotL));
-        color += rimTint * rim * 0.26;
+        color += rimTint * rim * (uSpore ? .12 : .20);
 
         if (emissiveMask > 0.01) {
           vec3 emBase = mix(uEmissiveColor, texCol * 1.4 + uEmissiveColor * 0.5, 0.45);
-          color += emBase * emissiveMask * uEmissiveBoost;
+          color += (uSpore ? texCol*.48 : emBase*uEmissiveBoost) * emissiveMask;
         }
 
         gl_FragColor = vec4(max(color, vec3(0.0)), 1.0);
@@ -1958,7 +1966,7 @@ export function createSystem3DView(container, systemData, options = {}) {
   const shipRoots = [];
   const shipMaterials = [];
   const shipAnimated = [];
-  let shipStyle = (options.shipStyle === 'ink' || options.shipStyle === 'mina') ? options.shipStyle : 'pbr';
+  let shipStyle = options.shipStyle === 'mina' ? 'mina' : 'pbr';
   const shipControllers = [];
 
   // Объёмные 3D-пояса астероидов (InstancedMesh, 1 draw call на пояс)
@@ -2281,6 +2289,7 @@ export function createSystem3DView(container, systemData, options = {}) {
         if (sm) sm.uniforms.uNormalLoaded.value = 1.0;
       }, 3) : null;
       sm = createShipMaterial({
+        spore: ship.sourceMod?.startsWith('Spore') === true,
         diffuse: diffTex,
         normal: normTex,
         envMap: envMapTex,
@@ -2295,7 +2304,7 @@ export function createSystem3DView(container, systemData, options = {}) {
       if (normTex && normTex.userData.loaded) sm.uniforms.uNormalLoaded.value = 1.0;
       sm.userData.specularPath = matCfg.specular;
       if (shipStyle === 'pbr') loadShipSpecular(sm);
-      sm.uniforms.uShipStyle.value = shipStyle === 'mina' ? 2.0 : (shipStyle === 'ink' ? 1.0 : 0.0);
+      sm.uniforms.uSprite.value = shipStyle === 'mina';
       materials.add(sm);
       shipMaterials.push(sm);
 
@@ -2774,11 +2783,10 @@ export function createSystem3DView(container, systemData, options = {}) {
   }
 
   function setShipStyle(mode) {
-    shipStyle = (mode === 'ink' || mode === 'mina') ? mode : 'pbr';
-    const val = shipStyle === 'mina' ? 2.0 : (shipStyle === 'ink' ? 1.0 : 0.0);
+    shipStyle = mode === 'mina' ? 'mina' : 'pbr';
     for (const sm of shipMaterials) {
       if (shipStyle === 'pbr') loadShipSpecular(sm);
-      sm.uniforms.uShipStyle.value = val;
+      sm.uniforms.uSprite.value = shipStyle === 'mina';
     }
     if (shipStyle === 'pbr') pump();
   }

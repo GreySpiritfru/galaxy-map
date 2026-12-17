@@ -3,8 +3,8 @@
 Универсальный конвертер запечённых 3D-кораблей Spore (.package -> .gmdl + .rast)
 в бинарный формат sys3d (.bin + WebP + запись в sys3d/data/ships.json).
 
-Проверен на Spore_Content.package. Для пользовательского GraphicsCache.package
-нужна отдельная проверка формата и групп ресурсов.
+Spore_Content.package (DBPF) или кэш редактора (DBBF) после выхода из игры.
+Для своей модели: --png <файл из НЛО> --id ship_example --name <имя>.
 
 Пример запуска (корабль Гроксов по умолчанию):
   python tools/build_spore_ship.py
@@ -13,6 +13,8 @@
 import argparse
 import io
 import json
+import os
+import re
 import struct
 import sys
 from pathlib import Path
@@ -79,27 +81,43 @@ def refpack_decompress(data: bytes) -> bytes:
     return bytes(out)
 
 
-def read_dbpf_entries(pkg_path: Path, inst_id: int) -> dict[tuple[int, int], bytes]:
-    """Читает из DBPF 3.0 все записи заданного Instance ID."""
-    blobs: dict[tuple[int, int], bytes] = {}
+def package_entries(pkg_path: Path, inst_id=None, resource=None):
+    """DBPF 3 и DBBF 2 с общим нулевым старшим словом Instance ID."""
     with open(pkg_path, "rb") as f:
         hdr = f.read(96)
-        if hdr[:4] != b"DBPF":
-            raise RuntimeError(f"{pkg_path}: не DBPF-архив")
+        kind, version = struct.unpack_from("<4sI", hdr)
         idx_count = struct.unpack_from("<I", hdr, 36)[0]
-        idx_off = struct.unpack_from("<I", hdr, 64)[0]
-        idx_size = struct.unpack_from("<I", hdr, 44)[0]
-        if idx_size - idx_count * 28 != 8:
+        if (kind, version) == (b"DBPF", 3):
+            idx_off = struct.unpack_from("<I", hdr, 64)[0]
+            idx_size = struct.unpack_from("<I", hdr, 44)[0]
+            entry = struct.Struct("<7I")
+        elif (kind, version) == (b"DBBF", 2):
+            idx_off = struct.unpack_from("<Q", hdr, 56)[0]
+            idx_size = struct.unpack_from("<Q", hdr, 40)[0]
+            entry = struct.Struct("<3IQ3I")
+        else:
+            raise RuntimeError(f"{pkg_path.name}: неизвестный формат {kind!r} v{version}")
+        if idx_size != 8 + idx_count * entry.size:
             raise RuntimeError(f"{pkg_path}: нестандартный индекс DBPF")
         f.seek(idx_off)
         buf = f.read(idx_size)
-        for k in range(idx_count):
-            t, g, i, off, csz, dsz, comp = struct.unpack_from("<7I", buf, 8 + k * 28)
-            if i == inst_id:
-                f.seek(off)
-                raw = f.read(csz & 0x7FFFFFFF)
-                blobs[(t, g)] = refpack_decompress(raw) if (comp & 0xFFFF) == 0xFFFF else raw
-    return blobs
+        if len(buf) != idx_size or struct.unpack_from("<II", buf) != (4, 0):
+            raise RuntimeError(f"{pkg_path.name}: неподдерживаемая структура индекса")
+        for t, g, i, off, csz, dsz, comp in entry.iter_unpack(memoryview(buf)[8:]):
+            if inst_id is not None and i != inst_id:
+                continue
+            if resource is not None and (t, g) != resource:
+                continue
+            f.seek(off)
+            raw = f.read(csz & 0x7FFFFFFF)
+            data = refpack_decompress(raw) if (comp & 0xFFFF) == 0xFFFF else raw
+            if len(data) != dsz:
+                raise RuntimeError(f"{pkg_path.name}: неполная запись {i:#x}")
+            yield t, g, i, data
+
+
+def read_dbpf_entries(pkg_path: Path, inst_id: int) -> dict[tuple[int, int], bytes]:
+    return {(t, g): raw for t, g, _, raw in package_entries(pkg_path, inst_id)}
 
 
 def decode_rast(raw: bytes) -> Image.Image:
@@ -142,9 +160,9 @@ def mesh_tangents(p, n, uv, idx):
 
 
 def parse_gmdl(raw: bytes) -> list[dict]:
-    """Разбирает Spore .gmdl v8 в список сабмешей в координатах Three.js."""
+    """Геометрия Spore .gmdl v8/v9 в координатах Three.js."""
     ver = struct.unpack_from("<I", raw, 0)[0]
-    if ver != 8:
+    if ver not in (8, 9):
         raise RuntimeError(f"Неподдерживаемая версия .gmdl: {ver}")
     pos = 4
     ext_cnt = struct.unpack_from(">I", raw, pos)[0]
@@ -263,16 +281,44 @@ def export_spore_textures(blobs: dict[tuple[int, int], bytes], prefix: str) -> d
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Конвертер кораблей Spore (.package -> sys3d)")
-    parser.add_argument("--package", type=Path, default=DEFAULT_SPORE_PKG, help="Путь к .package файлу Spore")
-    parser.add_argument("--inst", type=lambda x: int(x, 0), default=DEFAULT_INST, help="Instance ID корабля (hex/int)")
-    parser.add_argument("--id", default="ship_grox", help="ID корабля в ships.json")
-    parser.add_argument("--name", default="Корабль Гроксов", help="Отображаемое имя")
+    parser.add_argument("--package", type=Path, help="Путь к .package файлу Spore")
+    source = parser.add_mutually_exclusive_group()
+    source.add_argument("--inst", type=lambda x: int(x, 0), help="Instance ID корабля (hex/int)")
+    source.add_argument("--png", type=Path, help="Оригинальный PNG корабля из редактора Spore")
+    parser.add_argument("--id", help="ID корабля в ships.json")
+    parser.add_argument("--name", help="Отображаемое имя")
     args = parser.parse_args()
+    if args.png:
+        if not args.id or args.id == "ship_grox":
+            parser.error("Для своего корабля задай отдельный --id")
+        args.package = args.package or Path(os.environ["APPDATA"]) / "SPORE" / "GraphicsCache.package"
+        png = args.png.read_bytes()
+        saves = args.package.with_name("EditorSaves.package")
+        matches = {i for _, _, i, data in package_entries(saves, resource=(0x2F7D0004, 0x40656200)) if data == png}
+        if len(matches) != 1:
+            parser.error("Не найден однозначный оригинал PNG в EditorSaves.package")
+        args.inst = matches.pop()
+        args.name = args.name or args.png.stem
+    args.package = args.package or DEFAULT_SPORE_PKG
+    if args.inst is None:
+        args.inst = DEFAULT_INST
+    args.id = args.id or "ship_grox"
+    if not re.fullmatch(r"ship_[a-z0-9_]+", args.id):
+        parser.error("Ожидается --id вида ship_example")
+    grox = args.id == "ship_grox"
+    args.name = args.name or ("Корабль Гроксов" if grox else args.id)
+    data = json.loads(SHIPS_JSON.read_text(encoding="utf-8")) if SHIPS_JSON.exists() else {"ships": []}
+    ships = data["ships"]
+    previous = next((s for s in ships if s["id"] == args.id), None)
+    if previous and not previous.get("sourceMod", "").startswith("Spore"):
+        parser.error(f"{args.id} занят моделью из другого источника")
+    if grox and (args.inst != DEFAULT_INST or args.package != DEFAULT_SPORE_PKG):
+        parser.error("Для другого корабля укажи отдельный --id")
 
     blobs = read_dbpf_entries(args.package, args.inst)
     gmdl_raw = blobs.get((0x00E6BCE5, 0x40656200))
     if not gmdl_raw:
-        raise RuntimeError(f"В {args.package} не найден LOD0 .gmdl (group 0x40656200) для inst={hex(args.inst)}")
+        parser.error(f"Нет LOD0 для {args.inst:#x}. Открой корабль в Споропедии и выйди из игры.")
 
     subs = parse_gmdl(gmdl_raw)
     mat_out = export_spore_textures(blobs, args.id)
@@ -330,15 +376,19 @@ def main() -> None:
                 earth_y = float(b["y"])
                 break
 
+    x = round(earth_x - 10.5, 2)
+    z = round(earth_y + (1.5 if grox else -8.0), 2)
+    while any(abs(s["pos"][0]-x) < 5 and abs(s["pos"][2]-z) < 5 for s in ships if s != previous):
+        x -= 6
     ship_rec = {
         "id": args.id,
         "name": args.name,
-        "role": "Истребитель Гроксов (Spore)",
-        "sourceMod": f"Spore ({args.package.name} · {hex(args.inst)})",
+        "role": "Истребитель Гроксов (Spore)" if grox else "Корабль из редактора Spore",
+        "sourceMod": "Spore" if args.png else f"Spore ({args.package.name} · {hex(args.inst)})",
         "isShip": True,
         "bin": str(bin_path.relative_to(ROOT / "sys3d")).replace("\\", "/"),
-        "pos": [round(earth_x - 10.5, 2), 1.6, round(earth_y + 1.5, 2)],
-        "rotY": 0.7,
+        "pos": [x, 1.6, z],
+        "rotY": 0.7 if grox else -0.44,
         "length": 3.6,
         "spinY": 0.0,
         "bobAmp": 0.04,
@@ -352,10 +402,12 @@ def main() -> None:
         "submeshes": sub_records,
     }
 
-    data = json.loads(SHIPS_JSON.read_text(encoding="utf-8")) if SHIPS_JSON.exists() else {"ships": []}
-    ships = [s for s in data.get("ships", []) if s.get("id") != args.id]
-    ships.append(ship_rec)
-    SHIPS_JSON.write_text(json.dumps({"ships": ships}, ensure_ascii=False, indent=2), encoding="utf-8")
+    if previous:
+        for field in ("name", "sourceMod", "bin", "normSize", "triangles", "submeshes"):
+            previous[field] = ship_rec[field]
+    else:
+        ships.append(ship_rec)
+    SHIPS_JSON.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
     print(
         f"[OK] {args.id}: {len(sub_records)} submeshes, {total_tris} tris, "
