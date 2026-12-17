@@ -75,6 +75,16 @@ CLASS_FALLBACK_STEMS = {
     "pc_city": "gfx/models/planets/city_planet_01",
 }
 
+# В сейве эти карликовые планеты относятся к астероидам, но в 3D нужны сферы.
+SOL_DWARF_SURFACES = {
+    "NAME_1_Ceres": ("frozen_03_diffuse.dds", "frozen_03_normals.dds", "frozen_03_spec.dds"),
+    "NAME_134340_Pluto": (
+        "wp_nw_frozen_06_2k_diffuse.dds",
+        "wp_nw_frozen_06_2k_normal.dds",
+        "wp_nw_frozen_06_2k_specular.dds",
+    ),
+}
+
 STAR_CLASS_HEX = {
     "pc_g_star": ["#fff8dc", "#ffc145", "#d95b16"],
     "pc_g_giant_star": ["#fff8dc", "#ffc145", "#d95b16"],
@@ -629,6 +639,8 @@ def build_system(slug_ru: str, save_path: Path, mod_dir: Path, game_dir: Path, r
         rn = b["rawName"]
         pclass = b["planetClass"]
         display_name = ru_loc.get(rn) or FALLBACK_NAMES_RU.get(rn) or rn.replace("NAME_", "").replace("_", " ")
+        dwarf_surface = SOL_DWARF_SURFACES.get(rn) if out_slug == "sol" else None
+        is_asteroid = "asteroid" in pclass
 
         clouds = None
         if b["isStar"]:
@@ -642,19 +654,29 @@ def build_system(slug_ru: str, save_path: Path, mod_dir: Path, game_dir: Path, r
         else:
             if pclass == "pc_gas_giant":
                 entity_scale = 14.0
-            elif "asteroid" in pclass:
+            elif is_asteroid and not dwarf_surface:
                 entity_scale = 1.5
             else:
                 entity_scale = 11.0
             star_colors = None
             tex_slug, diff_src, norm_src, spec_src, night_src, cloud_maps = catalog.resolve(b)
-            is_small = b["isMoon"] or "asteroid" in pclass
-            max_w, max_h = (1024, 512) if is_small else (2048, 1024)
-
-            if "asteroid" in pclass:
-                max_w = max_h = 512
+            if dwarf_surface:
+                diff_src, norm_src, spec_src = (catalog.texture(name) for name in dwarf_surface)
+                if not all((diff_src, norm_src, spec_src)):
+                    raise FileNotFoundError(f"Неполный материал для {rn}: {dwarf_surface}")
+                for src in (diff_src, norm_src, spec_src):
+                    with Image.open(src) as image:
+                        if image.width != 2 * image.height:
+                            raise ValueError(f"{rn}: карта {src.name} имеет размер {image.size}, ожидается 2:1")
+                tex_slug = diff_src.stem.lower().removesuffix("_diffuse")
+            if is_asteroid and not dwarf_surface:
+                max_w, max_h = 512, 512
+            elif b["isMoon"] or dwarf_surface:
+                max_w, max_h = 1024, 512
+            else:
+                max_w, max_h = 2048, 1024
             tex_rel = convert_dds_webp(
-                diff_src, assets_dir / "planets" / f"{tex_slug}_{max_w}.webp", max_w, max_h, rgba=False, quality=88, check_equirect="asteroid" not in pclass, rebuild=rebuild
+                diff_src, assets_dir / "planets" / f"{tex_slug}_{max_w}.webp", max_w, max_h, rgba=False, quality=88, check_equirect=not is_asteroid or bool(dwarf_surface), rebuild=rebuild
             )
 
             normal_rel = None
@@ -672,6 +694,12 @@ def build_system(slug_ru: str, save_path: Path, mod_dir: Path, game_dir: Path, r
                     spec_src, assets_dir / "planets" / f"{spec_slug}_spec_{max_w}.webp", max_w, max_h, rgba=True, quality=76, check_equirect=True, rebuild=rebuild
                 )
 
+            if dwarf_surface:
+                for path in (tex_rel, normal_rel, spec_rel):
+                    with Image.open(ROOT / "sys3d" / path) as image:
+                        if image.size != (1024, 512):
+                            raise ValueError(f"{rn}: карта {path} имеет размер {image.size}, ожидается 1024×512")
+
             night_rel = None
             if night_src:
                 night_rel = convert_dds_webp(
@@ -683,7 +711,7 @@ def build_system(slug_ru: str, save_path: Path, mod_dir: Path, game_dir: Path, r
                 clouds["opacity"] = 0.9 if pclass == "pc_continental" else 0.65
                 clouds["speed"] = 0.042
 
-        if "asteroid" in pclass and b["orbit"] > 0:
+        if is_asteroid and b["orbit"] > 0:
             asteroid_orbits.add(round(b["orbit"], 2))
 
         bodies.append({
@@ -691,6 +719,7 @@ def build_system(slug_ru: str, save_path: Path, mod_dir: Path, game_dir: Path, r
             "name": display_name,
             "rawName": rn,
             "planetClass": pclass,
+            **({"spherical": True, "isDwarfPlanet": True} if dwarf_surface else {}),
             "size": b["size"],
             "entityScale": entity_scale,
             "orbit": b["orbit"],

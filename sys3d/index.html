@@ -96,6 +96,7 @@
       color: #b8cae0;
     }
     .hud-stats b { color: #afeeee; font-weight: 600; }
+    .focus-buttons { display: inline-flex; gap: 6px; }
 
     .btn {
       min-height: 36px;
@@ -174,18 +175,21 @@
     <div class="hud-box">
       <button class="btn" id="btnMarkers">Маркеры</button>
       <button class="btn" id="btnReset" title="Вернуть обзорный ракурс камеры">Сброс</button>
-      <button class="btn" id="btnSvg" title="Вид сверху + наложение схемы SVG для сверки координат">Сверка SVG</button>
+      <button class="btn" id="btnSvg" aria-pressed="false" title="Вид сверху + наложение схемы SVG для сверки координат">Сверка SVG</button>
+      <button class="btn active" id="btnOrbits" aria-pressed="true" title="Пуск и пауза орбит">Орбиты</button>
+      <span style="color:#8da2bf;font-size:11px;margin-left:2px">Масштаб:</span>
+      <button class="btn active" data-scale="realspace" aria-pressed="true">Схема</button>
+      <button class="btn" data-scale="realistic" aria-pressed="false">Реалистичный</button>
       <span style="color:#8da2bf;font-size:11px;margin-left:2px" title="Потолок чёткости рендера (DPR)">DPR:</span>
       <button class="btn active" data-dpr="1.5" title="Потолок DPR 1.5 (баланс чёткости и FPS)">1.5</button>
       <button class="btn" data-dpr="2" title="Потолок DPR 2.0 (максимальная чёткость)">2.0</button>
       <span style="color:#8da2bf;font-size:11px;margin-left:2px" title="Режим отрисовки кораблей">Корабли:</span>
       <button class="btn active" data-ship-style="pbr" title="3D с мягкими бликами">3D</button>
       <button class="btn" data-ship-style="mina" title="Пиксельный рисунок с подсветкой теневой стороны">Наш стиль</button>
-      <button class="btn" data-focus="ship_phenom">Феном</button>
-      <button class="btn" data-focus="ship_cruiser">Крейсер</button>
-      <button class="btn" data-focus="ship_station">Цитадель</button>
-      <button class="btn" data-focus="ship_mega">Гигаструктура</button>
-      <button class="btn" data-focus="ship_grox">Грокс</button>
+      <span class="focus-buttons">
+        <button class="btn" data-focus="marker_phenom">Феном</button>
+        <button class="btn" data-focus="ship_grox">Грокс</button>
+      </span>
       <span id="testLog"></span>
     </div>
   </div>
@@ -208,7 +212,7 @@
   </div>
 
   <script type="module">
-    import { createSystem3DView } from './sys3d-view.js?v=21';
+    import { createSystem3DView } from './sys3d-view.js?v=22';
     const markers = new URLSearchParams(location.search).has('markers');
     document.body.classList.toggle('marker-lab', markers);
     function toggleMarkers(enable) {
@@ -256,6 +260,8 @@
     const stage = document.getElementById('stage');
     const statsBox = document.getElementById('statsBox');
     const svgRef = document.getElementById('svgRef');
+    const btnSvg = document.getElementById('btnSvg');
+    const btnOrbits = document.getElementById('btnOrbits');
     const card = document.getElementById('bodyCard');
     const cardTitle = document.getElementById('cardTitle');
     const cardMeta = document.getElementById('cardMeta');
@@ -283,25 +289,41 @@
 
     document.getElementById('cardClose').onclick = () => card.classList.remove('open');
 
+    function setSvgVisible(active) {
+      svgRef.classList.toggle('visible', active);
+      btnSvg.classList.toggle('active', active);
+      btnSvg.setAttribute('aria-pressed', String(active));
+    }
+
+    function setOrbitsPaused(flag) {
+      if (!flag) setSvgVisible(false);
+      view?.setOrbitsPaused(flag);
+      btnOrbits.classList.toggle('active', !flag);
+      btnOrbits.setAttribute('aria-pressed', String(!flag));
+    }
+
+    function setScaleMode(mode) {
+      if (!view) return;
+      view.setScaleMode(mode);
+      const current = view.getScaleMode();
+      if (current === 'realistic') setSvgVisible(false);
+      for (const btn of document.querySelectorAll('[data-scale]')) {
+        const active = btn.dataset.scale === current;
+        btn.classList.toggle('active', active);
+        btn.setAttribute('aria-pressed', String(active));
+      }
+    }
+
     async function boot() {
       const t0 = performance.now();
       const [sysResp, shipsResp] = await Promise.all([
-        fetch('./data/sol.json?v=21', { cache: 'no-cache' }),
-        fetch('./data/ships.json?v=21', { cache: 'no-cache' }),
+        fetch('./data/sol.json?v=22', { cache: 'no-cache' }),
+        fetch('./data/ships.json?v=22', { cache: 'no-cache' }),
       ]);
       systemData = await sysResp.json();
       if (shipsResp.ok) {
         const sd = await shipsResp.json();
         shipsData = Array.isArray(sd.ships) ? sd.ships : [];
-        for (const ship of shipsData) {
-          if (ship.sourceMod !== 'Spore') continue;
-          const btn = document.createElement('button');
-          btn.className = 'btn';
-          btn.dataset.focus = ship.id;
-          btn.textContent = ship.name;
-          testLog.before(btn);
-          bindFocus(btn);
-        }
       }
       view = createSystem3DView(stage, systemData, {
         markers,
@@ -320,6 +342,13 @@
         setTopDown: () => view && view.setTopDownView(),
         focusBody: (id, backlit) => view && view.focusBody(id, backlit),
         setCameraView: (camPos, targetPos) => view && view.setCameraView(camPos, targetPos),
+        setScaleMode,
+        getScaleMode: () => view?.getScaleMode(),
+        setOrbitsPaused,
+        setOrbitTime: sec => view?.setOrbitTime(sec),
+        getBodyState: id => view?.getBodyState(id),
+        toBaseCoords: (x, z, time) => view?.toBaseCoords(x, z, time),
+        fromBaseCoords: (x, z, time) => view?.fromBaseCoords(x, z, time),
         setShipStyle: (mode) => {
           shipStyle = mode === 'mina' ? 'mina' : 'pbr';
           document.querySelectorAll('[data-ship-style]').forEach((b) => {
@@ -334,31 +363,45 @@
     async function runCycleTest() {
       if (!systemData || !view) return;
       testLog.textContent = 'Тест 10×...';
+      const mode = view.getScaleMode();
+      const orbitsPaused = view.getOrbitsPaused();
       let maxLeakGeo = 0;
       let maxLeakTex = 0;
       for (let i = 0; i < 10; i++) {
         const memAfter = view.dispose();
-        maxLeakGeo = Math.max(maxLeakGeo, memAfter ? memAfter.geometries : -1);
-        maxLeakTex = Math.max(maxLeakTex, memAfter ? memAfter.textures : -1);
+        maxLeakGeo = Math.max(maxLeakGeo, memAfter.geometries);
+        maxLeakTex = Math.max(maxLeakTex, memAfter.textures);
         view = createSystem3DView(stage, systemData, { markers, dprCap, ships: shipsData, shipStyle, onSelect: showCard });
+        view.setScaleMode(mode);
+        view.setOrbitsPaused(orbitsPaused);
         await new Promise((r) => requestAnimationFrame(r));
       }
+      if (btnSvg.classList.contains('active')) view.setTopDownView();
       const msg = `10× OK (after dispose max geo=${maxLeakGeo}, tex=${maxLeakTex})`;
       testLog.textContent = msg;
       return { maxLeakGeo, maxLeakTex };
     }
 
     document.getElementById('btnReset').onclick = () => {
-      svgRef.classList.remove('visible');
-      document.getElementById('btnSvg').classList.remove('active');
+      setSvgVisible(false);
       view && view.resetView();
     };
 
-    document.getElementById('btnSvg').onclick = (e) => {
-      const active = e.currentTarget.classList.toggle('active');
-      svgRef.classList.toggle('visible', active);
-      if (active && view) view.setTopDownView();
+    btnSvg.onclick = () => {
+      if (!view) return;
+      const active = !btnSvg.classList.contains('active');
+      setSvgVisible(active);
+      if (!active) return;
+      setOrbitsPaused(true);
+      view.setOrbitTime(0);
+      setScaleMode('realspace');
+      view.setTopDownView();
     };
+
+    btnOrbits.onclick = () => { if (view) setOrbitsPaused(!view.getOrbitsPaused()); };
+    document.querySelectorAll('[data-scale]').forEach((btn) => {
+      btn.onclick = () => setScaleMode(btn.dataset.scale);
+    });
 
     document.querySelectorAll('[data-dpr]').forEach((btn) => {
       btn.onclick = () => {

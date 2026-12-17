@@ -1,9 +1,49 @@
 import * as THREE from '../js/vendor/three/three.module.min.js?v=1';
 import { OrbitControls } from '../js/vendor/three/OrbitControls.js?v=1';
-import { createMarkers } from './markers.js?v=19';
+import { createMarkers, phenomMarker } from './markers.js?v=22';
 
 const DEFAULT_CAM_POS = [0, 310, 410];
 const ORBIT_SEGMENTS = 128;
+const TAU = 2 * Math.PI;
+const SOL_ORBITS = new Map([
+  [25, [75, 44]], [40, [145, 62]], [60, [210, 82]], [85, [320, 106]],
+  [115, [470, 155]], [160, [760, 225]], [215, [1150, 315]],
+  [285, [1700, 425]], [370, [2350, 530]], [460, [2900, 625]],
+]);
+// Radius, axial tilt, and (for moons) orbital period and distance.
+const SOL_BODIES = {
+  NAME_Mercury: [0.90, 0.03], NAME_Venus: [1.92, 2.6], NAME_Earth: [2.0, 23.4],
+  NAME_Mars: [1.22, 25.2], NAME_Jupiter: [12.5, 3.1], NAME_Saturn: [10.8, 26.7],
+  NAME_Uranus: [5.4, 97.8], NAME_Neptune: [5.2, 28.3],
+  NAME_134340_Pluto: [0.52, 57.5], NAME_1_Ceres: [0.36, 4.0],
+  NAME_Io: [0.72, null, 24, 21.5], NAME_Europa: [0.64, null, 34, 26],
+  NAME_Triton: [0.58, null, -42, 13.5], NAME_Ganymede: [0.98, null, 46, 31],
+  NAME_Luna: [0.70, 6.7, 48, 11.5], NAME_Titan: [0.95, null, 52, 30.5],
+  NAME_Callisto: [0.88, null, 62, 36.5],
+};
+// Uranus already spins retrograde relative to the orbital plane at 97.8°.
+const NEGATIVE_LOCAL_SPIN = new Set(['NAME_Venus', 'NAME_134340_Pluto']);
+
+function isAsteroid(body) {
+  return body.planetClass?.includes('asteroid') && !body.spherical;
+}
+
+function bodySeed(id) {
+  let seed = 0;
+  for (const char of String(id)) seed = (Math.imul(seed, 31) + char.charCodeAt(0)) >>> 0;
+  return ((Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+}
+
+function orbitOmega(orbit, isMoon) {
+  if (orbit <= 0) return 0;
+  return TAU / (isMoon ? 48 * (orbit / 8) ** 1.2 : 210 * (orbit / 60) ** 1.5);
+}
+
+function rotateXZ(x, z, angle) {
+  const c = Math.cos(angle);
+  const s = Math.sin(angle);
+  return { x: x * c + z * s, z: z * c - x * s };
+}
 
 /**
  * Пропорции Real Space: газовые гиганты заметно крупнее лун (Сатурн ~6× Титана),
@@ -18,7 +58,7 @@ function bodyRadius(body) {
   if (body.isMoon) {
     return Math.max(0.75, 0.35 + size * 0.105);
   }
-  if (body.planetClass && body.planetClass.includes('asteroid')) {
+  if (isAsteroid(body)) {
     return Math.max(0.65, 0.35 + size * 0.08);
   }
   if (body.planetClass === 'pc_gas_giant') {
@@ -73,25 +113,15 @@ function fallbackBodyColor(body) {
   return '#8c8a86';
 }
 
-// Positions in the save are static. Cull impossible eclipses once, then
-// intersect rays only with members of the same planet/moon family.
-function eclipseSetup(body, bodies, sunRadius) {
-  const casts = [];
-  const dist = Math.hypot(body.x, body.y);
-  const family = body.moonOf ?? body.id;
-  for (const other of bodies) {
-    if (!dist) break;
-    if (other === body || other.isStar || (other.moonOf ?? other.id) !== family) continue;
-    const along = (body.x * other.x + body.y * other.y) / dist;
-    const lateral = Math.abs(body.x * other.y - body.y * other.x) / dist;
-    if (along <= 0 || along >= dist) continue;
-    const reach = bodyRadius(body) * 1.167 + bodyRadius(other) + sunRadius * (1 - along / dist);
-    if (lateral < reach) casts.push(new THREE.Vector4(other.x, 0, other.y, bodyRadius(other)));
-  }
-  return {
-    defines: { CASTER_COUNT: casts.length },
-    uniforms: { uCasters: { value: casts }, uSunRadius: { value: sunRadius } },
+function eclipseSetup(state, bodies) {
+  const family = state.body.moonOf ?? state.body.id;
+  const casters = bodies.filter(other => other !== state && !other.body.isStar &&
+    (other.body.moonOf ?? other.body.id) === family);
+  const uniforms = {
+    uCasters: { value: casters.map(() => new THREE.Vector4()) },
+    uSunRadius: { value: 0 },
   };
+  return { casters, defines: { CASTER_COUNT: casters.length }, uniforms };
 }
 
 const eclipseGLSL = `
@@ -1206,32 +1236,7 @@ function createAsteroidBeltMesh(radius, width, count, isOuterIce, rockTex, dustT
   const mesh = new THREE.InstancedMesh(geo, mat, count);
   mesh.frustumCulled = false;
 
-  let seed = Math.round(radius * 137) + 17;
-  const rand = () => {
-    seed = (seed * 1664525 + 1013904223) >>> 0;
-    return seed / 4294967296;
-  };
-  const dummy = new THREE.Object3D();
-  for (let i = 0; i < count; i++) {
-    const a = rand() * Math.PI * 2;
-    const r = radius + (rand() - 0.5) * width;
-    const y = (rand() - 0.5) * 3.2;
-    dummy.position.set(Math.cos(a) * r, y, Math.sin(a) * r);
-    dummy.rotation.set(rand() * Math.PI * 2, rand() * Math.PI * 2, rand() * Math.PI * 2);
-    const s = 0.14 + Math.pow(rand(), 2.4) * 1.06;
-    dummy.scale.set(s * (0.7 + rand() * 0.6), s * (0.55 + rand() * 0.5), s * (0.7 + rand() * 0.6));
-    dummy.updateMatrix();
-    mesh.setMatrixAt(i, dummy.matrix);
-  }
-  mesh.instanceMatrix.needsUpdate = true;
   const positions = new Float32Array(count * 18 * 3);
-  for (let i = 0; i < positions.length; i += 3) {
-    const angle = rand() * Math.PI * 2;
-    const r = radius + (rand() + rand() + rand() - 1.5) * width * 0.62;
-    positions[i] = Math.cos(angle) * r;
-    positions[i + 1] = (rand() + rand() - 1) * 3.6;
-    positions[i + 2] = Math.sin(angle) * r;
-  }
   const dustGeo = new THREE.BufferGeometry();
   dustGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
   // Limit particle size in screen pixels when flying through the belt.
@@ -1261,7 +1266,52 @@ function createAsteroidBeltMesh(radius, width, count, isOuterIce, rockTex, dustT
     `,
     transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
   }));
-  return { mesh, geo, mat, dust };
+  const group = new THREE.Group();
+  group.add(mesh, dust);
+  dust.frustumCulled = false;
+
+  function reshape(nextRadius, gaps) {
+    let seed = Math.round(radius * 137) + 17;
+    const rand = () => {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+    const nextWidth = width * nextRadius / radius;
+    const clear = (x, z, margin = 0) => gaps.every(gap =>
+      Math.hypot(x - gap.x, z - gap.z) >= gap.radius + margin);
+    const dummy = new THREE.Object3D();
+    let rocks = 0;
+    for (let i = 0; i < count; i++) {
+      const a = rand() * TAU;
+      const r = nextRadius + (rand() - 0.5) * nextWidth;
+      dummy.position.set(Math.cos(a) * r, (rand() - 0.5) * 3.2, Math.sin(a) * r);
+      dummy.rotation.set(rand() * TAU, rand() * TAU, rand() * TAU);
+      const s = 0.14 + rand() ** 2.4 * 1.06;
+      dummy.scale.set(s * (0.7 + rand() * 0.6), s * (0.55 + rand() * 0.5), s * (0.7 + rand() * 0.6));
+      if (!clear(dummy.position.x, dummy.position.z, 1.5 * s)) continue;
+      dummy.updateMatrix();
+      mesh.setMatrixAt(rocks++, dummy.matrix);
+    }
+    mesh.count = rocks;
+    mesh.instanceMatrix.needsUpdate = true;
+
+    let particles = 0;
+    for (let i = 0; i < positions.length; i += 3) {
+      const a = rand() * TAU;
+      const r = nextRadius + (rand() + rand() + rand() - 1.5) * nextWidth * 0.62;
+      const x = Math.cos(a) * r;
+      const z = Math.sin(a) * r;
+      const y = (rand() + rand() - 1) * 3.6;
+      if (!clear(x, z)) continue;
+      const offset = particles++ * 3;
+      positions[offset] = x;
+      positions[offset + 1] = y;
+      positions[offset + 2] = z;
+    }
+    dustGeo.setDrawRange(0, particles);
+    dustGeo.attributes.position.needsUpdate = true;
+  }
+  return { mesh, geo, mat, dust, group, reshape };
 }
 
 /**
@@ -1561,8 +1611,9 @@ function createBloomPipeline(renderer, opts = {}) {
   }
 
   const sunView = new THREE.Vector3();
+  const sunRay = new THREE.Vector3();
   const blocker = new THREE.Vector3();
-  function render(scene, camera, star, sunRadius, bodies, shipPass = null) {
+  function render(scene, camera, star, sunState, bodies, shipPass = null) {
     const usePixelShips = !!(shipPass && shipPass.pixelMode && shipPass.roots.length);
     if (usePixelShips) {
       for (const sr of shipPass.roots) sr.visible = false;
@@ -1658,7 +1709,9 @@ function createBloomPipeline(renderer, opts = {}) {
     // The solar light is at the origin. Test its apparent disc against
     // foreground bodies, so a hidden star cannot illuminate the lens.
     const screen = lensMat.uniforms.uSunScreen.value;
-    sunView.set(0, 0, 0).applyMatrix4(camera.matrixWorldInverse);
+    const sunRadius = sunState?.radius ?? 0;
+    const sunPosition = sunState?.group.position;
+    sunView.copy(sunPosition ?? blocker.set(0, 0, 0)).applyMatrix4(camera.matrixWorldInverse);
     const depth = -sunView.z;
     let visible = 0;
     if (depth > 0 && sunRadius > 0) {
@@ -1666,16 +1719,16 @@ function createBloomPipeline(renderer, opts = {}) {
       const edge = Math.max(Math.abs(sunView.x), Math.abs(sunView.y));
       visible = (1 - THREE.MathUtils.smoothstep(edge, 0.88, 1.08)) *
         THREE.MathUtils.smoothstep(sunRadius / depth, 0.006, 0.085);
-      const distance = camera.position.length();
-      for (const body of bodies) {
+      const line = sunRay.subVectors(camera.position, sunPosition);
+      for (const state of bodies) {
         if (!visible) break;
-        if (body.isStar) continue;
-        blocker.set(body.x, 0, body.y);
-        const t = 1 - blocker.dot(camera.position) / (distance * distance);
+        if (state === sunState) continue;
+        blocker.subVectors(state.group.position, sunPosition);
+        const t = 1 - blocker.dot(line) / line.lengthSq();
         if (t <= 0 || t >= 1) continue;
-        const miss = blocker.addScaledVector(camera.position, t - 1).length();
+        const miss = blocker.addScaledVector(line, t - 1).length();
         const disc = t * sunRadius;
-        const r = bodyRadius(body);
+        const r = state.radius;
         const overlap = 1 - THREE.MathUtils.smoothstep(miss, Math.abs(r - disc), r + disc);
         visible *= 1 - overlap * Math.min(1, (r / disc) ** 2);
       }
@@ -1784,7 +1837,7 @@ export function createSystem3DView(container, systemData, options = {}) {
   controls.dampingFactor = 0.18;
   controls.minDistance = 4;
   controls.maxDistance = 1400;
-  controls.minPolarAngle = 0.03;
+  controls.minPolarAngle = 0;
   controls.maxPolarAngle = Math.PI * 0.47;
   controls.screenSpacePanning = false;
 
@@ -1805,6 +1858,7 @@ export function createSystem3DView(container, systemData, options = {}) {
   const queue = [];
   const active = new Set();
   const failed = new Map();
+  const failedShips = new Set();
   let disposed = false;
   let retries = 0;
   function pump() {
@@ -1941,10 +1995,181 @@ export function createSystem3DView(container, systemData, options = {}) {
   geometries.add(medSphere);
 
 
-  const sun = systemData.bodies.find(b => b.isStar);
-  const sunRadius = sun ? bodyRadius(sun) : 0;
-  const bodyById = new Map();
-  for (const b of systemData.bodies || []) bodyById.set(b.id, b);
+  const isSol = systemData.slug === 'sol';
+  const states = new Map();
+  const bodies = systemData.bodies.map(body => {
+    const baseRadius = bodyRadius(body);
+    const sol = isSol ? SOL_BODIES[body.rawName] : null;
+    const period = body.isMoon ? sol?.[2] : isSol ? SOL_ORBITS.get(body.orbit)?.[0] : null;
+    const state = {
+      body, sol, baseRadius, radius: baseRadius, orbit: body.orbit,
+      omega: period ? TAU / period : orbitOmega(body.orbit, body.isMoon),
+      group: new THREE.Group(), moons: [],
+    };
+    states.set(body.id, state);
+    return state;
+  });
+  const sunState = bodies.find(state => state.body.isStar);
+  for (const state of bodies) {
+    const { body } = state;
+    state.parent = states.get(body.moonOf);
+    state.parent?.moons.push(state);
+    state.dx = body.x - (state.parent?.body.x ?? (body.isStar ? body.x : sunState?.body.x ?? 0));
+    state.dz = body.y - (state.parent?.body.y ?? (body.isStar ? body.y : sunState?.body.y ?? 0));
+  }
+  const planets = bodies.filter(state => !state.body.isStar && !state.parent);
+  const beltStates = [];
+  const orbitLines = [];
+  const orbitByRadius = new Map();
+  const followers = [];
+  let corridors = [];
+  let systemEdge = 0;
+  let scaleMode = 'realspace';
+  let orbitTime = 0;
+  let orbitsPaused = !!options.markers;
+
+  function bodyPosition(state, time) {
+    const { body } = state;
+    if (body.isStar) return { x: body.x, z: body.y };
+    const center = state.parent ? bodyPosition(state.parent, time) :
+      { x: sunState?.body.x ?? 0, z: sunState?.body.y ?? 0 };
+    const dist = Math.hypot(state.dx, state.dz);
+    // Keep the save position exactly in Scheme, including its rounding offsets.
+    const ratio = scaleMode === 'realspace' || !dist ? 1 : state.orbit / dist;
+    const offset = rotateXZ(state.dx * ratio, state.dz * ratio, state.omega * time);
+    return { x: center.x + offset.x, z: center.z + offset.z };
+  }
+
+  function outerRadius(state) {
+    return Math.max(state.radius * (state.body.hasRing ? 2.7 : 1), ...state.moons.map(m => m.orbit + m.radius));
+  }
+
+  function layoutOrbits(items, innerEdge, moons) {
+    const byOrbit = new Map();
+    for (const state of items) {
+      const base = state.body.orbit;
+      if (!byOrbit.has(base)) byOrbit.set(base, []);
+      byOrbit.get(base).push(state);
+    }
+    let edge = innerEdge;
+    for (const [base, group] of [...byOrbit].sort((a, b) => a[0] - b[0])) {
+      const extent = Math.max(...group.map(outerRadius));
+      const known = moons ? group[0].sol?.[3] : isSol ? SOL_ORBITS.get(base)?.[1] : null;
+      let next = base;
+      if (scaleMode === 'realistic') {
+        next = known ?? Math.max(base * (moons ? 1.15 : 1.3), edge + extent + (moons ? 0.8 : 3));
+        if (known == null) {
+          // Co-orbital bodies keep their angles. Widen the ring to give each pair room.
+          for (const [i, a] of group.entries()) {
+            const aAngle = Math.atan2(a.dz, a.dx);
+            for (const b of group.slice(i + 1)) {
+              const chord = 2 * Math.abs(Math.sin((aAngle - Math.atan2(b.dz, b.dx)) / 2));
+              if (chord > 0) next = Math.max(next, (outerRadius(a) + outerRadius(b) + 1) / chord);
+            }
+          }
+        }
+      }
+      edge = next + extent;
+      for (const state of group) state.orbit = next;
+      if (!moons) orbitByRadius.set(base, next);
+    }
+    return edge;
+  }
+
+  function mapOrbit(radius, inverse = false) {
+    const from = inverse ? 'orbit' : 'baseOrbit';
+    const to = inverse ? 'baseOrbit' : 'orbit';
+    let low = { orbit: 0, baseOrbit: 0 };
+    for (const high of corridors) {
+      if (radius <= high[from]) {
+        return THREE.MathUtils.lerp(low[to], high[to], (radius - low[from]) / (high[from] - low[from]));
+      }
+      low = high;
+    }
+    return low[from] ? radius * low[to] / low[from] : radius;
+  }
+
+  function maxMoonOrbit(state) {
+    return Math.max(0, ...state.moons.map(m => m.body.orbit));
+  }
+
+  function orbitalZone(radius) {
+    let selected = null;
+    let nearest = Infinity;
+    for (const corridor of corridors) {
+      const d = Math.abs(radius - corridor.baseOrbit);
+      if (d <= corridor.width && d < nearest) {
+        selected = corridor;
+        nearest = d;
+      }
+    }
+    if (selected) return selected.omega;
+    const next = corridors.findIndex(c => c.baseOrbit > radius);
+    if (next === 0) return corridors[0].omega;
+    if (next < 0) return corridors.at(-1)?.omega ?? orbitOmega(radius, false);
+    const lo = corridors[next - 1];
+    const hi = corridors[next];
+    return THREE.MathUtils.lerp(lo.omega, hi.omega,
+      (radius - lo.baseOrbit) / (hi.baseOrbit - lo.baseOrbit));
+  }
+
+  function capturePlanet(x, z) {
+    let captured = null;
+    let nearest = Infinity;
+    for (const state of planets) {
+      const distance = Math.hypot(x - state.body.x, z - state.body.y);
+      if (distance < nearest && distance <= Math.max(state.baseRadius * 4.5, maxMoonOrbit(state) + 6)) {
+        captured = state;
+        nearest = distance;
+      }
+    }
+    return captured;
+  }
+
+  function fromBaseCoords(x, z, time) {
+    const planet = capturePlanet(x, z);
+    if (planet) {
+      const center = bodyPosition(planet, time);
+      const dx = x - planet.body.x;
+      const dz = z - planet.body.y;
+      const distance = Math.hypot(dx, dz);
+      const ratio = planet.radius / planet.baseRadius;
+      const anchored = followers.some(({ body }) => body.x === x && body.y === z);
+      if (anchored && !distance) return { x: center.x + planet.radius + 1.5, z: center.z };
+      const factor = anchored ? Math.max(ratio, (planet.radius + 1.5) / distance) : ratio;
+      return { x: center.x + dx * factor, z: center.z + dz * factor };
+    }
+    const cx = sunState?.body.x ?? 0;
+    const cz = sunState?.body.y ?? 0;
+    const radius = Math.hypot(x - cx, z - cz);
+    const ratio = radius ? mapOrbit(radius) / radius : 1;
+    const offset = rotateXZ((x - cx) * ratio, (z - cz) * ratio, orbitalZone(radius) * time);
+    return { x: cx + offset.x, z: cz + offset.z };
+  }
+
+  function toBaseCoords(x, z, time) {
+    // Zones can overlap as they move. Prefer a registered anchor at its live
+    // position, then a planet zone whose inverse lands in that same zone.
+    for (const { body } of followers) {
+      const p = fromBaseCoords(body.x, body.y, time);
+      if (Math.hypot(p.x - x, p.z - z) < 1e-6) return { x: body.x, z: body.y };
+    }
+    for (const state of planets) {
+      const center = bodyPosition(state, time);
+      const dx = x - center.x;
+      const dz = z - center.z;
+      const ratio = state.baseRadius / state.radius;
+      const base = { x: state.body.x + dx * ratio, z: state.body.y + dz * ratio };
+      if (capturePlanet(base.x, base.z) === state) return base;
+    }
+    const cx = sunState?.body.x ?? 0;
+    const cz = sunState?.body.y ?? 0;
+    const radius = Math.hypot(x - cx, z - cz);
+    const baseRadius = mapOrbit(radius, true);
+    const ratio = radius ? baseRadius / radius : 1;
+    const offset = rotateXZ((x - cx) * ratio, (z - cz) * ratio, -orbitalZone(baseRadius) * time);
+    return { x: cx + offset.x, z: cz + offset.z };
+  }
 
   // Единая круглая пылинка для поясов астероидов и приглушённого дальнего звёздного поля
   const dustTex = makeDustTexture();
@@ -1955,7 +2180,16 @@ export function createSystem3DView(container, systemData, options = {}) {
   scene.add(new THREE.Points(starfield.geo, starfield.mat));
 
   const pickables = [];
-  const markers = options.markers ? createMarkers(scene, textures, pickables) : null;
+  const markerLab = !!options.markers;
+  const markers = markerLab || isSol
+    ? createMarkers(scene, textures, pickables, {
+      lab: markerLab, loadArt: (path, ready) => enqueue(path, ready, 1),
+    }) : null;
+  if (markers && !markerLab) {
+    const state = { body: phenomMarker, group: markers.phenom.group, baseRadius: 4.3, baseY: 0 };
+    states.set(phenomMarker.id, state);
+    followers.push(state);
+  }
   const animated = [];
   const starShaders = [];
   const flareSprites = [];
@@ -1967,7 +2201,6 @@ export function createSystem3DView(container, systemData, options = {}) {
   const shipMaterials = [];
   const shipAnimated = [];
   let shipStyle = options.shipStyle === 'mina' ? 'mina' : 'pbr';
-  const shipControllers = [];
 
   // Объёмные 3D-пояса астероидов (InstancedMesh, 1 draw call на пояс)
   const belts = systemData.belts || [];
@@ -1975,7 +2208,7 @@ export function createSystem3DView(container, systemData, options = {}) {
     for (const belt of belts) {
       const isOuterIce = belt.radius > 300;
       const type = isOuterIce ? 'pc_ice_asteroid' : 'pc_asteroid';
-      const rock = systemData.bodies.find(b => b.planetClass === type && b.texture);
+      const rock = systemData.bodies.find(b => b.planetClass === type && isAsteroid(b) && b.texture);
       const rockTex = rock ? loadCachedTexture(rock.texture, true, false, null, 1) : fallbackTex;
       const ab = createAsteroidBeltMesh(belt.radius, belt.width || 18, 210, isOuterIce, rockTex, dustTex);
       geometries.add(ab.geo);
@@ -1983,25 +2216,25 @@ export function createSystem3DView(container, systemData, options = {}) {
       instancedBelts.push(ab.mesh);
       geometries.add(ab.dust.geometry);
       materials.add(ab.dust.material);
-      scene.add(ab.mesh, ab.dust);
+      scene.add(ab.group);
+      const baseOrbit = belt.radius;
+      const period = isSol ? SOL_ORBITS.get(baseOrbit)?.[0] : null;
+      const state = { ...ab, baseOrbit, width: belt.width || 18, radius: 0, orbit: baseOrbit,
+        omega: period ? TAU / period : orbitOmega(baseOrbit, false) };
+      beltStates.push(state);
+      states.set(`belt_${baseOrbit}`, state);
     }
   }
 
-  for (const b of systemData.bodies || []) {
-    const r = bodyRadius(b);
+  for (const state of bodies) {
+    const b = state.body;
+    const r = state.baseRadius;
     const px = b.x;
     const pz = b.y;
 
     // Орбита вокруг звезды или родителя
     if (b.orbit > 0 && !b.isStar) {
-      let cx = 0;
-      let cz = 0;
-      if (b.isMoon && b.moonOf != null && bodyById.has(b.moonOf)) {
-        const parent = bodyById.get(b.moonOf);
-        cx = parent.x;
-        cz = parent.y;
-      }
-      const key = `${cx.toFixed(2)}:${cz.toFixed(2)}:${b.orbit.toFixed(2)}`;
+      const key = `${b.moonOf ?? 'star'}:${b.orbit}`;
       if (!orbitCache.has(key)) {
         orbitCache.add(key);
         const oGeo = makeOrbitGeometry(b.orbit);
@@ -2014,16 +2247,24 @@ export function createSystem3DView(container, systemData, options = {}) {
         geometries.add(oGeo);
         materials.add(oMat);
         const loop = new THREE.LineLoop(oGeo, oMat);
-        loop.position.set(cx, 0, cz);
+        orbitLines.push({ state, loop });
         scene.add(loop);
       }
     }
 
-    const group = new THREE.Group();
-    group.position.set(px, 0, pz);
+    const { group } = state;
+    const tiltGroup = new THREE.Group();
+    const seed = bodySeed(b.id);
+    tiltGroup.rotation.order = 'YXZ';
+    tiltGroup.rotation.y = TAU * seed;
+    tiltGroup.rotation.z = THREE.MathUtils.degToRad(state.sol?.[1] ?? (3 + 19 * seed));
+    if (b.isStar) tiltGroup.rotation.set(0, 0, 0);
+    state.visual = tiltGroup;
+    group.add(tiltGroup);
     scene.add(group);
 
-    const eclipse = eclipseSetup(b, systemData.bodies, sunRadius);
+    const eclipse = eclipseSetup(state, bodies);
+    state.eclipse = eclipse;
     let mat;
     if (b.isStar) {
       mat = createStarMaterial(starMatBundle, b.starColors);
@@ -2071,29 +2312,30 @@ export function createSystem3DView(container, systemData, options = {}) {
     }
     materials.add(mat);
 
-    const isAst = b.planetClass && b.planetClass.includes('asteroid');
+    const isAst = isAsteroid(b);
     const bodyGeo = isAst ? asteroidGeometry(b.id, b.planetClass === 'pc_ice_asteroid', 4)
       : (b.isMoon ? medSphere : highSphere);
     if (isAst) geometries.add(bodyGeo);
     const mesh = new THREE.Mesh(bodyGeo, mat);
     mesh.scale.setScalar(r);
     mesh.userData.body = b;
-    group.add(mesh);
+    tiltGroup.add(mesh);
     pickables.push(mesh);
-    animated.push({ mesh, speed: b.isStar ? 0.012 : 0.032 });
+    const spin = (b.isStar ? 0.012 : 0.032) * (NEGATIVE_LOCAL_SPIN.has(b.rawName) ? -1 : 1);
+    animated.push({ mesh, speed: spin });
 
     if (b.isStar) {
       if (starMatBundle?.fireTex) {
         const fire = createSurfaceFire(starMatBundle.fireTex, r);
         starShaders.push(fire.material);
-        group.add(fire);
+        tiltGroup.add(fire);
       }
       // 3D-атмосфера звезды (PixelPdxMeshAtmosphereStar, r * 1.93)
       const starAtmMat = createStarAtmosphereMaterial('#ffc458');
       materials.add(starAtmMat);
       const starAtmMesh = new THREE.Mesh(medSphere, starAtmMat);
       starAtmMesh.scale.setScalar(r * 1.93);
-      group.add(starAtmMesh);
+      tiltGroup.add(starAtmMesh);
 
       // Анимированная оболочка солнечных всполохов (r * 1.46)
       if (starMatBundle && starMatBundle.lavaNoiseTex) {
@@ -2102,7 +2344,7 @@ export function createSystem3DView(container, systemData, options = {}) {
         starShaders.push(starFlareMat);
         const starFlareMesh = new THREE.Mesh(medSphere, starFlareMat);
         starFlareMesh.scale.setScalar(r * 1.46);
-        group.add(starFlareMesh);
+        tiltGroup.add(starFlareMesh);
       }
 
       // Протуберанцы по кромке (rs_sun_flairs)
@@ -2125,7 +2367,7 @@ export function createSystem3DView(container, systemData, options = {}) {
           const sp = new THREE.Sprite(fMat);
           sp.position.set(Math.cos(ang) * dist, ((i % 5) - 2) * r * 0.14, Math.sin(ang) * dist);
           sp.scale.setScalar(r * (1.35 + (i % 3) * 0.25));
-          group.add(sp);
+          tiltGroup.add(sp);
           flareSprites.push({ sprite: sp, mat: fMat, baseOp, baseRot, phase: i * 1.37 });
         }
       }
@@ -2143,7 +2385,7 @@ export function createSystem3DView(container, systemData, options = {}) {
         materials.add(fwMat);
         const fwSprite = new THREE.Sprite(fwMat);
         fwSprite.scale.set(r * 9.0, r * 2.1, 1);
-        group.add(fwSprite);
+        tiltGroup.add(fwSprite);
       }
 
       const coronaTex = makeCoronaTexture();
@@ -2159,7 +2401,7 @@ export function createSystem3DView(container, systemData, options = {}) {
       materials.add(spMat);
       const sprite = new THREE.Sprite(spMat);
       sprite.scale.setScalar(r * 4.2);
-      group.add(sprite);
+      tiltGroup.add(sprite);
     }
 
     // Двухслойные облака WP's New Worlds (тень 1.018× + облака 1.036×)
@@ -2174,8 +2416,8 @@ export function createSystem3DView(container, systemData, options = {}) {
         materials.add(sMat);
         const sMesh = new THREE.Mesh(medSphere, sMat);
         sMesh.scale.setScalar(r * 1.018);
-        group.add(sMesh);
-        animated.push({ mesh: sMesh, speed: 0.032 + (b.clouds.speed || 0.04) });
+        tiltGroup.add(sMesh);
+        animated.push({ mesh: sMesh, speed: spin + (b.clouds.speed || 0.04) });
       }
       let cMat = null;
       let cNorm = null;
@@ -2191,8 +2433,8 @@ export function createSystem3DView(container, systemData, options = {}) {
       materials.add(cMat);
       const cMesh = new THREE.Mesh(medSphere, cMat);
       cMesh.scale.setScalar(r * 1.036);
-      group.add(cMesh);
-      animated.push({ mesh: cMesh, speed: 0.032 + (b.clouds.speed || 0.04) });
+      tiltGroup.add(cMesh);
+      animated.push({ mesh: cMesh, speed: spin + (b.clouds.speed || 0.04) });
     }
 
     // Внешняя атмосфера (BackSide r * 1.167, PixelPdxMeshAtmosphere)
@@ -2204,24 +2446,24 @@ export function createSystem3DView(container, systemData, options = {}) {
       materials.add(atmMat);
       const atmMesh = new THREE.Mesh(medSphere, atmMat);
       atmMesh.scale.setScalar(r * 1.167);
-      group.add(atmMesh);
+      tiltGroup.add(atmMesh);
     }
 
     // Кольца (Real Space PdxMeshPlanetRingsRS: 1.42×..2.68×, взаимные тени)
     if (b.hasRing && b.ringTexture) {
       const rTex = loadCachedTexture(b.ringTexture, true);
       const rGeo = makeRadialRingGeometry(r * 1.42, r * 2.68, 128);
-      const rMat = createRingMaterial(rTex, 1.75, group.position, r, sunRadius);
+      const rMat = createRingMaterial(rTex, 1.75, group.position, r, 0);
       geometries.add(rGeo);
       materials.add(rMat);
       const ringMesh = new THREE.Mesh(rGeo, rMat);
-      ringMesh.rotation.x = -Math.PI / 2 + 0.18;
-      ringMesh.rotation.y = 0.2;
-      group.add(ringMesh);
+      ringMesh.rotation.x = -Math.PI / 2;
+      tiltGroup.add(ringMesh);
       mat.defines = { ...mat.defines, RING_SHADOW: 1 };
       mat.uniforms.uRingMap = { value: rTex };
-      mat.uniforms.uRingNormal = { value: new THREE.Vector3(0, 0, 1).applyQuaternion(ringMesh.quaternion) };
+      mat.uniforms.uRingNormal = { value: new THREE.Vector3() };
       mat.uniforms.uRingBody = { value: new THREE.Vector4(px, 0, pz, r) };
+      state.ring = { mesh: ringMesh, uniforms: rMat.uniforms, planetUniforms: mat.uniforms };
     }
 
     // HTML-подпись
@@ -2229,7 +2471,16 @@ export function createSystem3DView(container, systemData, options = {}) {
     el.className = 'sys3d-label' + (b.isMoon ? ' is-moon' : '') + (b.isStar ? ' is-star' : '');
     el.textContent = b.name;
     labelsLayer.appendChild(el);
-    labelItems.push({ body: b, group, radius: r, el, lastVis: null, lastX: -9999, lastY: -9999 });
+    labelItems.push({ body: b, group, state, el, lastVis: null, lastX: -9999, lastY: -9999 });
+  }
+
+  if (markers && !markerLab) {
+    const el = document.createElement('div');
+    el.className = 'sys3d-label is-ship';
+    el.textContent = phenomMarker.name;
+    labelsLayer.appendChild(el);
+    const state = states.get(phenomMarker.id);
+    labelItems.push({ body: phenomMarker, group: state.group, state, el, lastX: -9999, lastY: -9999 });
   }
 
   // Модели кораблей и гигаструктур из sys3d/data/ships.json
@@ -2246,21 +2497,19 @@ export function createSystem3DView(container, systemData, options = {}) {
     else tex.userData.listeners.push(ready);
   }
 
-  async function loadShipModel(ship) {
+  const shipAbort = new AbortController();
+  let pendingShips = 0;
+  async function loadShipModel(state) {
+    const { body: ship, group } = state;
     const binUrl = new URL(assetBase + ship.bin, document.baseURI);
     if (version) binUrl.searchParams.set('v', version);
-    const resp = await fetch(binUrl.href, { cache: 'no-cache' });
-    if (!resp.ok || disposed) return;
+    const resp = await fetch(binUrl.href, { cache: 'no-cache', signal: shipAbort.signal });
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    if (disposed) return;
     const buf = await resp.arrayBuffer();
     if (disposed) return;
 
-    const group = new THREE.Group();
-    const px = ship.pos[0];
-    const py = ship.pos[1] || 0;
-    const pz = ship.pos[2];
-    group.position.set(px, py, pz);
     group.rotation.y = ship.rotY || 0;
-    group.scale.setScalar(ship.length || 4.0);
     scene.add(group);
     shipRoots.push(group);
 
@@ -2316,7 +2565,6 @@ export function createSystem3DView(container, systemData, options = {}) {
 
     shipAnimated.push({
       group,
-      baseY: py,
       spinY: ship.spinY || 0,
       bobAmp: ship.bobAmp || 0,
       phase: shipRoots.length * 1.4,
@@ -2329,7 +2577,7 @@ export function createSystem3DView(container, systemData, options = {}) {
     labelItems.push({
       body: ship,
       group,
-      radius: (ship.length || 4) * 0.38,
+      state,
       el,
       lastVis: null,
       lastX: -9999,
@@ -2339,15 +2587,139 @@ export function createSystem3DView(container, systemData, options = {}) {
   }
 
   for (const ship of shipsList) {
-    ship.x = ship.pos[0];
-    ship.y = ship.pos[2];
-    ship.y3d = ship.pos[1] || 0;
-    bodyById.set(ship.id, ship);
-    shipControllers.push(loadShipModel(ship).catch(() => {}));
+    const [x, y, z] = ship.pos;
+    const body = { ...ship, x, y: z };
+    const state = { body, group: new THREE.Group(), baseY: y, baseRadius: (ship.length || 4) * 0.55 };
+    states.set(ship.id, state);
+    followers.push(state);
+    pendingShips++;
+    loadShipModel(state).catch(() => {
+      if (!disposed) failedShips.add(ship.bin);
+    }).finally(() => pendingShips--);
   }
 
   // Плавный перелёт камеры
   let tween = null;
+  let followTarget = null;
+  const cameraDelta = new THREE.Vector3();
+  const ringOrientation = new THREE.Quaternion();
+
+  function applyOrbitTime() {
+    if (followTarget) cameraDelta.copy(followTarget.group.position);
+    for (const state of bodies) {
+      const { x, z } = bodyPosition(state, orbitTime);
+      state.group.position.set(x, 0, z);
+    }
+    for (const state of followers) {
+      const { body, group } = state;
+      const { x, z } = fromBaseCoords(body.x, body.y, orbitTime);
+      group.position.x = x;
+      group.position.z = z;
+    }
+    for (const state of beltStates) {
+      state.group.rotation.y = state.omega * orbitTime;
+      if (sunState) state.group.position.copy(sunState.group.position);
+    }
+    for (const { state, loop } of orbitLines) {
+      const center = state.parent ?? sunState;
+      if (center) loop.position.copy(center.group.position);
+    }
+
+    const sunRadius = sunState?.radius ?? 0;
+    for (const { eclipse, ring, group, radius } of bodies) {
+      const { casters, uniforms } = eclipse;
+      uniforms.uSunRadius.value = sunRadius;
+      for (const [i, state] of casters.entries()) {
+        const { x, y, z } = state.group.position;
+        uniforms.uCasters.value[i].set(x, y, z, state.radius);
+      }
+      if (ring) {
+        ring.uniforms.uPlanetCenter.value.copy(group.position);
+        ring.uniforms.uRadius.value = radius;
+        ring.uniforms.uSunRadius.value = sunRadius;
+        const { x, y, z } = group.position;
+        ring.planetUniforms.uRingBody.value.set(x, y, z, radius);
+        ring.planetUniforms.uRingNormal.value.set(0, 0, 1)
+          .applyQuaternion(ring.mesh.getWorldQuaternion(ringOrientation));
+      }
+    }
+    if (followTarget) {
+      cameraDelta.negate().add(followTarget.group.position);
+      camera.position.add(cameraDelta);
+      controls.target.add(cameraDelta);
+      if (tween) {
+        tween.fromCam.add(cameraDelta);
+        tween.toCam.add(cameraDelta);
+        tween.fromTarget.add(cameraDelta);
+        tween.toTarget.add(cameraDelta);
+      }
+    }
+  }
+
+  function applyScale() {
+    const realistic = scaleMode === 'realistic';
+    const keepOverview = hasInitialFrame && !followTarget && controls.target.lengthSq() < 1;
+    for (const state of bodies) {
+      const { body, baseRadius, sol } = state;
+      let radius = baseRadius;
+      if (realistic) {
+        radius = sol?.[0] ?? (isSol && body.isStar ? 26 :
+          isSol && isAsteroid(body) ? 0.32 + 0.1 * bodySeed(body.id) :
+          Math.max(0.35, 0.9 * baseRadius ** 0.88));
+      }
+      state.radius = radius;
+      state.visual.scale.setScalar(radius / baseRadius);
+    }
+    for (const state of bodies) {
+      layoutOrbits(state.moons, state.radius * (state.body.hasRing ? 2.7 : 1), true);
+    }
+    orbitByRadius.clear();
+    systemEdge = layoutOrbits(planets, sunState?.radius ?? 0, false);
+    const byOrbit = new Map();
+    for (const state of planets) {
+      const baseOrbit = state.body.orbit;
+      if (baseOrbit <= 0) continue;
+      const width = Math.max(state.baseRadius * 2.5, maxMoonOrbit(state) + 4);
+      const old = byOrbit.get(baseOrbit);
+      byOrbit.set(baseOrbit, { baseOrbit, orbit: state.orbit, omega: state.omega,
+        width: Math.max(old?.width ?? 0, width) });
+    }
+    const sortOrbits = (a, b) => a.baseOrbit - b.baseOrbit;
+    corridors = [...byOrbit.values()].sort(sortOrbits);
+    for (const belt of beltStates) {
+      const known = isSol ? SOL_ORBITS.get(belt.baseOrbit)?.[1] : null;
+      belt.orbit = realistic
+        ? orbitByRadius.get(belt.baseOrbit) ?? known ?? mapOrbit(belt.baseOrbit)
+        : belt.baseOrbit;
+      const old = byOrbit.get(belt.baseOrbit);
+      byOrbit.set(belt.baseOrbit, { baseOrbit: belt.baseOrbit, orbit: belt.orbit,
+        omega: belt.omega, width: Math.max(old?.width ?? 0, belt.width / 2) });
+      systemEdge = Math.max(systemEdge, belt.orbit * (1 + belt.width / (2 * belt.baseOrbit)));
+      const gaps = planets.filter(state => Math.abs(state.body.orbit - belt.baseOrbit) < 1)
+        .map(state => {
+          const { x, z } = bodyPosition(state, 0);
+          return { x: x - (sunState?.body.x ?? 0), z: z - (sunState?.body.y ?? 0),
+            radius: Math.max(state.radius * 3.8, 4.5) };
+        });
+      belt.reshape(belt.orbit, gaps);
+    }
+    corridors = [...byOrbit.values()].sort(sortOrbits);
+
+    for (const { state, loop } of orbitLines) loop.scale.setScalar(state.orbit / state.body.orbit);
+    for (const state of followers) {
+      const scale = realistic ? 0.75 : 1;
+      state.radius = state.baseRadius * scale;
+      state.orbit = Math.hypot(state.body.x, state.body.y);
+      state.group.position.y = state.baseY * scale;
+      if (state.body.isShip) state.group.scale.setScalar((state.body.length || 4) * scale);
+      else markers.phenom.scale = scale;
+    }
+    applyOrbitTime();
+    updateCameraLimits();
+    if (followTarget) focusBody(followTarget.body, followBacklit);
+    else if (keepOverview && !markerLab) resetView();
+  }
+
   function flyTo(camPos, targetPos, durationMs = 520) {
     tween = {
       startTime: performance.now(),
@@ -2361,8 +2733,20 @@ export function createSystem3DView(container, systemData, options = {}) {
 
   function defaultCamPos() {
     const aspect = viewW > 0 && viewH > 0 ? viewW / viewH : 1.6;
+    if (scaleMode === 'realistic') {
+      const halfFov = Math.atan(Math.tan(Math.PI / 8) * Math.min(aspect, 1));
+      const distance = systemEdge * 1.08 / Math.sin(halfFov);
+      return [0, distance * 0.74, distance * Math.sqrt(1 - 0.74 ** 2)];
+    }
     const k = aspect < 1 ? Math.min(1.85, 1.08 / Math.max(0.45, aspect)) : 1;
     return [DEFAULT_CAM_POS[0], DEFAULT_CAM_POS[1] * k, DEFAULT_CAM_POS[2] * k];
+  }
+
+  function updateCameraLimits() {
+    controls.maxDistance = Math.max(1400, systemEdge * 2.8, Math.hypot(...defaultCamPos()) * 1.15,
+      1200 * camera.projectionMatrix.elements[5] / (2 * Math.min(1, camera.aspect)));
+    camera.far = Math.max(5000, controls.maxDistance + systemEdge * 2);
+    camera.updateProjectionMatrix();
   }
 
   function markerView(angle = 'near') {
@@ -2375,20 +2759,30 @@ export function createSystem3DView(container, systemData, options = {}) {
   }
 
   function resetView() {
-    if (markers) return markerView();
+    followTarget = null;
+    if (markerLab) return markerView();
     flyTo(defaultCamPos(), [0, 0, 0], 520);
   }
 
   // Material callbacks are bound before starting even cached requests.
   prioritize();
 
+  let followBacklit = false;
+  function findState(id) {
+    return states.get(id) ?? bodies.find(({ body }) => body.rawName === id || String(body.id) === id);
+  }
+
   function focusBody(idOrBody, backlit = false) {
-    const b = typeof idOrBody === 'object' ? idOrBody : bodyById.get(idOrBody);
+    const state = findState(typeof idOrBody === 'object' ? idOrBody.id : idOrBody);
+    const b = state?.body ?? (typeof idOrBody === 'object' ? idOrBody : null);
     if (!b || disposed) return;
-    if (b.marker) {
+    if (!state && b.marker) {
       if (!b.art) flyTo([b.x, 4, b.y + 7], [b.x, 1, b.y], 420);
       return;
     }
+    followTarget = state;
+    followBacklit = backlit;
+    const { x, y, z } = state.group.position;
     const paths = new Set();
     if (b.isShip) {
       for (const sub of b.submeshes || []) {
@@ -2398,7 +2792,7 @@ export function createSystem3DView(container, systemData, options = {}) {
         if (m.specular) paths.add(m.specular);
       }
     } else {
-      for (const body of bodyById.values()) {
+      for (const { body } of bodies) {
         if (body === b || body.moonOf === b.id || body.id === b.moonOf) {
           paths.add(body.texture);
           if (body === b) {
@@ -2413,39 +2807,24 @@ export function createSystem3DView(container, systemData, options = {}) {
     const aspect = viewW > 0 && viewH > 0 ? viewW / viewH : 1.6;
     const hHalf = Math.atan(Math.tan(vHalf) * aspect);
     const minHalf = Math.min(vHalf, hHalf);
-    if (b.isShip) {
-      const ty = b.y3d || 0;
-      const visualR = (b.length || 4) * 0.55;
-      const dist = Math.max(2.6, visualR / (Math.sin(minHalf) * 0.52));
-      const len = Math.hypot(b.x, b.y) || 1;
-      const ux = b.x / len;
-      const uz = b.y / len;
-      const px = -uz;
-      const pz = ux;
-      flyTo(
-        [b.x + (-ux * 0.52 + px * 0.78) * dist, ty + dist * 0.34, b.y + (-uz * 0.52 + pz * 0.78) * dist],
-        [b.x, ty, b.y],
-        540
-      );
-      return;
-    }
-    const r = bodyRadius(b);
+    const r = state.radius;
     const visualR = b.hasRing ? r * 2.7 : r;
     const fill = b.hasRing ? 0.72 : (b.isStar ? 0.48 : 0.54);
-    const dist = Math.max(7.5, visualR / (Math.sin(minHalf) * fill));
-    if (b.x !== 0 || b.y !== 0) {
-      const len = Math.hypot(b.x, b.y) || 1;
-      const ux = b.x / len;
-      const uz = b.y / len;
+    const dist = Math.max(4, visualR / (Math.sin(minHalf) * fill));
+    if (x !== 0 || z !== 0) {
+      const len = Math.hypot(x, z);
+      const ux = x / len;
+      const uz = z / len;
+      const lift = b.marker ? 1.5 : 0;
       if (backlit) {
-        flyTo([b.x + ux * dist, dist * 0.28, b.y + uz * dist], [b.x, 0, b.y], 560);
+        flyTo([x + ux * dist, y + dist * 0.28, z + uz * dist], [x, y + lift, z], 560);
         return;
       }
       const px = -uz;
       const pz = ux;
       flyTo(
-        [b.x + (-ux * 0.38 + px * 0.86) * dist, dist * 0.36, b.y + (-uz * 0.38 + pz * 0.86) * dist],
-        [b.x, 0, b.y],
+        [x + (-ux * 0.38 + px * 0.86) * dist, y + dist * 0.36, z + (-uz * 0.38 + pz * 0.86) * dist],
+        [x, y + lift, z],
         560
       );
       return;
@@ -2457,6 +2836,10 @@ export function createSystem3DView(container, systemData, options = {}) {
     tween = null;
   };
   controls.addEventListener('start', onControlStart);
+  const onControlChange = () => {
+    if (controls._panOffset.lengthSq() > 1e-10) followTarget = null;
+  };
+  controls.addEventListener('change', onControlChange);
 
   // Обработка тапа / двойного тапа (с порогом TAP_SLOP и защитой от ghost-click)
   const raycaster = new THREE.Raycaster();
@@ -2510,22 +2893,20 @@ export function createSystem3DView(container, systemData, options = {}) {
     if (Math.hypot(e.clientX - start.x, e.clientY - start.y) > slop) return;
 
     suppressClickUntil = performance.now() + 450;
-    const hit = pickBodyAt(e.clientX, e.clientY);
-    if (hit) {
-      focusBody(hit);
-      onSelect(hit);
-      lastTapTime = 0;
-      return;
-    }
-
     const now = performance.now();
     if (now - lastTapTime < 320 && Math.hypot(e.clientX - lastTapX, e.clientY - lastTapY) < 40) {
       lastTapTime = 0;
       resetView();
-    } else {
-      lastTapTime = now;
-      lastTapX = e.clientX;
-      lastTapY = e.clientY;
+      return;
+    }
+    lastTapTime = now;
+    lastTapX = e.clientX;
+    lastTapY = e.clientY;
+
+    const hit = pickBodyAt(e.clientX, e.clientY);
+    if (hit) {
+      focusBody(hit);
+      onSelect(hit);
     }
   };
 
@@ -2549,6 +2930,7 @@ export function createSystem3DView(container, systemData, options = {}) {
     viewH = h;
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
+    updateCameraLimits();
     const pr = Math.min(window.devicePixelRatio || 1, dprCap);
     renderer.setPixelRatio(pr);
     renderer.setSize(w, h, false);
@@ -2558,7 +2940,7 @@ export function createSystem3DView(container, systemData, options = {}) {
     if (!hasInitialFrame) {
       hasInitialFrame = true;
       camera.position.set(...defaultCamPos());
-      if (markers) markerView();
+      if (markerLab) markerView();
       controls.update();
     }
   }
@@ -2568,10 +2950,12 @@ export function createSystem3DView(container, systemData, options = {}) {
     }
   });
   ro.observe(container);
+  applyScale();
   updateSize(container.clientWidth, container.clientHeight);
 
   // Телеметрия FPS и lifecycle
   let paused = false;
+  let renderedFrame = false;
   let rafId = 0;
   const bootTime = performance.now();
   let lastFrameTs = bootTime;
@@ -2591,7 +2975,7 @@ export function createSystem3DView(container, systemData, options = {}) {
         continue;
       }
       v.copy(item.group.position);
-      v.y += item.radius * 1.18 + 1.5;
+      v.y += item.state.radius * 1.18 + 1.5;
       v.project(camera);
       if (v.z > 1 || v.z < -1) {
         if (item.lastVis !== false) {
@@ -2602,7 +2986,7 @@ export function createSystem3DView(container, systemData, options = {}) {
       }
       const x = (v.x * 0.5 + 0.5) * viewW;
       const y = (-v.y * 0.5 + 0.5) * viewH;
-      const isAst = item.body.planetClass && item.body.planetClass.includes('asteroid');
+      const isAst = isAsteroid(item.body);
       const prio = item.body.isStar ? 0 : (!item.body.isMoon && !isAst ? 1 : 2);
       candidates.push({ item, x, y, prio });
     }
@@ -2647,6 +3031,10 @@ export function createSystem3DView(container, systemData, options = {}) {
       frameSamples.shift();
     }
 
+    if (!orbitsPaused && renderedFrame) {
+      orbitTime += dtMs / 1000;
+      applyOrbitTime();
+    }
     if (tween) {
       const p = Math.min(1, (now - tween.startTime) / tween.duration);
       const ease = 1 - Math.pow(1 - p, 3);
@@ -2675,13 +3063,17 @@ export function createSystem3DView(container, systemData, options = {}) {
     }
     for (const sa of shipAnimated) {
       if (sa.spinY) sa.group.rotation.y += sa.spinY * dt;
-      if (sa.bobAmp) sa.group.position.y = sa.baseY + Math.sin(tSec * 0.9 + sa.phase) * sa.bobAmp;
+      // Bobbing is a mesh offset so following a ship tracks its orbit, not the idle animation.
+      if (sa.bobAmp) {
+        const offset = Math.sin(tSec * 0.9 + sa.phase) * sa.bobAmp / (sa.group.scale.y || 1);
+        for (const mesh of sa.group.children) mesh.position.y = offset;
+      }
     }
     controls.update();
     if (markers && viewH) markers.update(camera, viewH);
 
     if (useBloom && bloom) {
-      bloom.render(scene, camera, starMatBundle, sunRadius, systemData.bodies, {
+      bloom.render(scene, camera, starMatBundle, sunState, bodies, {
         pixelMode: shipStyle === 'mina',
         roots: shipRoots,
       });
@@ -2689,6 +3081,7 @@ export function createSystem3DView(container, systemData, options = {}) {
       renderer.render(scene, camera);
     }
     syncLabels();
+    renderedFrame = true;
     rafId = requestAnimationFrame(tick);
   }
 
@@ -2747,9 +3140,9 @@ export function createSystem3DView(container, systemData, options = {}) {
       textures: renderer.info.memory.textures,
       calls: renderer.info.render.calls,
       triangles: renderer.info.render.triangles,
-      pendingLoads,
+      pendingLoads: pendingLoads + pendingShips,
       activeLoads: active.size,
-      failedLoads: [...failed.keys()],
+      failedLoads: [...failed.keys(), ...failedShips],
       retries,
       missingDiffuse: pickables.filter(m => !m.userData.body.isStar &&
         m.material?.uniforms?.uDiffuseLoaded &&
@@ -2772,7 +3165,9 @@ export function createSystem3DView(container, systemData, options = {}) {
   }
 
   function setTopDownView() {
-    flyTo([0, 950, 0.1], [0, 0, 0], 350);
+    resetView();
+    const height = 1200 * viewH * camera.projectionMatrix.elements[5] / (2 * Math.min(viewW, viewH));
+    flyTo([0, height, 0.001], [0, 0, 0], 350);
   }
 
   function setCameraView(camPos, targetPos) {
@@ -2791,9 +3186,18 @@ export function createSystem3DView(container, systemData, options = {}) {
     if (shipStyle === 'pbr') pump();
   }
 
+  function getBodyState(id) {
+    const state = findState(id);
+    if (!state) return null;
+    const { x, y, z } = state.group.position;
+    return { x, y, z, radius: state.radius, orbit: state.orbit,
+      beltRotY: state.baseOrbit != null ? state.group.rotation.y : null };
+  }
+
   function dispose() {
     if (disposed) return null;
     disposed = true;
+    shipAbort.abort();
     window.removeEventListener('online', onOnline);
     for (const cancel of active) cancel();
     queue.length = 0;
@@ -2804,6 +3208,7 @@ export function createSystem3DView(container, systemData, options = {}) {
     ro.disconnect();
     document.removeEventListener('visibilitychange', onVisibility);
     controls.removeEventListener('start', onControlStart);
+    controls.removeEventListener('change', onControlChange);
     controls.dispose();
 
     canvas.removeEventListener('pointerdown', onPointerDown);
@@ -2851,10 +3256,27 @@ export function createSystem3DView(container, systemData, options = {}) {
     setTopDownView,
     setCameraView,
     markerView,
-    setMarkerStyle: mode => markers?.setStyle(mode),
+    setMarkerStyle: mode => { if (markerLab) markers.setStyle(mode); },
     setDprCap,
     setShipStyle,
     getShipStyle: () => shipStyle,
+    setScaleMode(mode) {
+      if ((mode === 'realspace' || mode === 'realistic') && mode !== scaleMode) {
+        scaleMode = mode;
+        applyScale();
+      }
+    },
+    getScaleMode: () => scaleMode,
+    setOrbitsPaused(flag) { orbitsPaused = !!flag; },
+    getOrbitsPaused: () => orbitsPaused,
+    setOrbitTime(sec) {
+      if (!Number.isFinite(sec)) return;
+      orbitTime = Math.max(0, sec);
+      applyOrbitTime();
+    },
+    toBaseCoords,
+    fromBaseCoords,
+    getBodyState,
     setPaused(v) {
       paused = !!v;
       if (paused && rafId) {

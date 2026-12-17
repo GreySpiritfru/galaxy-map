@@ -6,7 +6,12 @@ const samples = [
   ['Переворот на Феноме', '#ffc069', '../images/markers/from-ashes.webp'],
 ];
 
-export function createMarkers(scene, textures, pickables) {
+export const phenomMarker = {
+  id: 'marker_phenom', name: 'Феном', note: 'Двумерный арт',
+  x: -1.85, y: 64.9, marker: true, art: true,
+};
+
+export function createMarkers(scene, textures, pickables, { lab, loadArt }) {
   const plane = new THREE.PlaneGeometry();
   const dot = new THREE.CircleGeometry(1,24);
   const leader = new THREE.BufferGeometry().setFromPoints([
@@ -39,9 +44,9 @@ export function createMarkers(scene, textures, pickables) {
     return mesh;
   }
 
-  function makeItem(key,name,note,x,color) {
+  function makeItem(key,name,note,x,color, object = null) {
     const group = new THREE.Group();
-    group.position.set(x,0,44);
+    group.position.set(x,0,object?.y ?? 44);
     scene.add(group);
     const foot = new THREE.Mesh(dot,new THREE.MeshBasicMaterial({
       color,transparent:true,depthWrite:false,
@@ -53,13 +58,13 @@ export function createMarkers(scene, textures, pickables) {
     foot.renderOrder = 2;
     const pivot = new THREE.Group();
     group.add(foot,pole,pivot);
-    const body = { name, note, x, y:44, marker:true, art:key !== 'points' };
+    const body = object ?? { name, note, x, y:44, marker:true, art:key !== 'points' };
     const item = {key,group,foot,pole,pivot,body};
     items.push(item);
     return item;
   }
 
-  for (const [i,[name,color,url]] of samples.entries()) {
+  for (const [i,[name,color,url]] of (lab ? samples : []).entries()) {
     const item = makeItem('points',name,'Метка карты',22 + 4*i,color);
     const {pivot,body} = item;
     const photo = canvasMap(256,256);
@@ -95,14 +100,13 @@ export function createMarkers(scene, textures, pickables) {
   }
 
   // Две прозрачные плоскости позади рисунка образуют кромку и глубину.
-  function addArt(key,name,url,width,height) {
-    const item = makeItem(key,name,'Двумерный арт',26,0xaadfff);
+  function addArt(key,name,url,width,height,object) {
+    const item = makeItem(key,name,'Двумерный арт',object?.x ?? 26,0xaadfff,object);
     const {pivot,body} = item;
     const map = canvasMap(width,height);
     const silhouette = canvasMap(width,height);
     const g = map.image.getContext('2d');
-    const image = new Image();
-    image.onload = () => {
+    loadArt(url, image => {
       if (key === 'station') {
         // Контур самой G-UX71 на исходном листе 1280×853.
         g.translate(-254,-24);
@@ -117,12 +121,12 @@ export function createMarkers(scene, textures, pickables) {
       ink.fillRect(0,0,width,height);
       silhouette.needsUpdate = true;
       map.needsUpdate = true;
-    };
-    image.src = url;
+    });
     item.ratio = height/width;
     item.face = sheet(pivot,map,5);
     item.face.userData.body = body;
     item.face.userData.hitArt = uv => {
+      if (!uv) return false;
       const x = Math.min(width-1,Math.floor(uv.x*width));
       const y = Math.min(height-1,Math.floor((1-uv.y)*height));
       return g.getImageData(x,y,1,1).data[3] > 32;
@@ -130,9 +134,11 @@ export function createMarkers(scene, textures, pickables) {
     pickables.push(item.face);
     item.shadow = sheet(pivot,silhouette,3,0x152941);
     item.edge = sheet(pivot,silhouette,4,0xa0e0ff);
+    return item;
   }
-  addArt('ship','Феном','./assets/ships/phenom_2d_hd.webp',1024,309);
-  addArt('station','Гигаструктура G-UX71','../images/gxexp.jpg',700,740);
+  const phenom = addArt('ship','Феном','assets/ships/phenom_2d_hd.webp',1024,309,
+    lab ? null : phenomMarker);
+  if (lab) addArt('station','Гигаструктура G-UX71','../images/gxexp.jpg',700,740);
 
   function setStyle(subject) {
     for (const item of items) {
@@ -141,7 +147,7 @@ export function createMarkers(scene, textures, pickables) {
       item.face.layers.set(item.group.visible ? 0 : 1);
     }
   }
-  setStyle('points');
+  if (lab) setStyle('points');
 
   function update(camera,height) {
     const focal = height * camera.projectionMatrix.elements[5] / 2;
@@ -166,7 +172,7 @@ export function createMarkers(scene, textures, pickables) {
         lift = size*.78*stand;
         lineHeight = lift - size*.46;
       } else {
-        const w = Math.max(key === 'ship' ? 8.6 : 5.7,62*d/focal);
+        const w = Math.max((key === 'ship' ? 8.6 : 5.7) * (item.scale ?? 1),62*d/focal);
         const h = w*item.ratio;
         pivot.scale.set(w,h,1);
         // 02 → 03. Вблизи рисунок параллелен экрану, глубину даёт только кант.
@@ -194,5 +200,5 @@ export function createMarkers(scene, textures, pickables) {
       pole.material.scale = pole.scale.y*pixels;
     }
   }
-  return {setStyle,update};
+  return {setStyle,update,phenom};
 }
