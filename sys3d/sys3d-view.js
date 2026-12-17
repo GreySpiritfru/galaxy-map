@@ -367,7 +367,7 @@ function createPlanetMaterial(opts) {
 /**
  * Шейдер кораблей Stellaris (PdxMeshShip): TBN из нормалей и тангентов,
  * свет звезды, металлические блики, IBL-отражения, маска цвета империи,
- * HDR-эмиссив в B-канале нормальки и квантование uPixelMode для полу-3D.
+ * B нормали хранит свечение. uShipStyle: 0 — PBR, 1 — рисунок, 2 — спрайт.
  */
 function createShipMaterial(opts) {
   const lighting = opts.lighting || {};
@@ -388,7 +388,7 @@ function createShipMaterial(opts) {
       uHasNormal: { value: opts.normal ? 1.0 : 0.0 },
       uHasSpec: { value: opts.specular ? 1.0 : 0.0 },
       uHasEnv: { value: opts.envMap ? 1.0 : 0.0 },
-      uPixelMode: { value: 0.0 },
+      uShipStyle: { value: 0.0 },
       uStarPos: { value: new THREE.Vector3(0, 0, 0) },
       uStarColor: { value: new THREE.Color(lighting.starColor || '#fff0da') },
       uStarIntensity: { value: lighting.starIntensity ?? 2.5 },
@@ -430,7 +430,7 @@ function createShipMaterial(opts) {
       uniform float uHasNormal;
       uniform float uHasSpec;
       uniform float uHasEnv;
-      uniform float uPixelMode;
+      uniform float uShipStyle;
       uniform vec3 uStarPos;
       uniform vec3 uStarColor;
       uniform float uStarIntensity;
@@ -456,7 +456,7 @@ function createShipMaterial(opts) {
         vec3 texCol = uFallbackColor;
         float empireMask = 0.0;
         if (uDiffuseLoaded > 0.001) {
-          vec4 d = uPixelMode > 1.5 ? texture2D(uDiffuse, vUv, 1.35) : texture2D(uDiffuse, vUv);
+          vec4 d = texture2D(uDiffuse, vUv, uShipStyle > 0.5 ? 0.75 : 0.0);
           texCol = d.rgb;
           empireMask = clamp(1.0 - d.a, 0.0, 1.0);
         }
@@ -469,26 +469,34 @@ function createShipMaterial(opts) {
           vec3 nTex = texture2D(uNormal, vUv).rgb;
           vec2 xy = nTex.rg * 2.0 - 1.0;
           float z = sqrt(max(0.0, 1.0 - dot(xy, xy)));
-          float nScale = uPixelMode > 1.5 ? 0.55 : 1.15;
+          float nScale = uShipStyle > 0.5 ? 0.42 : 1.15;
           vec3 nLocal = normalize(vec3(xy * nScale, max(0.08, z)));
           N = normalize(normalize(vWorldT) * nLocal.x + normalize(vWorldB) * nLocal.y + geomN * nLocal.z);
           emissiveMask = smoothstep(0.08, 0.85, nTex.b);
         }
 
-        if (uPixelMode > 1.5) {
-          // Наш стиль (GAME_SPRITE): нейтральный 3-ступенчатый свет без фиолетового оттенка
-          float nl = clamp((dot(N, L) + 0.14) / 1.14, 0.0, 1.0);
-          vec3 celTint = nl < 0.20 ? vec3(0.24, 0.26, 0.30)
-            : (nl < 0.56 ? vec3(0.54, 0.55, 0.57) : vec3(0.86, 0.85, 0.83));
-          vec3 softAlbedo = mix(vec3(0.12, 0.13, 0.14), pow(max(albedo, vec3(0.04)), vec3(0.85)), 0.85);
-          vec3 color = softAlbedo * celTint * (0.72 + 0.28 * uStarColor);
-          float rim = pow(1.0 - max(dot(geomN, V), 0.0), 2.8) * smoothstep(0.2, 0.7, nl);
-          color += mix(vec3(0.45), uStarColor, 0.45) * rim * 0.20;
-          if (emissiveMask > 0.01) {
-            vec3 emBase = mix(uEmissiveColor, texCol * 1.2 + uEmissiveColor * 0.6, 0.45);
-            color += emBase * emissiveMask * uEmissiveBoost * 1.15;
-          }
-          gl_FragColor = vec4(max(color, vec3(0.0)), 1.0);
+        if (uShipStyle > 0.5) {
+          // Свет неба отделяет плоскости корпуса даже за терминатором.
+          bool sprite = uShipStyle > 1.5;
+          float sun = dot(N,L);
+          float sky = clamp(N.y * .5 + .5, 0., 1.);
+          float facing = clamp(dot(geomN,V), 0., 1.);
+          float key = smoothstep(-.16,.06,sun)*.48 + smoothstep(.44,.62,sun)*.52;
+          float fill = sprite ? floor(sky*3.99)/3. : sky;
+          vec3 shade = mix(vec3(.095,.12,.17), vec3(.36,.44,.55), fill);
+          vec3 light = mix(shade, vec3(.94,.89,.81), key);
+          vec3 paint = pow(max(albedo, vec3(.001)), vec3(.89));
+          float lum = dot(paint,vec3(.2126,.7152,.0722));
+          paint = max(vec3(0.), mix(vec3(lum),paint,1.18));
+          vec3 color = (paint + vec3(.012,.017,.024))*light;
+          float rim = pow(1.-facing, 3.);
+          color += vec3(.08,.14,.21)*rim*(.38+.62*sky);
+          float glint = max(dot(N, normalize(L+V)), 0.);
+          color += vec3(.22,.21,.18)*smoothstep(.93,.975,glint)*max(sun,0.);
+          // Узкая тёмная кромка в полном разрешении, без отдельной отрисовки сцены.
+          if (!sprite) color *= .38 + .62*smoothstep(.03,.20,facing);
+          color += mix(uEmissiveColor,texCol,.32)*emissiveMask*uEmissiveBoost*.84;
+          gl_FragColor = vec4(color,1.);
           return;
         }
 
@@ -505,9 +513,6 @@ function createShipMaterial(opts) {
 
         float NdotL = max(dot(N, L), 0.0);
         float wrapL = clamp((dot(N, L) + 0.18) / 1.18, 0.0, 1.0);
-        if (uPixelMode > 0.5) {
-          wrapL = floor(wrapL * 4.0 + 0.35) / 4.0;
-        }
 
         vec3 H = normalize(L + V);
         float NdotH = max(dot(N, H), 0.0);
@@ -519,14 +524,11 @@ function createShipMaterial(opts) {
         vec3 sunLight = uStarColor * uStarIntensity * 0.86;
         vec3 directDiff = (1.0 - metal * 0.72) * wrapL * sunLight;
         float specPow = pow(NdotH, nonLinGloss);
-        if (uPixelMode > 0.5) {
-          specPow = step(0.45, specPow) * 0.95;
-        }
         vec3 directSpec = F * specPow * normFactor * max(NdotL, 0.12) * sunLight;
 
         float backLit = max(dot(N, -L), 0.0);
         vec3 backDiff = uBackLightColor * backLit * 0.18;
-        vec3 ambDiff = uAmbientColor * (uPixelMode > 0.5 ? 0.30 : 0.22);
+        vec3 ambDiff = uAmbientColor * 0.22;
 
         vec3 color = (directDiff + backDiff + ambDiff) * albedo + directSpec;
 
@@ -538,13 +540,13 @@ function createShipMaterial(opts) {
           color += envCol * fresEnv * uCubemapIntensity * (0.45 + 0.55 * wrapL);
         }
 
-        float rim = pow(1.0 - max(dot(geomN, V), 0.0), uPixelMode > 0.5 ? 2.2 : 2.8);
+        float rim = pow(1.0 - max(dot(geomN, V), 0.0), 2.8);
         vec3 rimTint = mix(vec3(0.28, 0.38, 0.52), uStarColor, smoothstep(0.0, 0.5, NdotL));
-        color += rimTint * rim * (uPixelMode > 0.5 ? 0.42 : 0.26);
+        color += rimTint * rim * 0.26;
 
         if (emissiveMask > 0.01) {
           vec3 emBase = mix(uEmissiveColor, texCol * 1.4 + uEmissiveColor * 0.5, 0.45);
-          color += emBase * emissiveMask * uEmissiveBoost * (uPixelMode > 0.5 ? 1.35 : 1.0);
+          color += emBase * emissiveMask * uEmissiveBoost;
         }
 
         gl_FragColor = vec4(max(color, vec3(0.0)), 1.0);
@@ -1276,7 +1278,7 @@ function createBloomPipeline(renderer, opts = {}) {
   const rtHalfB = new THREE.WebGLRenderTarget(1, 1, rtOpts);
   const rtQuarterA = new THREE.WebGLRenderTarget(1, 1, rtOpts);
   const rtQuarterB = new THREE.WebGLRenderTarget(1, 1, rtOpts);
-  const pixelScale = opts.isMobile ? 3.0 : 3.5;
+  const pixelScale = opts.isMobile ? 2.5 : 3.0;
   const rtShips = new THREE.WebGLRenderTarget(1, 1, {
     type: THREE.HalfFloatType,
     minFilter: THREE.NearestFilter,
@@ -1467,36 +1469,16 @@ function createBloomPipeline(renderer, opts = {}) {
     uniforms: {
       tShips: { value: rtShips.texture },
       uTexel: { value: new THREE.Vector2(1, 1) },
-      uMinaMode: { value: 0.0 },
     },
     vertexShader: quadVert,
     fragmentShader: `
       precision highp float;
       uniform sampler2D tShips;
       uniform vec2 uTexel;
-      uniform float uMinaMode;
       varying vec2 vUv;
 
       void main() {
         vec4 s = texture2D(tShips, vUv);
-        if (uMinaMode < 0.5) {
-          if (s.a > 0.01) {
-            gl_FragColor = vec4(s.rgb, 1.0);
-            return;
-          }
-          float nAlpha = max(
-            max(texture2D(tShips, vUv + vec2(uTexel.x, 0.0)).a,
-                texture2D(tShips, vUv - vec2(uTexel.x, 0.0)).a),
-            max(texture2D(tShips, vUv + vec2(0.0, uTexel.y)).a,
-                texture2D(tShips, vUv - vec2(0.0, uTexel.y)).a)
-          );
-          if (nAlpha > 0.5) {
-            gl_FragColor = vec4(0.02, 0.03, 0.06, 0.88);
-            return;
-          }
-          discard;
-        }
-
         // Наш стиль (GAME_SPRITE): чистые кластеры без дизеринга (sprite_cleanup) и селективный контур
         vec4 sR = texture2D(tShips, vUv + vec2(uTexel.x, 0.0));
         vec4 sL = texture2D(tShips, vUv - vec2(uTexel.x, 0.0));
@@ -1517,14 +1499,14 @@ function createBloomPipeline(renderer, opts = {}) {
           vec3 base = min(avg, vec3(1.0));
           if (em < 0.05 && nbrCnt >= 3.0) {
             vec3 nbrAvg = nbrSum / nbrCnt;
-            if (length(base - nbrAvg) > 0.14) {
-              base = nbrAvg;
+            if (length(base - nbrAvg) > 0.24) {
+              base = mix(base,nbrAvg,.62);
             }
           }
-          // Перцептивное квантование (12 ступеней по sqrt-яркости) без дизеринга
-          vec3 per = sqrt(max(base, vec3(0.0)));
-          vec3 qPer = floor(per * 12.0 + 0.5) / 12.0;
-          vec3 q = qPer * qPer;
+          // Квантуем яркость целиком, иначе серая броня покрывается цветными пятнами.
+          float lum = max(dot(base,vec3(.2126,.7152,.0722)),.0001);
+          float level = floor(sqrt(lum)*16. + .5)/16.;
+          vec3 q = base * (level*level/lum);
           gl_FragColor = vec4(q + avg * (em / max(maxCh, 0.001)), 1.0);
           return;
         }
@@ -1575,7 +1557,6 @@ function createBloomPipeline(renderer, opts = {}) {
   function render(scene, camera, star, sunRadius, bodies, shipPass = null) {
     const usePixelShips = !!(shipPass && shipPass.pixelMode && shipPass.roots.length);
     if (usePixelShips) {
-      shipPixelCompMat.uniforms.uMinaMode.value = shipPass.minaMode ? 1.0 : 0.0;
       for (const sr of shipPass.roots) sr.visible = false;
     }
 
@@ -1977,7 +1958,7 @@ export function createSystem3DView(container, systemData, options = {}) {
   const shipRoots = [];
   const shipMaterials = [];
   const shipAnimated = [];
-  let shipStyle = (options.shipStyle === 'pixel' || options.shipStyle === 'mina') ? options.shipStyle : 'pbr';
+  let shipStyle = (options.shipStyle === 'ink' || options.shipStyle === 'mina') ? options.shipStyle : 'pbr';
   const shipControllers = [];
 
   // Объёмные 3D-пояса астероидов (InstancedMesh, 1 draw call на пояс)
@@ -2246,6 +2227,17 @@ export function createSystem3DView(container, systemData, options = {}) {
   // Модели кораблей и гигаструктур из sys3d/data/ships.json
   const shipsList = Array.isArray(options.ships) ? options.ships : [];
 
+  function loadShipSpecular(sm) {
+    const path = sm.userData.specularPath;
+    if (!path || sm.uniforms.uHasSpec.value) return;
+    const tex = loadCachedTexture(path, false, false, null, 3);
+    sm.uniforms.uSpec.value = tex;
+    sm.uniforms.uHasSpec.value = 1;
+    const ready = () => { sm.uniforms.uSpecLoaded.value = 1; };
+    if (tex.userData.loaded) ready();
+    else tex.userData.listeners.push(ready);
+  }
+
   async function loadShipModel(ship) {
     const binUrl = new URL(assetBase + ship.bin, document.baseURI);
     if (version) binUrl.searchParams.set('v', version);
@@ -2288,14 +2280,9 @@ export function createSystem3DView(container, systemData, options = {}) {
       const normTex = matCfg.normal ? loadCachedTexture(matCfg.normal, false, false, () => {
         if (sm) sm.uniforms.uNormalLoaded.value = 1.0;
       }, 3) : null;
-      const specTex = matCfg.specular ? loadCachedTexture(matCfg.specular, false, false, () => {
-        if (sm) sm.uniforms.uSpecLoaded.value = 1.0;
-      }, 3) : null;
-
       sm = createShipMaterial({
         diffuse: diffTex,
         normal: normTex,
-        specular: specTex,
         envMap: envMapTex,
         lighting: lightingCfg,
         fallbackTex,
@@ -2306,8 +2293,9 @@ export function createSystem3DView(container, systemData, options = {}) {
       });
       if (diffTex && diffTex.userData.loaded) sm.uniforms.uDiffuseLoaded.value = 1.0;
       if (normTex && normTex.userData.loaded) sm.uniforms.uNormalLoaded.value = 1.0;
-      if (specTex && specTex.userData.loaded) sm.uniforms.uSpecLoaded.value = 1.0;
-      sm.uniforms.uPixelMode.value = shipStyle === 'mina' ? 2.0 : (shipStyle === 'pixel' ? 1.0 : 0.0);
+      sm.userData.specularPath = matCfg.specular;
+      if (shipStyle === 'pbr') loadShipSpecular(sm);
+      sm.uniforms.uShipStyle.value = shipStyle === 'mina' ? 2.0 : (shipStyle === 'ink' ? 1.0 : 0.0);
       materials.add(sm);
       shipMaterials.push(sm);
 
@@ -2685,8 +2673,7 @@ export function createSystem3DView(container, systemData, options = {}) {
 
     if (useBloom && bloom) {
       bloom.render(scene, camera, starMatBundle, sunRadius, systemData.bodies, {
-        pixelMode: shipStyle === 'pixel' || shipStyle === 'mina',
-        minaMode: shipStyle === 'mina',
+        pixelMode: shipStyle === 'mina',
         roots: shipRoots,
       });
     } else {
@@ -2787,11 +2774,13 @@ export function createSystem3DView(container, systemData, options = {}) {
   }
 
   function setShipStyle(mode) {
-    shipStyle = (mode === 'pixel' || mode === 'mina') ? mode : 'pbr';
-    const val = shipStyle === 'mina' ? 2.0 : (shipStyle === 'pixel' ? 1.0 : 0.0);
+    shipStyle = (mode === 'ink' || mode === 'mina') ? mode : 'pbr';
+    const val = shipStyle === 'mina' ? 2.0 : (shipStyle === 'ink' ? 1.0 : 0.0);
     for (const sm of shipMaterials) {
-      sm.uniforms.uPixelMode.value = val;
+      if (shipStyle === 'pbr') loadShipSpecular(sm);
+      sm.uniforms.uShipStyle.value = val;
     }
+    if (shipStyle === 'pbr') pump();
   }
 
   function dispose() {

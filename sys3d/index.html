@@ -179,9 +179,9 @@
       <button class="btn active" data-dpr="1.5" title="Потолок DPR 1.5 (баланс чёткости и FPS)">1.5</button>
       <button class="btn" data-dpr="2" title="Потолок DPR 2.0 (максимальная чёткость)">2.0</button>
       <span style="color:#8da2bf;font-size:11px;margin-left:2px" title="Режим отрисовки кораблей">Корабли:</span>
-      <button class="btn active" data-ship-style="pbr" title="Честный 3D PBR + Bloom">3D</button>
-      <button class="btn" data-ship-style="pixel" title="Жёсткий пиксельный стиль + контур">Пиксели</button>
-      <button class="btn" data-ship-style="mina" title="Пикселизация в стиле GAME_SPRITE (Мина): 3 ступени света, чистые кластеры без сетки, селективный контур">Наш стиль</button>
+      <button class="btn" data-ship-style="pbr" title="Честный 3D PBR + Bloom">3D</button>
+      <button class="btn active" data-ship-style="ink" title="Мягкие границы света и тени, тонкий контур без пикселизации">Стилизованный 3D</button>
+      <button class="btn" data-ship-style="mina" title="Пиксельный рисунок с подсветкой теневой стороны">Наш стиль</button>
       <button class="btn" data-focus="ship_phenom">Феном</button>
       <button class="btn" data-focus="ship_cruiser">Крейсер</button>
       <button class="btn" data-focus="ship_station">Цитадель</button>
@@ -209,7 +209,7 @@
   </div>
 
   <script type="module">
-    import { createSystem3DView } from './sys3d-view.js?v=19';
+    import { createSystem3DView } from './sys3d-view.js?v=20';
     const markers = new URLSearchParams(location.search).has('markers');
     document.body.classList.toggle('marker-lab', markers);
     function toggleMarkers(enable) {
@@ -266,7 +266,7 @@
     let shipsData = [];
     let view = null;
     let dprCap = 1.5;
-    let shipStyle = 'pbr';
+    let shipStyle = 'ink';
     let loadMs = 0;
 
     function showCard(b) {
@@ -287,8 +287,8 @@
     async function boot() {
       const t0 = performance.now();
       const [sysResp, shipsResp] = await Promise.all([
-        fetch('./data/sol.json?v=19', { cache: 'no-cache' }),
-        fetch('./data/ships.json?v=19', { cache: 'no-cache' }),
+        fetch('./data/sol.json?v=20', { cache: 'no-cache' }),
+        fetch('./data/ships.json?v=20', { cache: 'no-cache' }),
       ]);
       systemData = await sysResp.json();
       if (shipsResp.ok) {
@@ -313,7 +313,7 @@
         focusBody: (id, backlit) => view && view.focusBody(id, backlit),
         setCameraView: (camPos, targetPos) => view && view.setCameraView(camPos, targetPos),
         setShipStyle: (mode) => {
-          shipStyle = (mode === 'pixel' || mode === 'mina') ? mode : 'pbr';
+          shipStyle = (mode === 'ink' || mode === 'mina') ? mode : 'pbr';
           document.querySelectorAll('[data-ship-style]').forEach((b) => {
             b.classList.toggle('active', b.dataset.shipStyle === shipStyle);
           });
@@ -363,7 +363,7 @@
     document.querySelectorAll('[data-ship-style]').forEach((btn) => {
       btn.onclick = () => {
         const m = btn.dataset.shipStyle;
-        shipStyle = (m === 'pixel' || m === 'mina') ? m : 'pbr';
+        shipStyle = (m === 'ink' || m === 'mina') ? m : 'pbr';
         document.querySelectorAll('[data-ship-style]').forEach((b) => b.classList.toggle('active', b === btn));
         view && view.setShipStyle(shipStyle);
       };

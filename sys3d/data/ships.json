@@ -384,7 +384,7 @@
         1.0
       ],
       "triangles": 18815,
-      "note": "Вытащен напрямую из запечённого .gmdl + .rast архива Spore; тот же пайплайн работает для редактора через GraphicsCache.package.",
+      "note": "Модель из ресурсов Spore (.gmdl и .rast).",
       "submeshes": [
         {
           "name": "spore_part_0",

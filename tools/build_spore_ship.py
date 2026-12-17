@@ -3,8 +3,8 @@
 Универсальный конвертер запечённых 3D-кораблей Spore (.package -> .gmdl + .rast)
 в бинарный формат sys3d (.bin + WebP + запись в sys3d/data/ships.json).
 
-Работает как с игровым Spore_Content.package, так и с пользовательским
-%APPDATA%/SPORE/GraphicsCache.package.
+Проверен на Spore_Content.package. Для пользовательского GraphicsCache.package
+нужна отдельная проверка формата и групп ресурсов.
 
 Пример запуска (корабль Гроксов по умолчанию):
   python tools/build_spore_ship.py
@@ -122,6 +122,25 @@ def decode_rast(raw: bytes) -> Image.Image:
     raise RuntimeError(f"Неизвестный формат .rast: {fmt!r}")
 
 
+def mesh_tangents(p, n, uv, idx):
+    """Базис нормалей по итоговой развёртке, включая зеркальные острова."""
+    i, j, k = idx.reshape(-1, 3).T
+    e1, e2 = p[j] - p[i], p[k] - p[i]
+    u1, u2 = uv[j] - uv[i], uv[k] - uv[i]
+    det = u1[:, 0] * u2[:, 1] - u1[:, 1] * u2[:, 0]
+    inv = np.divide(1., det, out=np.zeros_like(det), where=np.abs(det) > 1e-10)[:, None]
+    t, b = np.zeros_like(p), np.zeros_like(p)
+    for corner in (i, j, k):
+        np.add.at(t, corner, (e1 * u2[:, 1:] - e2 * u1[:, 1:]) * inv)
+        np.add.at(b, corner, (e2 * u1[:, :1] - e1 * u2[:, :1]) * inv)
+    t -= n * np.sum(n * t, axis=1, keepdims=True)
+    bad = np.linalg.norm(t, axis=1) < 1e-7
+    t[bad] = np.cross(n[bad], np.eye(3)[np.argmin(np.abs(n[bad]), axis=1)])
+    t /= np.maximum(np.linalg.norm(t, axis=1, keepdims=True), 1e-8)
+    sign = np.where(np.sum(np.cross(n, t) * b, axis=1) < 0, -1., 1.)
+    return np.column_stack((t, sign)).astype(np.float32)
+
+
 def parse_gmdl(raw: bytes) -> list[dict]:
     """Разбирает Spore .gmdl v8 в список сабмешей в координатах Three.js."""
     ver = struct.unpack_from("<I", raw, 0)[0]
@@ -169,7 +188,6 @@ def parse_gmdl(raw: bytes) -> list[dict]:
         elems = vfs[fmt_idx]
         p_off = elems[0][0]
         n_off = elems.get(3, (None, None))[0]
-        t_off = elems.get(6, (None, None))[0]
         uv_off = elems.get(5, (None, None))[0]
 
         p_sp = buf[:, p_off: p_off + 12].view("<f4").copy()
@@ -185,24 +203,15 @@ def parse_gmdl(raw: bytes) -> list[dict]:
         else:
             n = np.tile([0.0, 1.0, 0.0], (vcnt, 1)).astype(np.float32)
 
-        if t_off is not None:
-            tb = buf[:, t_off: t_off + 4].astype(np.float32)
-            t_sp = tb[:, :3] / 127.5 - 1.0
-            t3 = np.stack([t_sp[:, 0], t_sp[:, 2], -t_sp[:, 1]], axis=1).astype(np.float32)
-            t_len = np.linalg.norm(t3, axis=1, keepdims=True)
-            t3 = np.divide(t3, np.maximum(t_len, 1e-6))
-            ta = np.concatenate([t3, np.ones((vcnt, 1), dtype=np.float32)], axis=1)
-        else:
-            ta = np.tile([1.0, 0.0, 0.0, 1.0], (vcnt, 1)).astype(np.float32)
-
         if uv_off is not None:
             uv = buf[:, uv_off: uv_off + 8].view("<f4").copy()
-            # В Spore v от -1 (низ) до 0 (верх); для Three.js flipY=true -> v = 1 + v
-            uv[:, 1] = 1.0 + uv[:, 1]
+            # У этого атласа верх соответствует исходному v=-1, Texture.flipY=true.
+            uv[:, 1] *= -1.0
         else:
             uv = np.zeros((vcnt, 2), dtype=np.float32)
 
         idx = ibs[j] if j < len(ibs) else np.arange(vcnt, dtype=np.uint32)
+        ta = mesh_tangents(p, n, uv, idx)
         subs.append({"name": f"spore_part_{j}", "p": p, "n": n, "ta": ta, "uv": uv, "idx": idx})
 
     return subs
@@ -339,7 +348,7 @@ def main() -> None:
         "emissiveBoost": 2.2,
         "normSize": [round(float(v), 4) for v in size_vec],
         "triangles": int(total_tris),
-        "note": "Вытащен напрямую из запечённого .gmdl + .rast архива Spore; тот же пайплайн работает для редактора через GraphicsCache.package.",
+        "note": "Модель из ресурсов Spore (.gmdl и .rast).",
         "submeshes": sub_records,
     }
 
