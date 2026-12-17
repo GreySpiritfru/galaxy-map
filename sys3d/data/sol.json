@@ -631,8 +631,12 @@
       "entity": 63,
       "entityName": "gas_giant_uranus_entity",
       "ringTexture": "assets/rings/ring_02_low.webp",
-      "ringInner": 1.42,
-      "ringOuter": 2.15
+      "ringInner": 1.35,
+      "ringOuter": 2.45,
+      "ringTint": "#c8eeff",
+      "ringBrightness": 2.8,
+      "ringAlphaPow": 0.48,
+      "ringFlipV": true
     },
     {
       "id": 18,

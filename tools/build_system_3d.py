@@ -347,7 +347,7 @@ RING_PROFILES = {
     "sparse": ("sparse", 1.42, 2.45),
     "small": ("sparse", 1.42, 2.10),
     "thin": ("thin", 1.42, 2.15),
-    "low": ("low", 1.42, 2.15),
+    "low": ("low", 1.35, 2.45),
     "big": ("rare", 1.42, 2.15),
     "rare": ("rare", 1.42, 2.15),
 }
@@ -735,6 +735,18 @@ def build_system(slug_ru: str, save_path: Path, mod_dir: Path, game_dir: Path, r
             export_ring_asset(mod_dir, game_dir, assets_dir / "rings", b["ringTag"], rebuild=rebuild)
             if b["hasRing"] else (None, None, None)
         )
+        ring_num, ring_kind = b["ringTag"] if b["ringTag"] else (None, None)
+        ring_extra = {}
+        if ring_rel:
+            ring_extra["ringInner"] = ring_inner
+            ring_extra["ringOuter"] = ring_outer
+            if ring_num == "02":
+                ring_extra["ringTint"] = "#c8eeff"
+            if ring_kind in ("low", "thin"):
+                ring_extra["ringBrightness"] = 2.8
+                ring_extra["ringAlphaPow"] = 0.48
+            if ring_kind == "low":
+                ring_extra["ringFlipV"] = True
 
         bodies.append({
             "id": b["id"],
@@ -764,7 +776,7 @@ def build_system(slug_ru: str, save_path: Path, mod_dir: Path, game_dir: Path, r
             "entity": b["entity"],
             "entityName": b["entityName"],
             "ringTexture": ring_rel,
-            **({"ringInner": ring_inner, "ringOuter": ring_outer} if ring_rel else {}),
+            **ring_extra,
         })
 
     # В каталоге лежат общие текстуры других систем, --rebuild их не удаляет.

@@ -1,14 +1,14 @@
 import * as THREE from '../js/vendor/three/three.module.min.js?v=1';
 import { OrbitControls } from '../js/vendor/three/OrbitControls.js?v=1';
-import { createMarkers, phenomMarker } from './markers.js?v=23';
+import { createMarkers, phenomMarker } from './markers.js?v=24';
 
 const DEFAULT_CAM_POS = [0, 310, 410];
 const ORBIT_SEGMENTS = 128;
 const TAU = 2 * Math.PI;
 const SOL_ORBITS = new Map([
-  [25, [75, 50]], [40, [145, 68]], [60, [210, 88]], [85, [320, 112]],
-  [115, [470, 155]], [160, [760, 225]], [215, [1150, 315]],
-  [285, [1700, 425]], [370, [2350, 530]], [460, [2900, 625]],
+  [25, [75, 64]], [40, [145, 82]], [60, [210, 102]], [85, [320, 126]],
+  [115, [470, 168]], [160, [760, 235]], [215, [1150, 325]],
+  [285, [1700, 430]], [370, [2350, 535]], [460, [2900, 630]],
 ]);
 // Radius, axial tilt, and (for moons) orbital period and distance.
 const SOL_BODIES = {
@@ -216,6 +216,7 @@ function createPlanetMaterial(opts) {
         uniform vec3 uRingNormal;
         uniform vec4 uRingBody;
         uniform vec2 uRingBounds;
+        uniform float uRingFlipV;
       #endif
       uniform sampler2D uDiffuse;
       uniform sampler2D uNormal;
@@ -327,7 +328,8 @@ function createPlanetMaterial(opts) {
             float t = -dot(uRingNormal, rel) / incidence;
             float radius = length(rel + t * L) / uRingBody.w;
             if (t > 0.0 && radius > uRingBounds.x && radius < uRingBounds.y) {
-              float v = (uRingBounds.y - radius) / max(0.001, uRingBounds.y - uRingBounds.x);
+              float span = max(0.001, uRingBounds.y - uRingBounds.x);
+              float v = uRingFlipV > 0.5 ? (radius - uRingBounds.x) / span : (uRingBounds.y - radius) / span;
               float opacity = texture2D(uRingMap, vec2(0.5, v), 2.0).a;
               transmission *= 1.0 - 0.84 * opacity;
             }
@@ -779,7 +781,13 @@ function createAtmosphereMaterial(atm, lighting, eclipse) {
   });
 }
 
-function createRingMaterial(ringTex, brightness, planetCenter, radius, sunRadius) {
+function createRingMaterial(ringTex, brightness, planetCenter, radius, sunRadius, tintColor = null, alphaPow = 1.0) {
+  const tintVec = tintColor
+    ? (() => {
+        const c = new THREE.Color(tintColor);
+        return new THREE.Vector3(c.r * 1.15, c.g * 1.18, c.b * 1.25);
+      })()
+    : new THREE.Vector3(1.06, 0.99, 0.88);
   return new THREE.ShaderMaterial({
     uniforms: {
       uMap: { value: ringTex },
@@ -787,6 +795,8 @@ function createRingMaterial(ringTex, brightness, planetCenter, radius, sunRadius
       uPlanetCenter: { value: planetCenter.clone() },
       uRadius: { value: radius },
       uSunRadius: { value: sunRadius },
+      uTint: { value: tintVec },
+      uAlphaPow: { value: alphaPow },
     },
     vertexShader: `
       varying vec2 vUv;
@@ -805,7 +815,8 @@ function createRingMaterial(ringTex, brightness, planetCenter, radius, sunRadius
       uniform sampler2D uMap;
       uniform float uBrightness;
       uniform vec3 uPlanetCenter;
-      uniform float uRadius, uSunRadius;
+      uniform float uRadius, uSunRadius, uAlphaPow;
+      uniform vec3 uTint;
       varying vec2 vUv;
       varying vec3 vWorldPos;
       varying vec3 vWorldN;
@@ -819,13 +830,13 @@ function createRingMaterial(ringTex, brightness, planetCenter, radius, sunRadius
         vec3 Rdir = normalize(vWorldPos - uPlanetCenter);
         float phase = 0.80 + 0.34 * smoothstep(-0.4, 0.85, dot(Rdir, L));
         float edgeGlow = 1.0 + 0.22 * (1.0 - abs(dot(normalize(vWorldN), V)));
-        vec3 warmTint = vec3(1.06, 0.99, 0.88);
         vec3 toPlanet = uPlanetCenter - vWorldPos;
         float t = dot(toPlanet, L);
         float d = length(toPlanet - L * t);
         float penumbra = max(0.01, uSunRadius * t / length(vWorldPos));
         float light = t > 0.0 ? mix(0.13, 1.0, smoothstep(uRadius - penumbra, uRadius + penumbra, d)) : 1.0;
-        gl_FragColor = vec4(c.rgb * warmTint * a * uBrightness * phase * edgeGlow * light, a);
+        float visA = pow(a, uAlphaPow);
+        gl_FragColor = vec4(c.rgb * uTint * visA * uBrightness * phase * edgeGlow * light, visA);
       }
     `,
     side: THREE.DoubleSide,
@@ -1128,19 +1139,21 @@ function makeOrbitGeometry(radius, segments = ORBIT_SEGMENTS) {
 /**
  * Кольцо без шва: U тайлится по окружности (×18), V идёт от 1.0 (внутри) к 0.0 (снаружи) как в Stellaris.
  */
-function makeRadialRingGeometry(innerR, outerR, thetaSegs = 128) {
+function makeRadialRingGeometry(innerR, outerR, thetaSegs = 128, flipV = false) {
   const positions = [];
   const uvs = [];
   const indices = [];
+  const vInner = flipV ? 0.0 : 1.0;
+  const vOuter = flipV ? 1.0 : 0.0;
   for (let j = 0; j <= thetaSegs; j++) {
     const a = (j / thetaSegs) * Math.PI * 2;
     const ca = Math.cos(a);
     const sa = Math.sin(a);
     const u = (j / thetaSegs) * 18.0;
     positions.push(ca * innerR, sa * innerR, 0);
-    uvs.push(u, 1.0);
+    uvs.push(u, vInner);
     positions.push(ca * outerR, sa * outerR, 0);
-    uvs.push(u, 0.0);
+    uvs.push(u, vOuter);
   }
   for (let j = 0; j < thetaSegs; j++) {
     const a = j * 2;
@@ -1839,7 +1852,7 @@ export function createSystem3DView(container, systemData, options = {}) {
   controls.minDistance = 4;
   controls.maxDistance = 1400;
   controls.minPolarAngle = 0;
-  controls.maxPolarAngle = Math.PI * 0.68;
+  controls.maxPolarAngle = Math.PI * 0.82;
   controls.screenSpacePanning = false;
 
   // Ресурсы для последующего dispose()
@@ -2455,9 +2468,18 @@ export function createSystem3DView(container, systemData, options = {}) {
     if (b.hasRing && b.ringTexture) {
       const ringInner = b.ringInner || 1.42;
       const ringOuter = b.ringOuter || 2.68;
+      const flipV = !!b.ringFlipV;
       const rTex = loadCachedTexture(b.ringTexture, true);
-      const rGeo = makeRadialRingGeometry(r * ringInner, r * ringOuter, 128);
-      const rMat = createRingMaterial(rTex, ringOuter < 2.3 ? 1.5 : 1.75, group.position, r, 0);
+      const rGeo = makeRadialRingGeometry(r * ringInner, r * ringOuter, 128, flipV);
+      const rMat = createRingMaterial(
+        rTex,
+        b.ringBrightness ?? (ringOuter < 2.3 ? 1.5 : 1.75),
+        group.position,
+        r,
+        0,
+        b.ringTint || null,
+        b.ringAlphaPow ?? 1.0,
+      );
       geometries.add(rGeo);
       materials.add(rMat);
       const ringMesh = new THREE.Mesh(rGeo, rMat);
@@ -2468,6 +2490,7 @@ export function createSystem3DView(container, systemData, options = {}) {
       mat.uniforms.uRingNormal = { value: new THREE.Vector3() };
       mat.uniforms.uRingBody = { value: new THREE.Vector4(px, 0, pz, r) };
       mat.uniforms.uRingBounds = { value: new THREE.Vector2(ringInner, ringOuter) };
+      mat.uniforms.uRingFlipV = { value: flipV ? 1.0 : 0.0 };
       state.ring = { mesh: ringMesh, uniforms: rMat.uniforms, planetUniforms: mat.uniforms };
     }
 
@@ -2668,7 +2691,7 @@ export function createSystem3DView(container, systemData, options = {}) {
       const { body, baseRadius, sol } = state;
       let radius = baseRadius;
       if (realistic) {
-        radius = sol?.[0] ?? (isSol && body.isStar ? 19.5 :
+        radius = sol?.[0] ?? (isSol && body.isStar ? 26 :
           isSol && isAsteroid(body) ? 0.32 + 0.1 * bodySeed(body.id) :
           Math.max(0.35, 0.9 * baseRadius ** 0.88));
       }
