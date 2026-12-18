@@ -1,6 +1,6 @@
 import * as THREE from '../js/vendor/three/three.module.min.js?v=1';
 import { OrbitControls } from '../js/vendor/three/OrbitControls.js?v=1';
-import { createMarkers, phenomMarker } from './markers.js?v=28';
+import { createMarkers, phenomMarker } from './markers.js?v=29';
 
 const DEFAULT_CAM_POS = [0, 310, 410];
 const ORBIT_SEGMENTS = 128;
@@ -79,23 +79,6 @@ function makeDustTexture() {
   g.addColorStop(1.0, 'rgba(200, 220, 255, 0.0)');
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, 32, 32);
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
-}
-
-function makeCoronaTexture(solar) {
-  const c = document.createElement('canvas');
-  c.width = 256;
-  c.height = 256;
-  const ctx = c.getContext('2d');
-  const g = ctx.createRadialGradient(128, 128, 6, 128, 128, 128);
-  g.addColorStop(0.0, solar ? 'rgba(255, 248, 210, 1.0)' : 'rgba(255, 255, 255, 1.0)');
-  g.addColorStop(0.18, solar ? 'rgba(255, 206, 100, 0.72)' : 'rgba(255, 255, 255, 0.72)');
-  g.addColorStop(0.46, solar ? 'rgba(255, 145, 36, 0.22)' : 'rgba(255, 255, 255, 0.22)');
-  g.addColorStop(1.0, 'rgba(255, 110, 10, 0.0)');
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, 256, 256);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
@@ -871,10 +854,8 @@ function createStarMaterial(sm, palette) {
       uLavaNoise: { value: sm.lavaNoiseTex || null },
       uLavaDiffuse: { value: sm.lavaDiffTex || null },
       uStoneDiffuse: { value: sm.stoneDiffTex || null },
-      uBrightColor: { value: palette.lava[0] },
-      uHotStoneColor: { value: palette.lava[1] },
-      uColdStoneColor: { value: palette.lava[2] },
-      uAtmColor: { value: new THREE.Color(palette.atmosphere) },
+      uCoreColor: { value: palette.core },
+      uActiveColor: { value: palette.active },
       uRimColor: { value: palette.rim },
     },
     vertexShader: `
@@ -897,10 +878,8 @@ function createStarMaterial(sm, palette) {
       uniform samplerCube uLavaNoise;
       uniform sampler2D uLavaDiffuse;
       uniform sampler2D uStoneDiffuse;
-      uniform vec3 uBrightColor;
-      uniform vec3 uHotStoneColor;
-      uniform vec3 uColdStoneColor;
-      uniform vec3 uAtmColor;
+      uniform vec3 uCoreColor;
+      uniform vec3 uActiveColor;
       uniform vec3 uRimColor;
       varying vec3 vPos;
       varying vec3 vWorldPos;
@@ -908,57 +887,42 @@ function createStarMaterial(sm, palette) {
 
       varying vec2 vStarUv;
       void main() {
-        // PixelPdxMeshStar samples the same cube direction at 1x, 4x and 8x.
-        // Scaling a cube vector leaves the lookup direction unchanged.
-        float noise = 3.0 * (textureCube(uLavaNoise, normalize(vPos)).r - 0.5);
-
-        float animTime = uTime * 0.08;
-        float animatedNoise = sin((noise + animTime) * 10.0);
-        float invAnim = clamp((1.0 - animatedNoise) * 0.5, 0.0, 1.0);
-        float invAnim2 = invAnim * invAnim;
-        float lavaMask = clamp(-animatedNoise, 0.0, 1.0);
-        lavaMask *= lavaMask;
-
+        vec3 n = normalize(vPos);
+        float noise = textureCube(uLavaNoise, n).r;
+        float pulse = 0.5 + 0.5 * sin(noise * 19.0 + uTime * 0.76);
+        float flow = 0.5 + 0.5 * sin(noise * 7.0 + uTime * 0.24);
         vec3 toCam = normalize(cameraPosition - vWorldPos);
-        vec2 shift = invAnim * toCam.xz;
-        vec3 lavaTex = texture2D(uLavaDiffuse, vStarUv * 10.0 - shift * 0.10).rgb;
-        vec3 stoneTex = texture2D(uStoneDiffuse, vStarUv * 25.0 - shift * 0.15).rgb;
-        vec3 heatedStone = stoneTex * uHotStoneColor * (sqrt(invAnim2) + 0.10);
-        float stoneLerp = 1.0 - clamp(animatedNoise, 0.0, 1.0);
-        heatedStone = mix(heatedStone + stoneTex * uColdStoneColor, heatedStone, stoneLerp);
-        vec3 lava = lavaTex * uBrightColor * pow(lavaMask, 0.7);
-
-        vec3 vColor = clamp(heatedStone + lava, 0.0, 1.0);
-
-        // Поверхностная атмосфера звезды (pdxmesh.shader:893-895)
-        vec3 worldN = normalize(vWorldN);
-        float vAtm = clamp(dot(worldN, -toCam) + 1.9, 0.0, 1.0);
-        vColor = mix(vColor, uAtmColor, vAtm * vAtm * 0.5);
-
-        float vRim = smoothstep(0.5, 1.0, 1.0 - max(dot(worldN, toCam), 0.0));
-        vColor = min(vColor * (1.0 + vRim * 3.5), vec3(1.0));
-        vColor += uRimColor * vRim;
-
-        // HDR выход для Bloom (pdxmesh.shader:916)
-        gl_FragColor = vec4(vColor * 1.82, 1.0);
+        vec2 shift = (pulse - 0.5) * toCam.xz;
+        float lava = sqrt(texture2D(uLavaDiffuse, vStarUv * 8.0 - shift * 0.085).r);
+        float stone = sqrt(texture2D(uStoneDiffuse, vStarUv * 15.0 - shift * 0.12).r);
+        float granules = smoothstep(0.25, 0.71, mix(lava, stone, 0.38));
+        float filaments = smoothstep(0.42, 0.74, lava) * (0.50 + 0.50 * pulse);
+        vec3 plasma = mix(uCoreColor, uActiveColor, 0.52 * flow);
+        plasma = mix(plasma, vec3(1.0), 0.05 + 0.34 * granules);
+        vec3 emission = plasma * (0.095 + 0.51 * granules + 0.37 * filaments);
+        float facing = max(dot(normalize(vWorldN), toCam), 0.0);
+        float rim = pow(1.0 - facing, 3.8);
+        emission += uRimColor * rim * (1.28 + 0.60 * filaments);
+        gl_FragColor = vec4(emission, 1.0);
       }
     `,
   });
 }
 
 function starPalette(body, solar) {
-  const [bright = '#ffffff', hot = '#d9e8ff', cold = '#7186a8'] = body.starColors ?? [];
+  const [bright = '#ffffff', hot = '#d9e8ff'] = body.starColors ?? [];
   const material = body.starMaterial ?? {};
-  const corona = material.coronaColor ?? hot;
-  const flare = material.flareColor ?? corona;
-  const rim = solar ? new THREE.Color().setRGB(1, 0.84, 0.46) :
-    new THREE.Color(corona).lerp(new THREE.Color('#ffffff'), 0.25);
-  const lava = [bright, hot, cold].map((hex, i) => new THREE.Color(hex)
-    .multiplyScalar(Math.sqrt(material.lavaIntensity?.[i] ?? 1)));
+  const tint = material.emissionTint;
+  const corona = tint ?? material.coronaColor ?? hot;
+  const flare = tint ?? material.flareColor ?? corona;
+  const core = new THREE.Color(solar ? '#ffc36c' : corona);
+  core.multiplyScalar(1 / Math.max(0.1, core.r, core.g, core.b));
+  const white = new THREE.Color('#ffffff');
+  const active = core.clone().lerp(new THREE.Color(solar ? '#fff1aa' : tint ?? bright), 0.33);
   return {
-    lava, corona, flare, rim,
-    atmosphere: material.atmosphereColor ?? corona,
-    fire: solar ? new THREE.Color().setRGB(1, 0.78, 0) : new THREE.Color(material.fireColor ?? flare),
+    core, active, corona, flare,
+    rim: core.clone().lerp(white, solar ? 0.56 : 0.76),
+    fire: solar ? new THREE.Color().setRGB(1, 0.78, 0) : new THREE.Color(tint ?? material.fireColor ?? flare),
   };
 }
 
@@ -1003,61 +967,72 @@ function createAccretionDisk(radius, color, texture) {
 }
 
 function createSystemDust(dust, loadTexture) {
-  const layersByTexture = new Map();
-  for (const { x, y, layers } of dust) {
-    for (const layer of layers) {
-      if (!layersByTexture.has(layer.texture)) layersByTexture.set(layer.texture, []);
-      layersByTexture.get(layer.texture).push({ ...layer, x, z: y });
+  if (!dust.length) return [];
+  const plane = new THREE.PlaneGeometry(1, 1);
+  const materials = new Map();
+  return dust.flatMap(({ kind, x, y: z, layers }, index) => layers.map((layer, layerIndex) => {
+    const { texture, size, density, height = 0, billboard = true } = layer;
+    const globule = kind.startsWith('dark_blue_globule_');
+    const key = JSON.stringify([texture, size, density, layer.color, globule]);
+    if (!materials.has(key)) {
+      materials.set(key, new THREE.ShaderMaterial({
+        uniforms: {
+          uMap: { value: loadTexture(texture, true, false, null, 1) },
+          uColor: { value: new THREE.Color(globule ? '#53457f' : layer.color) },
+          uOpacity: { value: density * (globule ? 0.26 : 0.12) },
+          uSize: { value: size },
+        },
+        vertexShader: `
+          varying vec2 vUv;
+          varying vec3 vWorld;
+          varying vec3 vNormal;
+          void main() {
+            vUv = uv;
+            vec4 world = modelMatrix * vec4(position, 1.0);
+            vWorld = world.xyz;
+            vNormal = normalize(mat3(modelMatrix) * normal);
+            gl_Position = projectionMatrix * viewMatrix * world;
+          }
+        `,
+        fragmentShader: `
+          uniform sampler2D uMap;
+          uniform vec3 uColor;
+          uniform float uOpacity, uSize;
+          varying vec2 vUv;
+          varying vec3 vWorld;
+          varying vec3 vNormal;
+          void main() {
+            vec4 dust = texture2D(uMap, vUv);
+            float edge = 1.0 - smoothstep(0.32, 0.50, length(vUv - 0.5));
+            vec3 ray = cameraPosition - vWorld;
+            float nearFade = smoothstep(0.08, 0.30, length(ray) / uSize);
+            float grazingFade = smoothstep(0.01, 0.24, abs(dot(normalize(ray), vNormal)));
+            float alpha = dust.a * edge * nearFade * grazingFade * uOpacity;
+            gl_FragColor = vec4(uColor * (0.32 + 0.45 * sqrt(dust.r)), alpha);
+          }
+        `,
+        side: THREE.DoubleSide,
+        transparent: true,
+        depthTest: true,
+        depthWrite: false,
+        forceSinglePass: true,
+      }));
     }
-  }
-  return [...layersByTexture].map(([path, layers]) => {
-    const quad = new THREE.PlaneGeometry(1, 1);
-    const geo = new THREE.InstancedBufferGeometry().copy(quad);
-    quad.dispose();
-    const centers = [], colors = [], params = [];
-    for (const [i, layer] of layers.entries()) {
-      centers.push(layer.x, (bodySeed(i + 11) - 0.5) * layer.size * 0.25, layer.z);
-      new THREE.Color(layer.color).toArray(colors, colors.length);
-      params.push(layer.size, layer.density, TAU * bodySeed(i + 21));
-    }
-    geo.setAttribute('cloudCenter', new THREE.InstancedBufferAttribute(new Float32Array(centers), 3));
-    geo.setAttribute('cloudColor', new THREE.InstancedBufferAttribute(new Float32Array(colors), 3));
-    geo.setAttribute('cloudParams', new THREE.InstancedBufferAttribute(new Float32Array(params), 3));
-    geo.instanceCount = layers.length;
-    const material = new THREE.ShaderMaterial({
-      uniforms: { uMap: { value: loadTexture(path, true, false, null, 1) } },
-      vertexShader: `
-        attribute vec3 cloudCenter, cloudColor, cloudParams;
-        varying vec2 vUv;
-        varying vec4 vTint;
-        void main() {
-          float c = cos(cloudParams.z), s = sin(cloudParams.z);
-          vec4 p = modelViewMatrix * vec4(cloudCenter, 1.0);
-          p.xy += mat2(c, s, -s, c) * position.xy * cloudParams.x;
-          vUv = uv;
-          vTint = vec4(cloudColor, cloudParams.y);
-          gl_Position = projectionMatrix * p;
-        }
-      `,
-      fragmentShader: `
-        uniform sampler2D uMap;
-        varying vec2 vUv;
-        varying vec4 vTint;
-        void main() {
-          vec4 dust = texture2D(uMap, vUv);
-          float alpha = dust.a * vTint.a * (1.0 - smoothstep(0.30, 0.5, length(vUv - 0.5)));
-          if (alpha < 0.003) discard;
-          gl_FragColor = vec4(vTint.rgb * mix(0.26, 0.9, dust.r), alpha);
-        }
-      `,
-      transparent: true,
-      depthWrite: false,
-    });
-    const mesh = new THREE.Mesh(geo, material);
-    mesh.frustumCulled = false;
+
+    // Fixed world layers. Most follow the ecliptic; modest tilt and height
+    // keep the globules visible from the side. Three sorts individual layers.
+    const seed = index * 433 + layerIndex * 947;
+    const yaw = TAU * bodySeed(seed + 8049);
+    const tilt = (bodySeed(seed + 16022) - 0.5) * (billboard ? 1.28 : 0.28);
+    const offset = (bodySeed(seed + 32417) - 0.5) * (billboard ? 0.32 : 0.10);
+    const mesh = new THREE.Mesh(plane, materials.get(key));
+    mesh.position.set(x, height + offset * size, z);
+    mesh.rotation.set(-Math.PI / 2 + tilt, 0, yaw, 'YXZ');
+    mesh.scale.setScalar(size);
+    // Opaque discs test depth first. Planet clouds and rims blend after dust.
     mesh.renderOrder = -2;
     return mesh;
-  });
+  }));
 }
 
 // g_class_star.asset / Surface_fire. One instanced quad per billboard.
@@ -1121,10 +1096,13 @@ function createSurfaceFire(tex, radius, color, count) {
   return fire;
 }
 
-function createStarAtmosphereMaterial(colorHex = '#ffc458') {
+const STAR_CORONA_SCALE = 2.8;
+
+function createStarAtmosphereMaterial(colorHex) {
   return new THREE.ShaderMaterial({
     uniforms: {
-      uColor: { value: new THREE.Color(colorHex) },
+      uColor: { value: new THREE.Color(colorHex).lerp(new THREE.Color('#ffffff'), 0.22) },
+      uShellScale: { value: STAR_CORONA_SCALE },
     },
     vertexShader: `
       varying vec3 vWorldPos;
@@ -1139,16 +1117,19 @@ function createStarAtmosphereMaterial(colorHex = '#ffc458') {
     fragmentShader: `
       precision highp float;
       uniform vec3 uColor;
+      uniform float uShellScale;
       varying vec3 vWorldPos;
       varying vec3 vWorldN;
       void main() {
-        // Порт PixelPdxMeshAtmosphereStar (pdxmesh.shader:989-996) на сфере r * 1.93
         vec3 N = normalize(vWorldN);
         vec3 V = normalize(cameraPosition - vWorldPos);
-        float ndotv = clamp(dot(N, -V), 0.0, 1.0);
-        vec3 rgb = uColor * pow(ndotv, 3.0) * 3.45;
-        float alpha = pow(ndotv, 4.0);
-        gl_FragColor = vec4(rgb, alpha);
+        float facing = clamp(dot(N, -V), 0.0, 1.0);
+        // Distance of the view ray from the star centre, in photosphere radii.
+        float radius = uShellScale * sqrt(max(0.0, 1.0 - facing * facing));
+        float height = max(0.0, radius - 1.0);
+        float fade = 1.0 - smoothstep(1.38, uShellScale, radius);
+        float light = (0.62 * exp(-height * 8.0) + 0.13 * exp(-height * 2.6)) * fade;
+        gl_FragColor = vec4(uColor * light, 1.0);
       }
     `,
     side: THREE.BackSide,
@@ -1201,7 +1182,7 @@ function createStarFlaresMaterial(lavaNoiseTex, colorHex = '#ffaa38') {
         vec3 V = normalize(cameraPosition - vWorldPos);
         float ndotv = clamp(dot(N, -V), 0.0, 1.0);
         float edge = pow(ndotv, 2.2) * smoothstep(0.05, 0.55, ndotv);
-        gl_FragColor = vec4(uColor * (0.65 + flare * 4.5) * edge, edge);
+        gl_FragColor = vec4(uColor * (0.12 + flare * 1.2) * edge, edge);
       }
     `,
     side: THREE.BackSide,
@@ -1585,8 +1566,7 @@ function createBloomPipeline(renderer, opts = {}) {
         vec2 d = vUv - 0.5 - axis * pos;
         d.x *= uAspect;
         float r = length(d) / (radius * min(1.0, uAspect));
-        float iris = smoothstep(0.65, 0.94, r) * (1.0 - smoothstep(0.94, 1.12, r));
-        return tint * (0.32 * iris + 0.68 * (1.0 - smoothstep(0.2, 1.0, r)));
+        return tint * (1.0 - smoothstep(0.0, 1.0, r));
       }
       vec3 ghost(vec2 uv, vec2 shift) {
         vec3 c = vec3(texture2D(tBright, uv - shift).r,
@@ -1614,8 +1594,7 @@ function createBloomPipeline(renderer, opts = {}) {
                     + reflection(axis, -1.32, 0.048, vec3(0.038, 0.084, 0.095))
                     + reflection(axis, -0.32, 0.027, vec3(0.17, 0.095, 0.045))
                     + reflection(axis, 0.43, 0.036, vec3(0.065, 0.039, 0.012));
-        vec3 veil = reflection(axis, 1.0, 0.46, vec3(0.095, 0.060, 0.028));
-        vec3 result = flare * dirt * 3.2 + glints * separation + veil;
+        vec3 result = flare * dirt * 2.1 + glints * separation;
         result = mix(vec3(max(result.r, max(result.g, result.b))) * uTint, result, uSolar);
         gl_FragColor = vec4(result * uSunScreen.z, 1.0);
       }
@@ -1889,7 +1868,8 @@ function createBloomPipeline(renderer, opts = {}) {
       lensMat.uniforms.tLensColor.value = star.lensColor;
       lensMat.uniforms.tLensDirt.value = star.lensDirt;
       lensMat.uniforms.uSolar.value = star.solar ? 1 : 0;
-      lensMat.uniforms.uTint.value.set(sunState.body.starMaterial?.coronaColor ?? '#ffffff');
+      const material = sunState.body.starMaterial;
+      lensMat.uniforms.uTint.value.set(material?.emissionTint ?? material?.coronaColor ?? '#ffffff');
       lensMat.uniforms.uShift.value = 1.5 / quarterW;
       renderer.setRenderTarget(rtQuarterB);
       renderer.render(fsScene, fsCam);
@@ -2418,8 +2398,6 @@ export function createSystem3DView(container, systemData, options = {}) {
     }
   }
 
-  const coronaTex = stars.some(state => state.body.starKind === 'star') ? makeCoronaTexture(isSol) : null;
-  if (coronaTex) textures.add(coronaTex);
   for (const state of bodies) {
     const b = state.body;
     const r = state.baseRadius;
@@ -2546,11 +2524,11 @@ export function createSystem3DView(container, systemData, options = {}) {
         starShaders.push(fire.material);
         tiltGroup.add(fire);
       }
-      // 3D-атмосфера звезды (PixelPdxMeshAtmosphereStar, r * 1.93)
+      // Corona falls off continuously outside the photosphere.
       const starAtmMat = createStarAtmosphereMaterial(palette.corona);
       materials.add(starAtmMat);
       const starAtmMesh = new THREE.Mesh(medSphere, starAtmMat);
-      starAtmMesh.scale.setScalar(r * 1.93);
+      starAtmMesh.scale.setScalar(r * STAR_CORONA_SCALE);
       tiltGroup.add(starAtmMesh);
 
       // Анимированная оболочка солнечных всполохов (r * 1.46)
@@ -2568,7 +2546,7 @@ export function createSystem3DView(container, systemData, options = {}) {
         for (let i = 0; i < 14; i++) {
           const ang = (i / 14) * Math.PI * 2;
           const dist = r * (1.08 + (i % 3) * 0.08);
-          const baseOp = 0.52;
+          const baseOp = isSol ? 0.42 : 0.26;
           const baseRot = ang + Math.PI * 0.5;
           const fMat = new THREE.SpriteMaterial({
             map: starMatBundle.flaresTex,
@@ -2594,7 +2572,7 @@ export function createSystem3DView(container, systemData, options = {}) {
           map: starMatBundle.flareWideTex,
           color: isSol ? 0xffe2a0 : palette.corona,
           transparent: true,
-          opacity: 0.34,
+          opacity: isSol ? 0.24 : 0.14,
           blending: THREE.AdditiveBlending,
           depthWrite: false,
         });
@@ -2603,19 +2581,6 @@ export function createSystem3DView(container, systemData, options = {}) {
         fwSprite.scale.set(r * 9.0, r * 2.1, 1);
         tiltGroup.add(fwSprite);
       }
-
-      const spMat = new THREE.SpriteMaterial({
-        map: coronaTex,
-        color: isSol ? 0xffcc6e : palette.corona,
-        transparent: true,
-        opacity: 0.36,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-      });
-      materials.add(spMat);
-      const sprite = new THREE.Sprite(spMat);
-      sprite.scale.setScalar(r * 4.2);
-      tiltGroup.add(sprite);
     }
 
     // Двухслойные облака WP's New Worlds (тень 1.018× + облака 1.036×)

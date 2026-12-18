@@ -1,27 +1,27 @@
 /* ============================================================
    Загрузка и инициализация карты галактики
    ============================================================ */
-import { createPanZoom, prefersReducedMotion } from './panzoom.js?v=283';
-import { closeModal } from './modal.js?v=283';
-import { openSystem, slugify, closeSystem, isSystemOpen, getOpenSystem, setSystemDecorator, setSystemTabs, setSystemPickHandler, trySystemPick, isSystemPicking, getSystemViewMode, setSystemViewMode, isSystemNodesOpen, setSystemNodesOpen, setSystem3DMarkersProvider, setSystemLabelsHidden, areSystemLabelsHidden } from './system-view.js?v=283';
-import { openWorldWindow, setSubmapCharacters, closePhenom, isPhenomOpen, setSubmapPickHandler, openSubmapView, focusSubmap, focusSubmapChar, setSubmapRecordHandler } from './phenom.js?v=283';
-import { initEditor, isEditMode, showEditorList, canEdit, showNodeEditor, applyPendingEdits, showPendingToast } from './editor.js?v=283';
-import { openStory, setCharacterNavigator, closeStory, isStoryOpen } from './stories.js?v=283';
-import { openCharacter, closeCharacter } from './characters.js?v=283';
-import { buildNodes, layoutNodes, layoutGraphView, siblingLinks, WIDE_ASPECT } from './graph.js?v=283';
-import { markerEl } from './node-window.js?v=283';
-import { registerTourHooks, startTour, tourSeen } from './tour.js?v=283';
-import { hideSplash } from './splash.js?v=283';
-import { fetchT, showLoadError } from './net.js?v=283';
-import { noteRecord, setRestorer } from './navigation.js?v=283';
-import { buildRecords, resolveAddress } from './records.js?v=283';
-import { setRegistry, setRecordOpener, openRecord, getRegistry } from './open-record.js?v=283';
-import { decodeAddress } from './address.js?v=283';
-import { findInRecord } from './find-in-text.js?v=283';
-import { setPlanshetPlayer, showPlanshet, isPlanshetShown, planshetSurface, togglePlanshetMenu, openPlanshetSearch, setPlanshetData, warmPlanshet } from './planshet.js?v=283';
-import { REF_ARTICLES } from './articles.js?v=283';
-import { LOCAL_ARTICLES } from './reader.js?v=283';
-import { hasReaderSession, openPostsReader, isPostsReaderOpen, closePostsReader } from './posts-reader.js?v=283';
+import { createPanZoom, prefersReducedMotion } from './panzoom.js?v=284';
+import { closeModal } from './modal.js?v=284';
+import { openSystem, slugify, closeSystem, isSystemOpen, getOpenSystem, setSystemDecorator, setSystemTabs, setSystemPickHandler, trySystemPick, isSystemPicking, getSystemViewMode, setSystemViewMode, isSystemNodesOpen, setSystemNodesOpen, setSystem3DMarkersProvider, setSystemLabelsHidden, areSystemLabelsHidden } from './system-view.js?v=284';
+import { openWorldWindow, setSubmapCharacters, closePhenom, isPhenomOpen, setSubmapPickHandler, openSubmapView, focusSubmap, focusSubmapChar, setSubmapRecordHandler } from './phenom.js?v=284';
+import { initEditor, isEditMode, showEditorList, canEdit, showNodeEditor, applyPendingEdits, showPendingToast } from './editor.js?v=284';
+import { openStory, setCharacterNavigator, closeStory, isStoryOpen } from './stories.js?v=284';
+import { openCharacter, closeCharacter } from './characters.js?v=284';
+import { buildNodes, layoutNodes, layoutGraphView, siblingLinks, WIDE_ASPECT } from './graph.js?v=284';
+import { markerEl } from './node-window.js?v=284';
+import { registerTourHooks, startTour, tourSeen } from './tour.js?v=284';
+import { hideSplash } from './splash.js?v=284';
+import { fetchT, showLoadError } from './net.js?v=284';
+import { noteRecord, setRestorer } from './navigation.js?v=284';
+import { buildRecords, resolveAddress } from './records.js?v=284';
+import { setRegistry, setRecordOpener, openRecord, getRegistry } from './open-record.js?v=284';
+import { decodeAddress } from './address.js?v=284';
+import { findInRecord } from './find-in-text.js?v=284';
+import { setPlanshetPlayer, showPlanshet, isPlanshetShown, planshetSurface, togglePlanshetMenu, openPlanshetSearch, setPlanshetData, warmPlanshet } from './planshet.js?v=284';
+import { REF_ARTICLES } from './articles.js?v=284';
+import { LOCAL_ARTICLES } from './reader.js?v=284';
+import { hasReaderSession, openPostsReader, isPostsReaderOpen, closePostsReader } from './posts-reader.js?v=284';
 
 setPlanshetPlayer({hasPosts: hasReaderSession, onPosts: openPostsReader, hasEditor: isEditMode, onEditor: showEditorList});
 
@@ -185,7 +185,7 @@ function finishMapPick(p) {
 
   // Замер кадра на живом устройстве — только с ?fps=1 в адресе (js/fps.js).
   if (new URLSearchParams(location.search).has('fps')) {
-    import('./fps.js?v=283').then(m => m.startFpsMeter(svg)).catch(() => {});
+    import('./fps.js?v=284').then(m => m.startFpsMeter(svg)).catch(() => {});
   }
 
   /* Декоративный "космос" для маски — вместо плоской заливки одним цветом.
@@ -2766,7 +2766,7 @@ function finishMapPick(p) {
     if (saved && saved !== 'map') setViewMode(saved, true);
     else updateViewModeUi();
 
-    openFromLink();
+    openFromLink(readySlugs);
     warmPlanshet();
     return graph;
   });
@@ -2974,14 +2974,45 @@ function finishMapPick(p) {
      других знаков startapp не допускает). Камера летит к точке, окно открывается
      как от тапа по маркеру; точка внутри системы открывается сразу поверх карты.
      Ссылки выдаёт бот: «ссылки», «ссылка <название>». */
-  function openFromLink() {
+  const systemStartKeys = new Map([
+    ['federation', 'предел_федерации'],
+    ['sol', 'солнце'],
+    ['tsekoran', 'цекоран'],
+    ['chors_compass', 'компас_хора'],
+    ['khar-ra', 'кхар-ра'],
+    ['deneb', 'денеб'],
+    ['eliontel', 'элион’тель'],
+    ['abyss', 'бездна'],
+    ['talzeur', 'тальзеур'],
+    ['tau_ceti', 'тау_кита'],
+    ['solviris_corona', 'корона_солвирис'],
+    ['g-ux71', 'g-ux71'],
+  ]);
+
+  async function openFromLink(readySlugs) {
     const tg = window.Telegram && window.Telegram.WebApp;
     const params = new URLSearchParams(location.search);
+    const telegramStart = tg?.initDataUnsafe?.start_param || params.get('tgWebAppStartParam');
+    const fragment = new URLSearchParams(location.hash.slice(1));
+    const systemStart = telegramStart || params.get('startapp') || fragment.get('tgWebAppStartParam') || '';
+    const match = /^sys_([a-z0-9_-]+?)(_3d)?$/.exec(systemStart);
+    const startSlug = match && systemStartKeys.get(match[1]);
+    // URLSearchParams already decodes the percent-encoded UTF-8 slug.
+    const webSlug = params.get('system')?.normalize().replace(/['ʼ‘]/g, '’') ?? '';
+    const slug = startSlug || slugify(webSlug);
+    if (slug && readySlugs.has(slug)) {
+      const graphics = startSlug ? match[2] === '_3d' : params.get('view') === 'graphics';
+      const title = systemChoices.find(choice => choice.id === 'system:' + slug)?.title
+        ?? slug.replaceAll('_', ' ');
+      await setSystemViewMode(graphics ? 'graphics' : 'scheme');
+      await openSystem(title);
+      return;
+    }
+
     /* С 02.11.2026 адрес разбирает js/address.js: старые <id>, <id>--rolls,
        <id>--notes, tour, welcome, sections — как раньше; новые r1_… — любая
        запись (район, статья с якорем), открывает openRecord. */
-    const addr = decodeAddress((tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param)
-      || params.get('tgWebAppStartParam') || params.get('open') || '');
+    const addr = decodeAddress(telegramStart || params.get('open') || '');
     if (!addr) return;
     let id = addr.special || '';
     /* startapp=sections (?open=sections) — сразу «Ноды» (с 02.11.2026 — планшет; было «по разделам»):

@@ -68,25 +68,33 @@
           "texture": "assets/dust/globule_1_diffuse.webp",
           "color": "#6e8c96",
           "size": 196.0,
-          "density": 0.52
+          "density": 1.0,
+          "height": -16.8,
+          "billboard": true
         },
         {
           "texture": "assets/dust/rs_cloud_2.webp",
           "color": "#7878a0",
           "size": 266.0,
-          "density": 0.0612
+          "density": 0.1176,
+          "height": -16.8,
+          "billboard": true
         },
         {
           "texture": "assets/dust/globule_1_diffuse.webp",
           "color": "#6e8c96",
           "size": 224.0,
-          "density": 0.3671
+          "density": 0.7059,
+          "height": -16.8,
+          "billboard": true
         },
         {
           "texture": "assets/dust/globule_2_diffuse.webp",
           "color": "#6e8c96",
           "size": 78.4,
-          "density": 0.52
+          "density": 1.0,
+          "height": -16.8,
+          "billboard": true
         }
       ]
     },
@@ -99,25 +107,33 @@
           "texture": "assets/dust/globule_1_diffuse.webp",
           "color": "#6e8c96",
           "size": 62.72,
-          "density": 0.52
+          "density": 1.0,
+          "height": -5.376,
+          "billboard": true
         },
         {
           "texture": "assets/dust/rs_cloud_2.webp",
           "color": "#7878a0",
           "size": 85.12,
-          "density": 0.0612
+          "density": 0.1176,
+          "height": -5.376,
+          "billboard": true
         },
         {
           "texture": "assets/dust/globule_1_diffuse.webp",
           "color": "#6e8c96",
           "size": 71.68,
-          "density": 0.3671
+          "density": 0.7059,
+          "height": -5.376,
+          "billboard": true
         },
         {
           "texture": "assets/dust/globule_2_diffuse.webp",
           "color": "#6e8c96",
           "size": 25.088,
-          "density": 0.52
+          "density": 1.0,
+          "height": -5.376,
+          "billboard": true
         }
       ]
     },
@@ -130,25 +146,33 @@
           "texture": "assets/dust/globule_1_diffuse.webp",
           "color": "#6e8c96",
           "size": 62.72,
-          "density": 0.52
+          "density": 1.0,
+          "height": -5.376,
+          "billboard": true
         },
         {
           "texture": "assets/dust/rs_cloud_2.webp",
           "color": "#7878a0",
           "size": 85.12,
-          "density": 0.0612
+          "density": 0.1176,
+          "height": -5.376,
+          "billboard": true
         },
         {
           "texture": "assets/dust/globule_1_diffuse.webp",
           "color": "#6e8c96",
           "size": 71.68,
-          "density": 0.3671
+          "density": 0.7059,
+          "height": -5.376,
+          "billboard": true
         },
         {
           "texture": "assets/dust/globule_2_diffuse.webp",
           "color": "#6e8c96",
           "size": 25.088,
-          "density": 0.52
+          "density": 1.0,
+          "height": -5.376,
+          "billboard": true
         }
       ]
     },
@@ -161,25 +185,33 @@
           "texture": "assets/dust/globule_1_diffuse.webp",
           "color": "#6e8c96",
           "size": 62.72,
-          "density": 0.52
+          "density": 1.0,
+          "height": -5.376,
+          "billboard": true
         },
         {
           "texture": "assets/dust/rs_cloud_2.webp",
           "color": "#7878a0",
           "size": 85.12,
-          "density": 0.0612
+          "density": 0.1176,
+          "height": -5.376,
+          "billboard": true
         },
         {
           "texture": "assets/dust/globule_1_diffuse.webp",
           "color": "#6e8c96",
           "size": 71.68,
-          "density": 0.3671
+          "density": 0.7059,
+          "height": -5.376,
+          "billboard": true
         },
         {
           "texture": "assets/dust/globule_2_diffuse.webp",
           "color": "#6e8c96",
           "size": 25.088,
-          "density": 0.52
+          "density": 1.0,
+          "height": -5.376,
+          "billboard": true
         }
       ]
     },
@@ -192,25 +224,33 @@
           "texture": "assets/dust/globule_1_diffuse.webp",
           "color": "#6e8c96",
           "size": 196.0,
-          "density": 0.52
+          "density": 1.0,
+          "height": -16.8,
+          "billboard": true
         },
         {
           "texture": "assets/dust/rs_cloud_2.webp",
           "color": "#7878a0",
           "size": 266.0,
-          "density": 0.0612
+          "density": 0.1176,
+          "height": -16.8,
+          "billboard": true
         },
         {
           "texture": "assets/dust/globule_1_diffuse.webp",
           "color": "#6e8c96",
           "size": 224.0,
-          "density": 0.3671
+          "density": 0.7059,
+          "height": -16.8,
+          "billboard": true
         },
         {
           "texture": "assets/dust/globule_2_diffuse.webp",
           "color": "#6e8c96",
           "size": 78.4,
-          "density": 0.52
+          "density": 1.0,
+          "height": -16.8,
+          "billboard": true
         }
       ]
     },
@@ -223,25 +263,33 @@
           "texture": "assets/dust/globule_1_diffuse.webp",
           "color": "#6e8c96",
           "size": 62.72,
-          "density": 0.52
+          "density": 1.0,
+          "height": -5.376,
+          "billboard": true
         },
         {
           "texture": "assets/dust/rs_cloud_2.webp",
           "color": "#7878a0",
           "size": 85.12,
-          "density": 0.0612
+          "density": 0.1176,
+          "height": -5.376,
+          "billboard": true
         },
         {
           "texture": "assets/dust/globule_1_diffuse.webp",
           "color": "#6e8c96",
           "size": 71.68,
-          "density": 0.3671
+          "density": 0.7059,
+          "height": -5.376,
+          "billboard": true
         },
         {
           "texture": "assets/dust/globule_2_diffuse.webp",
           "color": "#6e8c96",
           "size": 25.088,
-          "density": 0.52
+          "density": 1.0,
+          "height": -5.376,
+          "billboard": true
         }
       ]
     },
@@ -254,25 +302,33 @@
           "texture": "assets/dust/globule_1_diffuse.webp",
           "color": "#6e8c96",
           "size": 62.72,
-          "density": 0.52
+          "density": 1.0,
+          "height": -5.376,
+          "billboard": true
         },
         {
           "texture": "assets/dust/rs_cloud_2.webp",
           "color": "#7878a0",
           "size": 85.12,
-          "density": 0.0612
+          "density": 0.1176,
+          "height": -5.376,
+          "billboard": true
         },
         {
           "texture": "assets/dust/globule_1_diffuse.webp",
           "color": "#6e8c96",
           "size": 71.68,
-          "density": 0.3671
+          "density": 0.7059,
+          "height": -5.376,
+          "billboard": true
         },
         {
           "texture": "assets/dust/globule_2_diffuse.webp",
           "color": "#6e8c96",
           "size": 25.088,
-          "density": 0.52
+          "density": 1.0,
+          "height": -5.376,
+          "billboard": true
         }
       ]
     },
@@ -285,25 +341,33 @@
           "texture": "assets/dust/globule_1_diffuse.webp",
           "color": "#6e8c96",
           "size": 62.72,
-          "density": 0.52
+          "density": 1.0,
+          "height": -5.376,
+          "billboard": true
         },
         {
           "texture": "assets/dust/rs_cloud_2.webp",
           "color": "#7878a0",
           "size": 85.12,
-          "density": 0.0612
+          "density": 0.1176,
+          "height": -5.376,
+          "billboard": true
         },
         {
           "texture": "assets/dust/globule_1_diffuse.webp",
           "color": "#6e8c96",
           "size": 71.68,
-          "density": 0.3671
+          "density": 0.7059,
+          "height": -5.376,
+          "billboard": true
         },
         {
           "texture": "assets/dust/globule_2_diffuse.webp",
           "color": "#6e8c96",
           "size": 25.088,
-          "density": 0.52
+          "density": 1.0,
+          "height": -5.376,
+          "billboard": true
         }
       ]
     },
@@ -316,25 +380,33 @@
           "texture": "assets/dust/globule_1_diffuse.webp",
           "color": "#6e8c96",
           "size": 196.0,
-          "density": 0.52
+          "density": 1.0,
+          "height": -16.8,
+          "billboard": true
         },
         {
           "texture": "assets/dust/rs_cloud_2.webp",
           "color": "#7878a0",
           "size": 266.0,
-          "density": 0.0612
+          "density": 0.1176,
+          "height": -16.8,
+          "billboard": true
         },
         {
           "texture": "assets/dust/globule_1_diffuse.webp",
           "color": "#6e8c96",
           "size": 224.0,
-          "density": 0.3671
+          "density": 0.7059,
+          "height": -16.8,
+          "billboard": true
         },
         {
           "texture": "assets/dust/globule_2_diffuse.webp",
           "color": "#6e8c96",
           "size": 78.4,
-          "density": 0.52
+          "density": 1.0,
+          "height": -16.8,
+          "billboard": true
         }
       ]
     },
@@ -347,25 +419,33 @@
           "texture": "assets/dust/globule_1_diffuse.webp",
           "color": "#6e8c96",
           "size": 62.72,
-          "density": 0.52
+          "density": 1.0,
+          "height": -5.376,
+          "billboard": true
         },
         {
           "texture": "assets/dust/rs_cloud_2.webp",
           "color": "#7878a0",
           "size": 85.12,
-          "density": 0.0612
+          "density": 0.1176,
+          "height": -5.376,
+          "billboard": true
         },
         {
           "texture": "assets/dust/globule_1_diffuse.webp",
           "color": "#6e8c96",
           "size": 71.68,
-          "density": 0.3671
+          "density": 0.7059,
+          "height": -5.376,
+          "billboard": true
         },
         {
           "texture": "assets/dust/globule_2_diffuse.webp",
           "color": "#6e8c96",
           "size": 25.088,
-          "density": 0.52
+          "density": 1.0,
+          "height": -5.376,
+          "billboard": true
         }
       ]
     },
@@ -378,25 +458,33 @@
           "texture": "assets/dust/globule_1_diffuse.webp",
           "color": "#6e8c96",
           "size": 62.72,
-          "density": 0.52
+          "density": 1.0,
+          "height": -5.376,
+          "billboard": true
         },
         {
           "texture": "assets/dust/rs_cloud_2.webp",
           "color": "#7878a0",
           "size": 85.12,
-          "density": 0.0612
+          "density": 0.1176,
+          "height": -5.376,
+          "billboard": true
         },
         {
           "texture": "assets/dust/globule_1_diffuse.webp",
           "color": "#6e8c96",
           "size": 71.68,
-          "density": 0.3671
+          "density": 0.7059,
+          "height": -5.376,
+          "billboard": true
         },
         {
           "texture": "assets/dust/globule_2_diffuse.webp",
           "color": "#6e8c96",
           "size": 25.088,
-          "density": 0.52
+          "density": 1.0,
+          "height": -5.376,
+          "billboard": true
         }
       ]
     },
@@ -409,25 +497,33 @@
           "texture": "assets/dust/globule_1_diffuse.webp",
           "color": "#6e8c96",
           "size": 62.72,
-          "density": 0.52
+          "density": 1.0,
+          "height": -5.376,
+          "billboard": true
         },
         {
           "texture": "assets/dust/rs_cloud_2.webp",
           "color": "#7878a0",
           "size": 85.12,
-          "density": 0.0612
+          "density": 0.1176,
+          "height": -5.376,
+          "billboard": true
         },
         {
           "texture": "assets/dust/globule_1_diffuse.webp",
           "color": "#6e8c96",
           "size": 71.68,
-          "density": 0.3671
+          "density": 0.7059,
+          "height": -5.376,
+          "billboard": true
         },
         {
           "texture": "assets/dust/globule_2_diffuse.webp",
           "color": "#6e8c96",
           "size": 25.088,
-          "density": 0.52
+          "density": 1.0,
+          "height": -5.376,
+          "billboard": true
         }
       ]
     },
@@ -440,25 +536,33 @@
           "texture": "assets/dust/globule_1_diffuse.webp",
           "color": "#6e8c96",
           "size": 196.0,
-          "density": 0.52
+          "density": 1.0,
+          "height": -16.8,
+          "billboard": true
         },
         {
           "texture": "assets/dust/rs_cloud_2.webp",
           "color": "#7878a0",
           "size": 266.0,
-          "density": 0.0612
+          "density": 0.1176,
+          "height": -16.8,
+          "billboard": true
         },
         {
           "texture": "assets/dust/globule_1_diffuse.webp",
           "color": "#6e8c96",
           "size": 224.0,
-          "density": 0.3671
+          "density": 0.7059,
+          "height": -16.8,
+          "billboard": true
         },
         {
           "texture": "assets/dust/globule_2_diffuse.webp",
           "color": "#6e8c96",
           "size": 78.4,
-          "density": 0.52
+          "density": 1.0,
+          "height": -16.8,
+          "billboard": true
         }
       ]
     },
@@ -471,25 +575,33 @@
           "texture": "assets/dust/globule_1_diffuse.webp",
           "color": "#6e8c96",
           "size": 62.72,
-          "density": 0.52
+          "density": 1.0,
+          "height": -5.376,
+          "billboard": true
         },
         {
           "texture": "assets/dust/rs_cloud_2.webp",
           "color": "#7878a0",
           "size": 85.12,
-          "density": 0.0612
+          "density": 0.1176,
+          "height": -5.376,
+          "billboard": true
         },
         {
           "texture": "assets/dust/globule_1_diffuse.webp",
           "color": "#6e8c96",
           "size": 71.68,
-          "density": 0.3671
+          "density": 0.7059,
+          "height": -5.376,
+          "billboard": true
         },
         {
           "texture": "assets/dust/globule_2_diffuse.webp",
           "color": "#6e8c96",
           "size": 25.088,
-          "density": 0.52
+          "density": 1.0,
+          "height": -5.376,
+          "billboard": true
         }
       ]
     },
@@ -502,25 +614,33 @@
           "texture": "assets/dust/globule_1_diffuse.webp",
           "color": "#6e8c96",
           "size": 62.72,
-          "density": 0.52
+          "density": 1.0,
+          "height": -5.376,
+          "billboard": true
         },
         {
           "texture": "assets/dust/rs_cloud_2.webp",
           "color": "#7878a0",
           "size": 85.12,
-          "density": 0.0612
+          "density": 0.1176,
+          "height": -5.376,
+          "billboard": true
         },
         {
           "texture": "assets/dust/globule_1_diffuse.webp",
           "color": "#6e8c96",
           "size": 71.68,
-          "density": 0.3671
+          "density": 0.7059,
+          "height": -5.376,
+          "billboard": true
         },
         {
           "texture": "assets/dust/globule_2_diffuse.webp",
           "color": "#6e8c96",
           "size": 25.088,
-          "density": 0.52
+          "density": 1.0,
+          "height": -5.376,
+          "billboard": true
         }
       ]
     },
@@ -533,25 +653,33 @@
           "texture": "assets/dust/globule_1_diffuse.webp",
           "color": "#6e8c96",
           "size": 62.72,
-          "density": 0.52
+          "density": 1.0,
+          "height": -5.376,
+          "billboard": true
         },
         {
           "texture": "assets/dust/rs_cloud_2.webp",
           "color": "#7878a0",
           "size": 85.12,
-          "density": 0.0612
+          "density": 0.1176,
+          "height": -5.376,
+          "billboard": true
         },
         {
           "texture": "assets/dust/globule_1_diffuse.webp",
           "color": "#6e8c96",
           "size": 71.68,
-          "density": 0.3671
+          "density": 0.7059,
+          "height": -5.376,
+          "billboard": true
         },
         {
           "texture": "assets/dust/globule_2_diffuse.webp",
           "color": "#6e8c96",
           "size": 25.088,
-          "density": 0.52
+          "density": 1.0,
+          "height": -5.376,
+          "billboard": true
         }
       ]
     },
@@ -564,25 +692,33 @@
           "texture": "assets/dust/globule_1_diffuse.webp",
           "color": "#6e8c96",
           "size": 196.0,
-          "density": 0.52
+          "density": 1.0,
+          "height": -16.8,
+          "billboard": true
         },
         {
           "texture": "assets/dust/rs_cloud_2.webp",
           "color": "#7878a0",
           "size": 266.0,
-          "density": 0.0612
+          "density": 0.1176,
+          "height": -16.8,
+          "billboard": true
         },
         {
           "texture": "assets/dust/globule_1_diffuse.webp",
           "color": "#6e8c96",
           "size": 224.0,
-          "density": 0.3671
+          "density": 0.7059,
+          "height": -16.8,
+          "billboard": true
         },
         {
           "texture": "assets/dust/globule_2_diffuse.webp",
           "color": "#6e8c96",
           "size": 78.4,
-          "density": 0.52
+          "density": 1.0,
+          "height": -16.8,
+          "billboard": true
         }
       ]
     },
@@ -595,25 +731,33 @@
           "texture": "assets/dust/globule_1_diffuse.webp",
           "color": "#6e8c96",
           "size": 62.72,
-          "density": 0.52
+          "density": 1.0,
+          "height": -5.376,
+          "billboard": true
         },
         {
           "texture": "assets/dust/rs_cloud_2.webp",
           "color": "#7878a0",
           "size": 85.12,
-          "density": 0.0612
+          "density": 0.1176,
+          "height": -5.376,
+          "billboard": true
         },
         {
           "texture": "assets/dust/globule_1_diffuse.webp",
           "color": "#6e8c96",
           "size": 71.68,
-          "density": 0.3671
+          "density": 0.7059,
+          "height": -5.376,
+          "billboard": true
         },
         {
           "texture": "assets/dust/globule_2_diffuse.webp",
           "color": "#6e8c96",
           "size": 25.088,
-          "density": 0.52
+          "density": 1.0,
+          "height": -5.376,
+          "billboard": true
         }
       ]
     },
@@ -626,25 +770,33 @@
           "texture": "assets/dust/globule_1_diffuse.webp",
           "color": "#6e8c96",
           "size": 62.72,
-          "density": 0.52
+          "density": 1.0,
+          "height": -5.376,
+          "billboard": true
         },
         {
           "texture": "assets/dust/rs_cloud_2.webp",
           "color": "#7878a0",
           "size": 85.12,
-          "density": 0.0612
+          "density": 0.1176,
+          "height": -5.376,
+          "billboard": true
         },
         {
           "texture": "assets/dust/globule_1_diffuse.webp",
           "color": "#6e8c96",
           "size": 71.68,
-          "density": 0.3671
+          "density": 0.7059,
+          "height": -5.376,
+          "billboard": true
         },
         {
           "texture": "assets/dust/globule_2_diffuse.webp",
           "color": "#6e8c96",
           "size": 25.088,
-          "density": 0.52
+          "density": 1.0,
+          "height": -5.376,
+          "billboard": true
         }
       ]
     },
@@ -657,25 +809,33 @@
           "texture": "assets/dust/globule_1_diffuse.webp",
           "color": "#6e8c96",
           "size": 62.72,
-          "density": 0.52
+          "density": 1.0,
+          "height": -5.376,
+          "billboard": true
         },
         {
           "texture": "assets/dust/rs_cloud_2.webp",
           "color": "#7878a0",
           "size": 85.12,
-          "density": 0.0612
+          "density": 0.1176,
+          "height": -5.376,
+          "billboard": true
         },
         {
           "texture": "assets/dust/globule_1_diffuse.webp",
           "color": "#6e8c96",
           "size": 71.68,
-          "density": 0.3671
+          "density": 0.7059,
+          "height": -5.376,
+          "billboard": true
         },
         {
           "texture": "assets/dust/globule_2_diffuse.webp",
           "color": "#6e8c96",
           "size": 25.088,
-          "density": 0.52
+          "density": 1.0,
+          "height": -5.376,
+          "billboard": true
         }
       ]
     },
@@ -688,25 +848,33 @@
           "texture": "assets/dust/globule_1_diffuse.webp",
           "color": "#6e8c96",
           "size": 196.0,
-          "density": 0.52
+          "density": 1.0,
+          "height": -16.8,
+          "billboard": true
         },
         {
           "texture": "assets/dust/rs_cloud_2.webp",
           "color": "#7878a0",
           "size": 266.0,
-          "density": 0.0612
+          "density": 0.1176,
+          "height": -16.8,
+          "billboard": true
         },
         {
           "texture": "assets/dust/globule_1_diffuse.webp",
           "color": "#6e8c96",
           "size": 224.0,
-          "density": 0.3671
+          "density": 0.7059,
+          "height": -16.8,
+          "billboard": true
         },
         {
           "texture": "assets/dust/globule_2_diffuse.webp",
           "color": "#6e8c96",
           "size": 78.4,
-          "density": 0.52
+          "density": 1.0,
+          "height": -16.8,
+          "billboard": true
         }
       ]
     },
@@ -719,25 +887,33 @@
           "texture": "assets/dust/globule_1_diffuse.webp",
           "color": "#6e8c96",
           "size": 62.72,
-          "density": 0.52
+          "density": 1.0,
+          "height": -5.376,
+          "billboard": true
         },
         {
           "texture": "assets/dust/rs_cloud_2.webp",
           "color": "#7878a0",
           "size": 85.12,
-          "density": 0.0612
+          "density": 0.1176,
+          "height": -5.376,
+          "billboard": true
         },
         {
           "texture": "assets/dust/globule_1_diffuse.webp",
           "color": "#6e8c96",
           "size": 71.68,
-          "density": 0.3671
+          "density": 0.7059,
+          "height": -5.376,
+          "billboard": true
         },
         {
           "texture": "assets/dust/globule_2_diffuse.webp",
           "color": "#6e8c96",
           "size": 25.088,
-          "density": 0.52
+          "density": 1.0,
+          "height": -5.376,
+          "billboard": true
         }
       ]
     },
@@ -750,25 +926,33 @@
           "texture": "assets/dust/globule_1_diffuse.webp",
           "color": "#6e8c96",
           "size": 62.72,
-          "density": 0.52
+          "density": 1.0,
+          "height": -5.376,
+          "billboard": true
         },
         {
           "texture": "assets/dust/rs_cloud_2.webp",
           "color": "#7878a0",
           "size": 85.12,
-          "density": 0.0612
+          "density": 0.1176,
+          "height": -5.376,
+          "billboard": true
         },
         {
           "texture": "assets/dust/globule_1_diffuse.webp",
           "color": "#6e8c96",
           "size": 71.68,
-          "density": 0.3671
+          "density": 0.7059,
+          "height": -5.376,
+          "billboard": true
         },
         {
           "texture": "assets/dust/globule_2_diffuse.webp",
           "color": "#6e8c96",
           "size": 25.088,
-          "density": 0.52
+          "density": 1.0,
+          "height": -5.376,
+          "billboard": true
         }
       ]
     },
@@ -781,25 +965,33 @@
           "texture": "assets/dust/globule_1_diffuse.webp",
           "color": "#6e8c96",
           "size": 62.72,
-          "density": 0.52
+          "density": 1.0,
+          "height": -5.376,
+          "billboard": true
         },
         {
           "texture": "assets/dust/rs_cloud_2.webp",
           "color": "#7878a0",
           "size": 85.12,
-          "density": 0.0612
+          "density": 0.1176,
+          "height": -5.376,
+          "billboard": true
         },
         {
           "texture": "assets/dust/globule_1_diffuse.webp",
           "color": "#6e8c96",
           "size": 71.68,
-          "density": 0.3671
+          "density": 0.7059,
+          "height": -5.376,
+          "billboard": true
         },
         {
           "texture": "assets/dust/globule_2_diffuse.webp",
           "color": "#6e8c96",
           "size": 25.088,
-          "density": 0.52
+          "density": 1.0,
+          "height": -5.376,
+          "billboard": true
         }
       ]
     },
@@ -812,25 +1004,33 @@
           "texture": "assets/dust/globule_1_diffuse.webp",
           "color": "#6e8c96",
           "size": 196.0,
-          "density": 0.52
+          "density": 1.0,
+          "height": -16.8,
+          "billboard": true
         },
         {
           "texture": "assets/dust/rs_cloud_2.webp",
           "color": "#7878a0",
           "size": 266.0,
-          "density": 0.0612
+          "density": 0.1176,
+          "height": -16.8,
+          "billboard": true
         },
         {
           "texture": "assets/dust/globule_1_diffuse.webp",
           "color": "#6e8c96",
           "size": 224.0,
-          "density": 0.3671
+          "density": 0.7059,
+          "height": -16.8,
+          "billboard": true
         },
         {
           "texture": "assets/dust/globule_2_diffuse.webp",
           "color": "#6e8c96",
           "size": 78.4,
-          "density": 0.52
+          "density": 1.0,
+          "height": -16.8,
+          "billboard": true
         }
       ]
     },
@@ -843,25 +1043,33 @@
           "texture": "assets/dust/globule_1_diffuse.webp",
           "color": "#6e8c96",
           "size": 62.72,
-          "density": 0.52
+          "density": 1.0,
+          "height": -5.376,
+          "billboard": true
         },
         {
           "texture": "assets/dust/rs_cloud_2.webp",
           "color": "#7878a0",
           "size": 85.12,
-          "density": 0.0612
+          "density": 0.1176,
+          "height": -5.376,
+          "billboard": true
         },
         {
           "texture": "assets/dust/globule_1_diffuse.webp",
           "color": "#6e8c96",
           "size": 71.68,
-          "density": 0.3671
+          "density": 0.7059,
+          "height": -5.376,
+          "billboard": true
         },
         {
           "texture": "assets/dust/globule_2_diffuse.webp",
           "color": "#6e8c96",
           "size": 25.088,
-          "density": 0.52
+          "density": 1.0,
+          "height": -5.376,
+          "billboard": true
         }
       ]
     },
@@ -874,25 +1082,33 @@
           "texture": "assets/dust/globule_1_diffuse.webp",
           "color": "#6e8c96",
           "size": 62.72,
-          "density": 0.52
+          "density": 1.0,
+          "height": -5.376,
+          "billboard": true
         },
         {
           "texture": "assets/dust/rs_cloud_2.webp",
           "color": "#7878a0",
           "size": 85.12,
-          "density": 0.0612
+          "density": 0.1176,
+          "height": -5.376,
+          "billboard": true
         },
         {
           "texture": "assets/dust/globule_1_diffuse.webp",
           "color": "#6e8c96",
           "size": 71.68,
-          "density": 0.3671
+          "density": 0.7059,
+          "height": -5.376,
+          "billboard": true
         },
         {
           "texture": "assets/dust/globule_2_diffuse.webp",
           "color": "#6e8c96",
           "size": 25.088,
-          "density": 0.52
+          "density": 1.0,
+          "height": -5.376,
+          "billboard": true
         }
       ]
     },
@@ -905,25 +1121,33 @@
           "texture": "assets/dust/globule_1_diffuse.webp",
           "color": "#6e8c96",
           "size": 62.72,
-          "density": 0.52
+          "density": 1.0,
+          "height": -5.376,
+          "billboard": true
         },
         {
           "texture": "assets/dust/rs_cloud_2.webp",
           "color": "#7878a0",
           "size": 85.12,
-          "density": 0.0612
+          "density": 0.1176,
+          "height": -5.376,
+          "billboard": true
         },
         {
           "texture": "assets/dust/globule_1_diffuse.webp",
           "color": "#6e8c96",
           "size": 71.68,
-          "density": 0.3671
+          "density": 0.7059,
+          "height": -5.376,
+          "billboard": true
         },
         {
           "texture": "assets/dust/globule_2_diffuse.webp",
           "color": "#6e8c96",
           "size": 25.088,
-          "density": 0.52
+          "density": 1.0,
+          "height": -5.376,
+          "billboard": true
         }
       ]
     },
@@ -936,25 +1160,33 @@
           "texture": "assets/dust/globule_1_diffuse.webp",
           "color": "#6e8c96",
           "size": 196.0,
-          "density": 0.52
+          "density": 1.0,
+          "height": -16.8,
+          "billboard": true
         },
         {
           "texture": "assets/dust/rs_cloud_2.webp",
           "color": "#7878a0",
           "size": 266.0,
-          "density": 0.0612
+          "density": 0.1176,
+          "height": -16.8,
+          "billboard": true
         },
         {
           "texture": "assets/dust/globule_1_diffuse.webp",
           "color": "#6e8c96",
           "size": 224.0,
-          "density": 0.3671
+          "density": 0.7059,
+          "height": -16.8,
+          "billboard": true
         },
         {
           "texture": "assets/dust/globule_2_diffuse.webp",
           "color": "#6e8c96",
           "size": 78.4,
-          "density": 0.52
+          "density": 1.0,
+          "height": -16.8,
+          "billboard": true
         }
       ]
     },
@@ -967,25 +1199,33 @@
           "texture": "assets/dust/globule_1_diffuse.webp",
           "color": "#6e8c96",
           "size": 62.72,
-          "density": 0.52
+          "density": 1.0,
+          "height": -5.376,
+          "billboard": true
         },
         {
           "texture": "assets/dust/rs_cloud_2.webp",
           "color": "#7878a0",
           "size": 85.12,
-          "density": 0.0612
+          "density": 0.1176,
+          "height": -5.376,
+          "billboard": true
         },
         {
           "texture": "assets/dust/globule_1_diffuse.webp",
           "color": "#6e8c96",
           "size": 71.68,
-          "density": 0.3671
+          "density": 0.7059,
+          "height": -5.376,
+          "billboard": true
         },
         {
           "texture": "assets/dust/globule_2_diffuse.webp",
           "color": "#6e8c96",
           "size": 25.088,
-          "density": 0.52
+          "density": 1.0,
+          "height": -5.376,
+          "billboard": true
         }
       ]
     },
@@ -998,25 +1238,33 @@
           "texture": "assets/dust/globule_1_diffuse.webp",
           "color": "#6e8c96",
           "size": 62.72,
-          "density": 0.52
+          "density": 1.0,
+          "height": -5.376,
+          "billboard": true
         },
         {
           "texture": "assets/dust/rs_cloud_2.webp",
           "color": "#7878a0",
           "size": 85.12,
-          "density": 0.0612
+          "density": 0.1176,
+          "height": -5.376,
+          "billboard": true
         },
         {
           "texture": "assets/dust/globule_1_diffuse.webp",
           "color": "#6e8c96",
           "size": 71.68,
-          "density": 0.3671
+          "density": 0.7059,
+          "height": -5.376,
+          "billboard": true
         },
         {
           "texture": "assets/dust/globule_2_diffuse.webp",
           "color": "#6e8c96",
           "size": 25.088,
-          "density": 0.52
+          "density": 1.0,
+          "height": -5.376,
+          "billboard": true
         }
       ]
     },
@@ -1029,25 +1277,33 @@
           "texture": "assets/dust/globule_1_diffuse.webp",
           "color": "#6e8c96",
           "size": 62.72,
-          "density": 0.52
+          "density": 1.0,
+          "height": -5.376,
+          "billboard": true
         },
         {
           "texture": "assets/dust/rs_cloud_2.webp",
           "color": "#7878a0",
           "size": 85.12,
-          "density": 0.0612
+          "density": 0.1176,
+          "height": -5.376,
+          "billboard": true
         },
         {
           "texture": "assets/dust/globule_1_diffuse.webp",
           "color": "#6e8c96",
           "size": 71.68,
-          "density": 0.3671
+          "density": 0.7059,
+          "height": -5.376,
+          "billboard": true
         },
         {
           "texture": "assets/dust/globule_2_diffuse.webp",
           "color": "#6e8c96",
           "size": 25.088,
-          "density": 0.52
+          "density": 1.0,
+          "height": -5.376,
+          "billboard": true
         }
       ]
     },
@@ -1060,25 +1316,33 @@
           "texture": "assets/dust/globule_1_diffuse.webp",
           "color": "#6e8c96",
           "size": 196.0,
-          "density": 0.52
+          "density": 1.0,
+          "height": -16.8,
+          "billboard": true
         },
         {
           "texture": "assets/dust/rs_cloud_2.webp",
           "color": "#7878a0",
           "size": 266.0,
-          "density": 0.0612
+          "density": 0.1176,
+          "height": -16.8,
+          "billboard": true
         },
         {
           "texture": "assets/dust/globule_1_diffuse.webp",
           "color": "#6e8c96",
           "size": 224.0,
-          "density": 0.3671
+          "density": 0.7059,
+          "height": -16.8,
+          "billboard": true
         },
         {
           "texture": "assets/dust/globule_2_diffuse.webp",
           "color": "#6e8c96",
           "size": 78.4,
-          "density": 0.52
+          "density": 1.0,
+          "height": -16.8,
+          "billboard": true
         }
       ]
     },
@@ -1091,25 +1355,33 @@
           "texture": "assets/dust/globule_1_diffuse.webp",
           "color": "#6e8c96",
           "size": 62.72,
-          "density": 0.52
+          "density": 1.0,
+          "height": -5.376,
+          "billboard": true
         },
         {
           "texture": "assets/dust/rs_cloud_2.webp",
           "color": "#7878a0",
           "size": 85.12,
-          "density": 0.0612
+          "density": 0.1176,
+          "height": -5.376,
+          "billboard": true
         },
         {
           "texture": "assets/dust/globule_1_diffuse.webp",
           "color": "#6e8c96",
           "size": 71.68,
-          "density": 0.3671
+          "density": 0.7059,
+          "height": -5.376,
+          "billboard": true
         },
         {
           "texture": "assets/dust/globule_2_diffuse.webp",
           "color": "#6e8c96",
           "size": 25.088,
-          "density": 0.52
+          "density": 1.0,
+          "height": -5.376,
+          "billboard": true
         }
       ]
     },
@@ -1122,25 +1394,33 @@
           "texture": "assets/dust/globule_1_diffuse.webp",
           "color": "#6e8c96",
           "size": 62.72,
-          "density": 0.52
+          "density": 1.0,
+          "height": -5.376,
+          "billboard": true
         },
         {
           "texture": "assets/dust/rs_cloud_2.webp",
           "color": "#7878a0",
           "size": 85.12,
-          "density": 0.0612
+          "density": 0.1176,
+          "height": -5.376,
+          "billboard": true
         },
         {
           "texture": "assets/dust/globule_1_diffuse.webp",
           "color": "#6e8c96",
           "size": 71.68,
-          "density": 0.3671
+          "density": 0.7059,
+          "height": -5.376,
+          "billboard": true
         },
         {
           "texture": "assets/dust/globule_2_diffuse.webp",
           "color": "#6e8c96",
           "size": 25.088,
-          "density": 0.52
+          "density": 1.0,
+          "height": -5.376,
+          "billboard": true
         }
       ]
     },
@@ -1153,25 +1433,33 @@
           "texture": "assets/dust/globule_1_diffuse.webp",
           "color": "#6e8c96",
           "size": 62.72,
-          "density": 0.52
+          "density": 1.0,
+          "height": -5.376,
+          "billboard": true
         },
         {
           "texture": "assets/dust/rs_cloud_2.webp",
           "color": "#7878a0",
           "size": 85.12,
-          "density": 0.0612
+          "density": 0.1176,
+          "height": -5.376,
+          "billboard": true
         },
         {
           "texture": "assets/dust/globule_1_diffuse.webp",
           "color": "#6e8c96",
           "size": 71.68,
-          "density": 0.3671
+          "density": 0.7059,
+          "height": -5.376,
+          "billboard": true
         },
         {
           "texture": "assets/dust/globule_2_diffuse.webp",
           "color": "#6e8c96",
           "size": 25.088,
-          "density": 0.52
+          "density": 1.0,
+          "height": -5.376,
+          "billboard": true
         }
       ]
     }
@@ -1310,7 +1598,8 @@
           1.0,
           0.0,
           0.5
-        ]
+        ],
+        "emissionTint": "#e37dba"
       },
       "clouds": null,
       "atmosphere": {

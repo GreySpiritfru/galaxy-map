@@ -68,7 +68,9 @@
           "texture": "assets/dust/cloud_low_alpha.webp",
           "color": "#f0f0ff",
           "size": 28.0,
-          "density": 0.52
+          "density": 1.0,
+          "height": 0.0,
+          "billboard": false
         }
       ]
     },
@@ -81,7 +83,9 @@
           "texture": "assets/dust/cloud_low_alpha.webp",
           "color": "#f0f0ff",
           "size": 28.0,
-          "density": 0.52
+          "density": 1.0,
+          "height": 0.0,
+          "billboard": false
         }
       ]
     }

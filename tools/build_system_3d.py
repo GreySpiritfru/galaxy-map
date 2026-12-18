@@ -521,11 +521,17 @@ class SystemAssets:
         for path in game_files(game, mod, "common/ambient_objects", "*.txt"):
             for _, entry in blocks(game_text(path), "ambient_object"):
                 self.ambient_objects[field(entry, "name")] = field(entry, "entity")
-        for path in game_files(game, mod, "gfx/models/effects", "*.asset"):
+        # Vanilla stores the small debris emitter with ship wreck models.
+        other_entities = self.asset("gfx/models/ships/other/_other_entities.asset")
+        effect_files = [other_entities, *game_files(game, mod, "gfx/models/effects", "*.asset")]
+        for path in filter(None, effect_files):
             source = game_text(path)
             scale_vars = local_variables(source)
             for _, entry in blocks(source, "entity"):
-                self.effects[field(entry, "name")] = (field(entry, "particle"), scalar(entry, "scale", 1, scale_vars))
+                name = field(entry, "name")
+                if path == other_entities and name != "debris_small_01_entity":
+                    continue
+                self.effects[name] = (field(entry, "particle"), scalar(entry, "scale", 1, scale_vars))
         for path in game_files(game, mod, "gfx/particles", "*.gfx"):
             for _, entry in blocks(game_text(path), "pdxparticle"):
                 self.particle_types[field(entry, "name")] = field(entry, "type")
@@ -595,7 +601,7 @@ class SystemAssets:
     def particle(self, name):
         return self.particles.get(self.particle_types.get(name, name), "")
 
-    def star(self, body, planets, solar):
+    def star(self, body, planets, solar, system_world):
         planet_class = body["planetClass"]
         world_key = planet_class.removeprefix("pc_")
         world = self.worlds.get(world_key, "")
@@ -644,6 +650,10 @@ class SystemAssets:
         if solar:
             # Параметры уже проверенного стенда Солнца, включая его ореол и всполохи.
             material.update(atmosphereColor="#d88c38", coronaColor="#ffc458", flareColor="#ffaa38")
+        elif world_key == "m_star" and system_world == "b_star":
+            # Розовое свечение M-компаньона в кадрах B-системы. Исходная
+            # палитра класса и параметры освещения хранятся отдельно.
+            material["emissionTint"] = "#e37dba"
         # Класс и масштаб меша из игры, размер конкретной звезды из сейва.
         # Коэффициент переводит размер базового меша в единицы сцены карты.
         radius = 0.39 * body["size"] * (scale / 20) * (mesh_scale / 1.3)
@@ -662,13 +672,16 @@ class SystemAssets:
                 tex = section(sub, "texture")
                 if field(tex, "shader") != "ParticleAlphaBlend":
                     continue
-                size = scalar(sub, "size") * scale
+                size = scalar(sub, "size") * scale * 0.56
                 rgba = section(sub, "color")
                 alpha = scalar(rgba, "alpha", 255) / 255
                 texture = self.texture(field(tex, "file"), "dust", 512, 512, rgba=True)
                 if texture and size > 0 and alpha > 0:
+                    height = scalar(section(sub, "position"), "y") * scale * 0.56
                     layers.append({"texture": texture, "color": self.particle_rgb(rgba),
-                                   "size": round(size * 0.56, 4), "density": round(alpha * 0.52, 4)})
+                                   "size": round(size, 4), "density": round(alpha, 4),
+                                   "height": round(height, 4),
+                                   "billboard": field(sub, "billboard") == "yes"})
             self.dust_cache[entity] = layers
         return self.dust_cache[entity]
 
@@ -869,7 +882,7 @@ def build_system(slug_ru: str, save_path: Path, mod_dir: Path, game_dir: Path, r
         is_asteroid = "asteroid" in pclass
 
         clouds = None
-        star = visuals.star(b, catalog, out_slug == "sol") if b["isStar"] else {}
+        star = visuals.star(b, catalog, out_slug == "sol", world_key) if b["isStar"] else {}
         if b["isStar"] and star["starKind"] != "brownDwarf":
             tex_rel = None
             normal_rel = None

@@ -68,7 +68,9 @@
           "texture": "assets/dust/cloud_low_alpha.webp",
           "color": "#f0f0ff",
           "size": 28.0,
-          "density": 0.52
+          "density": 1.0,
+          "height": 0.0,
+          "billboard": false
         }
       ]
     },
@@ -81,7 +83,9 @@
           "texture": "assets/dust/cloud_low_alpha.webp",
           "color": "#f0f0ff",
           "size": 28.0,
-          "density": 0.52
+          "density": 1.0,
+          "height": 0.0,
+          "billboard": false
         }
       ]
     },
@@ -94,7 +98,9 @@
           "texture": "assets/dust/cloud_low_alpha.webp",
           "color": "#f0f0ff",
           "size": 28.0,
-          "density": 0.52
+          "density": 1.0,
+          "height": 0.0,
+          "billboard": false
         }
       ]
     },
@@ -107,7 +113,9 @@
           "texture": "assets/dust/cloud_low_alpha.webp",
           "color": "#f0f0ff",
           "size": 28.0,
-          "density": 0.52
+          "density": 1.0,
+          "height": 0.0,
+          "billboard": false
         }
       ]
     },
@@ -120,7 +128,9 @@
           "texture": "assets/dust/cloud_low_alpha.webp",
           "color": "#f0f0ff",
           "size": 28.0,
-          "density": 0.52
+          "density": 1.0,
+          "height": 0.0,
+          "billboard": false
         }
       ]
     },
@@ -133,7 +143,9 @@
           "texture": "assets/dust/cloud_low_alpha.webp",
           "color": "#f0f0ff",
           "size": 28.0,
-          "density": 0.52
+          "density": 1.0,
+          "height": 0.0,
+          "billboard": false
         }
       ]
     },
@@ -146,7 +158,9 @@
           "texture": "assets/dust/cloud_low_alpha.webp",
           "color": "#f0f0ff",
           "size": 28.0,
-          "density": 0.52
+          "density": 1.0,
+          "height": 0.0,
+          "billboard": false
         }
       ]
     },
@@ -159,7 +173,9 @@
           "texture": "assets/dust/cloud_low_alpha.webp",
           "color": "#f0f0ff",
           "size": 28.0,
-          "density": 0.52
+          "density": 1.0,
+          "height": 0.0,
+          "billboard": false
         }
       ]
     },
@@ -172,7 +188,9 @@
           "texture": "assets/dust/cloud_low_alpha.webp",
           "color": "#f0f0ff",
           "size": 28.0,
-          "density": 0.52
+          "density": 1.0,
+          "height": 0.0,
+          "billboard": false
         }
       ]
     },
@@ -185,7 +203,39 @@
           "texture": "assets/dust/cloud_low_alpha.webp",
           "color": "#f0f0ff",
           "size": 28.0,
-          "density": 0.52
+          "density": 1.0,
+          "height": 0.0,
+          "billboard": false
+        }
+      ]
+    },
+    {
+      "kind": "small_debris_object",
+      "x": 215.14486,
+      "y": 135.57185,
+      "layers": [
+        {
+          "texture": "assets/dust/cloud_low_alpha.webp",
+          "color": "#f0f0ff",
+          "size": 42.0,
+          "density": 1.0,
+          "height": 0.0,
+          "billboard": false
+        }
+      ]
+    },
+    {
+      "kind": "small_debris_object",
+      "x": 212.04278,
+      "y": -143.71987,
+      "layers": [
+        {
+          "texture": "assets/dust/cloud_low_alpha.webp",
+          "color": "#f0f0ff",
+          "size": 42.0,
+          "density": 1.0,
+          "height": 0.0,
+          "billboard": false
         }
       ]
     },
@@ -198,7 +248,9 @@
           "texture": "assets/dust/cloud_low_alpha.webp",
           "color": "#f0f0ff",
           "size": 28.0,
-          "density": 0.52
+          "density": 1.0,
+          "height": 0.0,
+          "billboard": false
         }
       ]
     },
@@ -211,7 +263,9 @@
           "texture": "assets/dust/cloud_low_alpha.webp",
           "color": "#f0f0ff",
           "size": 28.0,
-          "density": 0.52
+          "density": 1.0,
+          "height": 0.0,
+          "billboard": false
         }
       ]
     },
@@ -224,7 +278,24 @@
           "texture": "assets/dust/cloud_low_alpha.webp",
           "color": "#f0f0ff",
           "size": 28.0,
-          "density": 0.52
+          "density": 1.0,
+          "height": 0.0,
+          "billboard": false
+        }
+      ]
+    },
+    {
+      "kind": "small_debris_object",
+      "x": -199.52625,
+      "y": 9.15027,
+      "layers": [
+        {
+          "texture": "assets/dust/cloud_low_alpha.webp",
+          "color": "#f0f0ff",
+          "size": 42.0,
+          "density": 1.0,
+          "height": 0.0,
+          "billboard": false
         }
       ]
     },
@@ -237,7 +308,9 @@
           "texture": "assets/dust/cloud_low_alpha.webp",
           "color": "#f0f0ff",
           "size": 28.0,
-          "density": 0.52
+          "density": 1.0,
+          "height": 0.0,
+          "billboard": false
         }
       ]
     },
@@ -250,7 +323,9 @@
           "texture": "assets/dust/cloud_low_alpha.webp",
           "color": "#f0f0ff",
           "size": 28.0,
-          "density": 0.52
+          "density": 1.0,
+          "height": 0.0,
+          "billboard": false
         }
       ]
     },
@@ -263,7 +338,9 @@
           "texture": "assets/dust/cloud_low_alpha.webp",
           "color": "#f0f0ff",
           "size": 28.0,
-          "density": 0.52
+          "density": 1.0,
+          "height": 0.0,
+          "billboard": false
         }
       ]
     },
@@ -276,7 +353,9 @@
           "texture": "assets/dust/cloud_low_alpha.webp",
           "color": "#f0f0ff",
           "size": 28.0,
-          "density": 0.52
+          "density": 1.0,
+          "height": 0.0,
+          "billboard": false
         }
       ]
     }
