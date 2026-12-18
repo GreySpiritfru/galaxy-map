@@ -8,6 +8,7 @@
     -196.0
   ],
   "distanceToCorePercent": 0.4421,
+  "inNebula": false,
   "skybox": {
     "px": "assets/skybox/4_yellow_green/px.webp",
     "nx": "assets/skybox/4_yellow_green/nx.webp",
@@ -25,11 +26,20 @@
     "nz": "assets/skybox/env_ldr/nz.webp"
   },
   "lighting": {
-    "starColor": "#fff0da",
+    "world": "g_star",
+    "light": "g_class_star",
+    "sourceId": 0,
+    "sourceOffset": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "starColor": "#e6e6cc",
     "starIntensity": 2.5,
     "backLightColor": "#807e73",
-    "ambientColor": "#576272",
-    "cubemapIntensity": 0.4
+    "ambientColor": "#7a9099",
+    "cubemapIntensity": 0.4,
+    "colorGrade": "#ffe5c8"
   },
   "starMaterial": {
     "lensColor": "assets/star/lenscolor.webp",
@@ -46,19 +56,19 @@
     "stoneDiffuse": "assets/star/stone_d.webp",
     "flares": "assets/star/sun_flairs.webp",
     "surfaceFire": "assets/star/fire03_des.webp",
-    "flareWide": "assets/star/flare_wide.webp",
-    "brightColor": "#598074",
-    "hotStoneColor": "#ffed4d",
-    "coldStoneColor": "#e68c22"
+    "flareWide": "assets/star/flare_wide.webp"
   },
+  "dust": [],
   "belts": [
     {
       "radius": 115.0,
-      "width": 18
+      "width": 18,
+      "type": "rocky_asteroid_belt"
     },
     {
       "radius": 460.0,
-      "width": 18
+      "width": 18,
+      "type": "icy_asteroid_belt"
     }
   ],
   "bodies": [
@@ -81,15 +91,33 @@
       "normalHasEmissive": false,
       "specularMap": null,
       "nightLights": null,
+      "meshScale": 1.3,
+      "renderRadius": 11.7,
+      "starKind": "star",
       "starColors": [
-        "#fff8dc",
-        "#ffc145",
-        "#d95b16"
+        "#598074",
+        "#ffed4d",
+        "#e68c22"
       ],
+      "starMaterial": {
+        "atmosphereColor": "#d88c38",
+        "coronaColor": "#ffc458",
+        "fireColor": "#ffc800",
+        "flareColor": "#ffaa38",
+        "lavaIntensity": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
       "clouds": null,
-      "atmosphere": null,
+      "atmosphere": {
+        "color": "#b27936",
+        "intensity": 0.5,
+        "width": 1.9
+      },
       "entity": 0,
-      "entityName": null,
+      "entityName": "g_star_class_star_entity",
       "ringTexture": null
     },
     {
@@ -111,7 +139,6 @@
       "normalHasEmissive": false,
       "specularMap": "assets/planets/molten_04_spec_2048.webp",
       "nightLights": null,
-      "starColors": null,
       "clouds": null,
       "atmosphere": {
         "color": "#322e33",
@@ -142,7 +169,6 @@
       "normalHasEmissive": false,
       "specularMap": "assets/planets/gas_giant_01_spec_2048.webp",
       "nightLights": null,
-      "starColors": null,
       "clouds": null,
       "atmosphere": {
         "color": "#b2a6b1",
@@ -172,7 +198,8 @@
       "normalHasEmissive": false,
       "specularMap": "assets/planets/continental_05_spec_2048.webp",
       "nightLights": "assets/planets/night_lights_2048.webp",
-      "starColors": null,
+      "colonized": true,
+      "buildings": 4,
       "clouds": {
         "map": "assets/clouds/clouds_medium_diffuse_2048.webp",
         "normalMap": "assets/clouds/clouds_medium_normal_2048.webp",
@@ -208,7 +235,6 @@
       "normalHasEmissive": false,
       "specularMap": "assets/planets/cold_barren_04_spec_1024.webp",
       "nightLights": null,
-      "starColors": null,
       "clouds": null,
       "atmosphere": {
         "color": "#86aebf",
@@ -237,8 +263,9 @@
       "normalMap": "assets/planets/arid_05_normal_2048.webp",
       "normalHasEmissive": false,
       "specularMap": "assets/planets/arid_05_spec_2048.webp",
-      "nightLights": null,
-      "starColors": null,
+      "nightLights": "assets/planets/night_lights_2048.webp",
+      "colonized": true,
+      "buildings": 1,
       "clouds": {
         "map": "assets/clouds/clouds_medium_diffuse_2048.webp",
         "normalMap": "assets/clouds/clouds_medium_normal_2048.webp",
@@ -276,7 +303,6 @@
       "normalHasEmissive": false,
       "specularMap": "assets/planets/frozen_03_spec_1024.webp",
       "nightLights": null,
-      "starColors": null,
       "clouds": null,
       "atmosphere": null,
       "entity": 0,
@@ -302,7 +328,6 @@
       "normalHasEmissive": false,
       "specularMap": null,
       "nightLights": null,
-      "starColors": null,
       "clouds": null,
       "atmosphere": null,
       "entity": 0,
@@ -328,7 +353,6 @@
       "normalHasEmissive": false,
       "specularMap": null,
       "nightLights": null,
-      "starColors": null,
       "clouds": null,
       "atmosphere": null,
       "entity": 0,
@@ -354,7 +378,6 @@
       "normalHasEmissive": false,
       "specularMap": null,
       "nightLights": null,
-      "starColors": null,
       "clouds": null,
       "atmosphere": null,
       "entity": 0,
@@ -381,7 +404,6 @@
       "normalHasEmissive": false,
       "specularMap": "assets/planets/gas_giant_01_spec_2048.webp",
       "nightLights": null,
-      "starColors": null,
       "clouds": null,
       "atmosphere": {
         "color": "#fff0d9",
@@ -413,7 +435,6 @@
       "emissiveChannel": "b",
       "specularMap": "assets/planets/barren_03_spec_1024.webp",
       "nightLights": null,
-      "starColors": null,
       "clouds": null,
       "atmosphere": {
         "color": "#ffcf8c",
@@ -443,7 +464,6 @@
       "normalHasEmissive": false,
       "specularMap": "assets/planets/wp_nw_frozen_13_2k_spec_1024.webp",
       "nightLights": null,
-      "starColors": null,
       "clouds": {
         "map": "assets/clouds/wp_nw_clouds_thin_02_4k_diffuse_1024.webp",
         "normalMap": "assets/clouds/wp_nw_clouds_thin_02_4k_normal_1024.webp",
@@ -479,7 +499,6 @@
       "normalHasEmissive": false,
       "specularMap": "assets/planets/wp_nw_frozen_27_2k_spec_1024.webp",
       "nightLights": null,
-      "starColors": null,
       "clouds": {
         "map": "assets/clouds/wp_nw_clouds_thin_03_4k_diffuse_1024.webp",
         "normalMap": "assets/clouds/wp_nw_clouds_thin_03_4k_normal_1024.webp",
@@ -515,7 +534,6 @@
       "normalHasEmissive": false,
       "specularMap": "assets/planets/wp_nw_frozen_04_2k_spec_1024.webp",
       "nightLights": null,
-      "starColors": null,
       "clouds": {
         "map": "assets/clouds/wp_nw_clouds_medium_10_4k_diffuse_1024.webp",
         "normalMap": "assets/clouds/wp_nw_clouds_medium_10_4k_normal_1024.webp",
@@ -552,7 +570,6 @@
       "normalHasEmissive": false,
       "specularMap": "assets/planets/gas_giant_01_spec_2048.webp",
       "nightLights": null,
-      "starColors": null,
       "clouds": null,
       "atmosphere": {
         "color": "#fff0d9",
@@ -584,7 +601,6 @@
       "normalHasEmissive": false,
       "specularMap": "assets/planets/methane_01_spec_1024.webp",
       "nightLights": null,
-      "starColors": null,
       "clouds": {
         "map": "assets/clouds/methane_clouds_01_diffuse_1024.webp",
         "normalMap": "assets/clouds/methane_clouds_01_normal_1024.webp",
@@ -621,7 +637,6 @@
       "normalHasEmissive": false,
       "specularMap": "assets/planets/gas_giant_01_spec_2048.webp",
       "nightLights": null,
-      "starColors": null,
       "clouds": null,
       "atmosphere": {
         "color": "#6ec3e6",
@@ -658,7 +673,6 @@
       "normalHasEmissive": false,
       "specularMap": "assets/planets/gas_giant_01_spec_2048.webp",
       "nightLights": null,
-      "starColors": null,
       "clouds": null,
       "atmosphere": {
         "color": "#325ee6",
@@ -688,7 +702,6 @@
       "normalHasEmissive": false,
       "specularMap": "assets/planets/wp_nw_frozen_22_2k_spec_1024.webp",
       "nightLights": null,
-      "starColors": null,
       "clouds": null,
       "atmosphere": {
         "color": "#98aab2",
@@ -720,7 +733,6 @@
       "normalHasEmissive": false,
       "specularMap": "assets/planets/wp_nw_frozen_06_2k_spec_1024.webp",
       "nightLights": null,
-      "starColors": null,
       "clouds": null,
       "atmosphere": null,
       "entity": 0,
@@ -746,7 +758,6 @@
       "normalHasEmissive": false,
       "specularMap": null,
       "nightLights": null,
-      "starColors": null,
       "clouds": null,
       "atmosphere": null,
       "entity": 0,
@@ -772,7 +783,6 @@
       "normalHasEmissive": false,
       "specularMap": null,
       "nightLights": null,
-      "starColors": null,
       "clouds": null,
       "atmosphere": null,
       "entity": 0,
@@ -798,7 +808,6 @@
       "normalHasEmissive": false,
       "specularMap": null,
       "nightLights": null,
-      "starColors": null,
       "clouds": null,
       "atmosphere": null,
       "entity": 0,

@@ -8,6 +8,7 @@
     -77.0
   ],
   "distanceToCorePercent": 0.8195,
+  "inNebula": false,
   "skybox": {
     "px": "assets/skybox/8_blue/px.webp",
     "nx": "assets/skybox/8_blue/nx.webp",
@@ -25,11 +26,20 @@
     "nz": "assets/skybox/env_ldr/nz.webp"
   },
   "lighting": {
-    "starColor": "#f0e8cc",
+    "world": "b_star",
+    "light": "b_class_star",
+    "sourceId": 8503,
+    "sourceOffset": [
+      0.0,
+      2.0,
+      0.0
+    ],
+    "starColor": "#e6e6e6",
     "starIntensity": 2.5,
-    "backLightColor": "#807e73",
-    "ambientColor": "#7a9099",
-    "cubemapIntensity": 0.4
+    "backLightColor": "#7a7d99",
+    "ambientColor": "#000000",
+    "cubemapIntensity": 0.4,
+    "colorGrade": "#decbff"
   },
   "starMaterial": {
     "lensColor": "assets/star/lenscolor.webp",
@@ -46,16 +56,1131 @@
     "stoneDiffuse": "assets/star/stone_d.webp",
     "flares": "assets/star/sun_flairs.webp",
     "surfaceFire": "assets/star/fire03_des.webp",
-    "flareWide": "assets/star/flare_wide.webp",
-    "brightColor": "#598074",
-    "hotStoneColor": "#ffed4d",
-    "coldStoneColor": "#e68c22"
+    "flareWide": "assets/star/flare_wide.webp"
   },
+  "dust": [
+    {
+      "kind": "dark_blue_globule_object_medium",
+      "x": -6.3928,
+      "y": 112.728,
+      "layers": [
+        {
+          "texture": "assets/dust/globule_1_diffuse.webp",
+          "color": "#6e8c96",
+          "size": 196.0,
+          "density": 0.52
+        },
+        {
+          "texture": "assets/dust/rs_cloud_2.webp",
+          "color": "#7878a0",
+          "size": 266.0,
+          "density": 0.0612
+        },
+        {
+          "texture": "assets/dust/globule_1_diffuse.webp",
+          "color": "#6e8c96",
+          "size": 224.0,
+          "density": 0.3671
+        },
+        {
+          "texture": "assets/dust/globule_2_diffuse.webp",
+          "color": "#6e8c96",
+          "size": 78.4,
+          "density": 0.52
+        }
+      ]
+    },
+    {
+      "kind": "dark_blue_globule_object_small",
+      "x": 37.1242,
+      "y": 88.0805,
+      "layers": [
+        {
+          "texture": "assets/dust/globule_1_diffuse.webp",
+          "color": "#6e8c96",
+          "size": 62.72,
+          "density": 0.52
+        },
+        {
+          "texture": "assets/dust/rs_cloud_2.webp",
+          "color": "#7878a0",
+          "size": 85.12,
+          "density": 0.0612
+        },
+        {
+          "texture": "assets/dust/globule_1_diffuse.webp",
+          "color": "#6e8c96",
+          "size": 71.68,
+          "density": 0.3671
+        },
+        {
+          "texture": "assets/dust/globule_2_diffuse.webp",
+          "color": "#6e8c96",
+          "size": 25.088,
+          "density": 0.52
+        }
+      ]
+    },
+    {
+      "kind": "dark_blue_globule_object_small",
+      "x": -13.4803,
+      "y": 63.1155,
+      "layers": [
+        {
+          "texture": "assets/dust/globule_1_diffuse.webp",
+          "color": "#6e8c96",
+          "size": 62.72,
+          "density": 0.52
+        },
+        {
+          "texture": "assets/dust/rs_cloud_2.webp",
+          "color": "#7878a0",
+          "size": 85.12,
+          "density": 0.0612
+        },
+        {
+          "texture": "assets/dust/globule_1_diffuse.webp",
+          "color": "#6e8c96",
+          "size": 71.68,
+          "density": 0.3671
+        },
+        {
+          "texture": "assets/dust/globule_2_diffuse.webp",
+          "color": "#6e8c96",
+          "size": 25.088,
+          "density": 0.52
+        }
+      ]
+    },
+    {
+      "kind": "dark_blue_globule_object_small",
+      "x": 40.5972,
+      "y": 129.922,
+      "layers": [
+        {
+          "texture": "assets/dust/globule_1_diffuse.webp",
+          "color": "#6e8c96",
+          "size": 62.72,
+          "density": 0.52
+        },
+        {
+          "texture": "assets/dust/rs_cloud_2.webp",
+          "color": "#7878a0",
+          "size": 85.12,
+          "density": 0.0612
+        },
+        {
+          "texture": "assets/dust/globule_1_diffuse.webp",
+          "color": "#6e8c96",
+          "size": 71.68,
+          "density": 0.3671
+        },
+        {
+          "texture": "assets/dust/globule_2_diffuse.webp",
+          "color": "#6e8c96",
+          "size": 25.088,
+          "density": 0.52
+        }
+      ]
+    },
+    {
+      "kind": "dark_blue_globule_object_medium",
+      "x": 102.7432,
+      "y": 122.5616,
+      "layers": [
+        {
+          "texture": "assets/dust/globule_1_diffuse.webp",
+          "color": "#6e8c96",
+          "size": 196.0,
+          "density": 0.52
+        },
+        {
+          "texture": "assets/dust/rs_cloud_2.webp",
+          "color": "#7878a0",
+          "size": 266.0,
+          "density": 0.0612
+        },
+        {
+          "texture": "assets/dust/globule_1_diffuse.webp",
+          "color": "#6e8c96",
+          "size": 224.0,
+          "density": 0.3671
+        },
+        {
+          "texture": "assets/dust/globule_2_diffuse.webp",
+          "color": "#6e8c96",
+          "size": 78.4,
+          "density": 0.52
+        }
+      ]
+    },
+    {
+      "kind": "dark_blue_globule_object_small",
+      "x": 52.8272,
+      "y": 127.3536,
+      "layers": [
+        {
+          "texture": "assets/dust/globule_1_diffuse.webp",
+          "color": "#6e8c96",
+          "size": 62.72,
+          "density": 0.52
+        },
+        {
+          "texture": "assets/dust/rs_cloud_2.webp",
+          "color": "#7878a0",
+          "size": 85.12,
+          "density": 0.0612
+        },
+        {
+          "texture": "assets/dust/globule_1_diffuse.webp",
+          "color": "#6e8c96",
+          "size": 71.68,
+          "density": 0.3671
+        },
+        {
+          "texture": "assets/dust/globule_2_diffuse.webp",
+          "color": "#6e8c96",
+          "size": 25.088,
+          "density": 0.52
+        }
+      ]
+    },
+    {
+      "kind": "dark_blue_globule_object_small",
+      "x": 52.7432,
+      "y": 119.3251,
+      "layers": [
+        {
+          "texture": "assets/dust/globule_1_diffuse.webp",
+          "color": "#6e8c96",
+          "size": 62.72,
+          "density": 0.52
+        },
+        {
+          "texture": "assets/dust/rs_cloud_2.webp",
+          "color": "#7878a0",
+          "size": 85.12,
+          "density": 0.0612
+        },
+        {
+          "texture": "assets/dust/globule_1_diffuse.webp",
+          "color": "#6e8c96",
+          "size": 71.68,
+          "density": 0.3671
+        },
+        {
+          "texture": "assets/dust/globule_2_diffuse.webp",
+          "color": "#6e8c96",
+          "size": 25.088,
+          "density": 0.52
+        }
+      ]
+    },
+    {
+      "kind": "dark_blue_globule_object_small",
+      "x": 56.5897,
+      "y": 103.2571,
+      "layers": [
+        {
+          "texture": "assets/dust/globule_1_diffuse.webp",
+          "color": "#6e8c96",
+          "size": 62.72,
+          "density": 0.52
+        },
+        {
+          "texture": "assets/dust/rs_cloud_2.webp",
+          "color": "#7878a0",
+          "size": 85.12,
+          "density": 0.0612
+        },
+        {
+          "texture": "assets/dust/globule_1_diffuse.webp",
+          "color": "#6e8c96",
+          "size": 71.68,
+          "density": 0.3671
+        },
+        {
+          "texture": "assets/dust/globule_2_diffuse.webp",
+          "color": "#6e8c96",
+          "size": 25.088,
+          "density": 0.52
+        }
+      ]
+    },
+    {
+      "kind": "dark_blue_globule_object_medium",
+      "x": -101.2592,
+      "y": 32.998,
+      "layers": [
+        {
+          "texture": "assets/dust/globule_1_diffuse.webp",
+          "color": "#6e8c96",
+          "size": 196.0,
+          "density": 0.52
+        },
+        {
+          "texture": "assets/dust/rs_cloud_2.webp",
+          "color": "#7878a0",
+          "size": 266.0,
+          "density": 0.0612
+        },
+        {
+          "texture": "assets/dust/globule_1_diffuse.webp",
+          "color": "#6e8c96",
+          "size": 224.0,
+          "density": 0.3671
+        },
+        {
+          "texture": "assets/dust/globule_2_diffuse.webp",
+          "color": "#6e8c96",
+          "size": 78.4,
+          "density": 0.52
+        }
+      ]
+    },
+    {
+      "kind": "dark_blue_globule_object_small",
+      "x": -52.1027,
+      "y": 42.619,
+      "layers": [
+        {
+          "texture": "assets/dust/globule_1_diffuse.webp",
+          "color": "#6e8c96",
+          "size": 62.72,
+          "density": 0.52
+        },
+        {
+          "texture": "assets/dust/rs_cloud_2.webp",
+          "color": "#7878a0",
+          "size": 85.12,
+          "density": 0.0612
+        },
+        {
+          "texture": "assets/dust/globule_1_diffuse.webp",
+          "color": "#6e8c96",
+          "size": 71.68,
+          "density": 0.3671
+        },
+        {
+          "texture": "assets/dust/globule_2_diffuse.webp",
+          "color": "#6e8c96",
+          "size": 25.088,
+          "density": 0.52
+        }
+      ]
+    },
+    {
+      "kind": "dark_blue_globule_object_small",
+      "x": -136.8337,
+      "y": 68.1365,
+      "layers": [
+        {
+          "texture": "assets/dust/globule_1_diffuse.webp",
+          "color": "#6e8c96",
+          "size": 62.72,
+          "density": 0.52
+        },
+        {
+          "texture": "assets/dust/rs_cloud_2.webp",
+          "color": "#7878a0",
+          "size": 85.12,
+          "density": 0.0612
+        },
+        {
+          "texture": "assets/dust/globule_1_diffuse.webp",
+          "color": "#6e8c96",
+          "size": 71.68,
+          "density": 0.3671
+        },
+        {
+          "texture": "assets/dust/globule_2_diffuse.webp",
+          "color": "#6e8c96",
+          "size": 25.088,
+          "density": 0.52
+        }
+      ]
+    },
+    {
+      "kind": "dark_blue_globule_object_small",
+      "x": -114.6677,
+      "y": 81.227,
+      "layers": [
+        {
+          "texture": "assets/dust/globule_1_diffuse.webp",
+          "color": "#6e8c96",
+          "size": 62.72,
+          "density": 0.52
+        },
+        {
+          "texture": "assets/dust/rs_cloud_2.webp",
+          "color": "#7878a0",
+          "size": 85.12,
+          "density": 0.0612
+        },
+        {
+          "texture": "assets/dust/globule_1_diffuse.webp",
+          "color": "#6e8c96",
+          "size": 71.68,
+          "density": 0.3671
+        },
+        {
+          "texture": "assets/dust/globule_2_diffuse.webp",
+          "color": "#6e8c96",
+          "size": 25.088,
+          "density": 0.52
+        }
+      ]
+    },
+    {
+      "kind": "dark_blue_globule_object_medium",
+      "x": -51.7158,
+      "y": 76.5246,
+      "layers": [
+        {
+          "texture": "assets/dust/globule_1_diffuse.webp",
+          "color": "#6e8c96",
+          "size": 196.0,
+          "density": 0.52
+        },
+        {
+          "texture": "assets/dust/rs_cloud_2.webp",
+          "color": "#7878a0",
+          "size": 266.0,
+          "density": 0.0612
+        },
+        {
+          "texture": "assets/dust/globule_1_diffuse.webp",
+          "color": "#6e8c96",
+          "size": 224.0,
+          "density": 0.3671
+        },
+        {
+          "texture": "assets/dust/globule_2_diffuse.webp",
+          "color": "#6e8c96",
+          "size": 78.4,
+          "density": 0.52
+        }
+      ]
+    },
+    {
+      "kind": "dark_blue_globule_object_small",
+      "x": -67.0558,
+      "y": 28.8871,
+      "layers": [
+        {
+          "texture": "assets/dust/globule_1_diffuse.webp",
+          "color": "#6e8c96",
+          "size": 62.72,
+          "density": 0.52
+        },
+        {
+          "texture": "assets/dust/rs_cloud_2.webp",
+          "color": "#7878a0",
+          "size": 85.12,
+          "density": 0.0612
+        },
+        {
+          "texture": "assets/dust/globule_1_diffuse.webp",
+          "color": "#6e8c96",
+          "size": 71.68,
+          "density": 0.3671
+        },
+        {
+          "texture": "assets/dust/globule_2_diffuse.webp",
+          "color": "#6e8c96",
+          "size": 25.088,
+          "density": 0.52
+        }
+      ]
+    },
+    {
+      "kind": "dark_blue_globule_object_small",
+      "x": -93.9228,
+      "y": 103.3471,
+      "layers": [
+        {
+          "texture": "assets/dust/globule_1_diffuse.webp",
+          "color": "#6e8c96",
+          "size": 62.72,
+          "density": 0.52
+        },
+        {
+          "texture": "assets/dust/rs_cloud_2.webp",
+          "color": "#7878a0",
+          "size": 85.12,
+          "density": 0.0612
+        },
+        {
+          "texture": "assets/dust/globule_1_diffuse.webp",
+          "color": "#6e8c96",
+          "size": 71.68,
+          "density": 0.3671
+        },
+        {
+          "texture": "assets/dust/globule_2_diffuse.webp",
+          "color": "#6e8c96",
+          "size": 25.088,
+          "density": 0.52
+        }
+      ]
+    },
+    {
+      "kind": "dark_blue_globule_object_small",
+      "x": -30.6448,
+      "y": 121.8916,
+      "layers": [
+        {
+          "texture": "assets/dust/globule_1_diffuse.webp",
+          "color": "#6e8c96",
+          "size": 62.72,
+          "density": 0.52
+        },
+        {
+          "texture": "assets/dust/rs_cloud_2.webp",
+          "color": "#7878a0",
+          "size": 85.12,
+          "density": 0.0612
+        },
+        {
+          "texture": "assets/dust/globule_1_diffuse.webp",
+          "color": "#6e8c96",
+          "size": 71.68,
+          "density": 0.3671
+        },
+        {
+          "texture": "assets/dust/globule_2_diffuse.webp",
+          "color": "#6e8c96",
+          "size": 25.088,
+          "density": 0.52
+        }
+      ]
+    },
+    {
+      "kind": "dark_blue_globule_object_medium",
+      "x": 133.4998,
+      "y": -19.572,
+      "layers": [
+        {
+          "texture": "assets/dust/globule_1_diffuse.webp",
+          "color": "#6e8c96",
+          "size": 196.0,
+          "density": 0.52
+        },
+        {
+          "texture": "assets/dust/rs_cloud_2.webp",
+          "color": "#7878a0",
+          "size": 266.0,
+          "density": 0.0612
+        },
+        {
+          "texture": "assets/dust/globule_1_diffuse.webp",
+          "color": "#6e8c96",
+          "size": 224.0,
+          "density": 0.3671
+        },
+        {
+          "texture": "assets/dust/globule_2_diffuse.webp",
+          "color": "#6e8c96",
+          "size": 78.4,
+          "density": 0.52
+        }
+      ]
+    },
+    {
+      "kind": "dark_blue_globule_object_small",
+      "x": 183.4733,
+      "y": -23.8145,
+      "layers": [
+        {
+          "texture": "assets/dust/globule_1_diffuse.webp",
+          "color": "#6e8c96",
+          "size": 62.72,
+          "density": 0.52
+        },
+        {
+          "texture": "assets/dust/rs_cloud_2.webp",
+          "color": "#7878a0",
+          "size": 85.12,
+          "density": 0.0612
+        },
+        {
+          "texture": "assets/dust/globule_1_diffuse.webp",
+          "color": "#6e8c96",
+          "size": 71.68,
+          "density": 0.3671
+        },
+        {
+          "texture": "assets/dust/globule_2_diffuse.webp",
+          "color": "#6e8c96",
+          "size": 25.088,
+          "density": 0.52
+        }
+      ]
+    },
+    {
+      "kind": "dark_blue_globule_object_small",
+      "x": 174.2593,
+      "y": 9.398,
+      "layers": [
+        {
+          "texture": "assets/dust/globule_1_diffuse.webp",
+          "color": "#6e8c96",
+          "size": 62.72,
+          "density": 0.52
+        },
+        {
+          "texture": "assets/dust/rs_cloud_2.webp",
+          "color": "#7878a0",
+          "size": 85.12,
+          "density": 0.0612
+        },
+        {
+          "texture": "assets/dust/globule_1_diffuse.webp",
+          "color": "#6e8c96",
+          "size": 71.68,
+          "density": 0.3671
+        },
+        {
+          "texture": "assets/dust/globule_2_diffuse.webp",
+          "color": "#6e8c96",
+          "size": 25.088,
+          "density": 0.52
+        }
+      ]
+    },
+    {
+      "kind": "dark_blue_globule_object_small",
+      "x": 129.5128,
+      "y": -69.5705,
+      "layers": [
+        {
+          "texture": "assets/dust/globule_1_diffuse.webp",
+          "color": "#6e8c96",
+          "size": 62.72,
+          "density": 0.52
+        },
+        {
+          "texture": "assets/dust/rs_cloud_2.webp",
+          "color": "#7878a0",
+          "size": 85.12,
+          "density": 0.0612
+        },
+        {
+          "texture": "assets/dust/globule_1_diffuse.webp",
+          "color": "#6e8c96",
+          "size": 71.68,
+          "density": 0.3671
+        },
+        {
+          "texture": "assets/dust/globule_2_diffuse.webp",
+          "color": "#6e8c96",
+          "size": 25.088,
+          "density": 0.52
+        }
+      ]
+    },
+    {
+      "kind": "dark_blue_globule_object_medium",
+      "x": 28.9198,
+      "y": 101.2046,
+      "layers": [
+        {
+          "texture": "assets/dust/globule_1_diffuse.webp",
+          "color": "#6e8c96",
+          "size": 196.0,
+          "density": 0.52
+        },
+        {
+          "texture": "assets/dust/rs_cloud_2.webp",
+          "color": "#7878a0",
+          "size": 266.0,
+          "density": 0.0612
+        },
+        {
+          "texture": "assets/dust/globule_1_diffuse.webp",
+          "color": "#6e8c96",
+          "size": 224.0,
+          "density": 0.3671
+        },
+        {
+          "texture": "assets/dust/globule_2_diffuse.webp",
+          "color": "#6e8c96",
+          "size": 78.4,
+          "density": 0.52
+        }
+      ]
+    },
+    {
+      "kind": "dark_blue_globule_object_small",
+      "x": 35.4293,
+      "y": 150.9031,
+      "layers": [
+        {
+          "texture": "assets/dust/globule_1_diffuse.webp",
+          "color": "#6e8c96",
+          "size": 62.72,
+          "density": 0.52
+        },
+        {
+          "texture": "assets/dust/rs_cloud_2.webp",
+          "color": "#7878a0",
+          "size": 85.12,
+          "density": 0.0612
+        },
+        {
+          "texture": "assets/dust/globule_1_diffuse.webp",
+          "color": "#6e8c96",
+          "size": 71.68,
+          "density": 0.3671
+        },
+        {
+          "texture": "assets/dust/globule_2_diffuse.webp",
+          "color": "#6e8c96",
+          "size": 25.088,
+          "density": 0.52
+        }
+      ]
+    },
+    {
+      "kind": "dark_blue_globule_object_small",
+      "x": -21.0802,
+      "y": 98.8151,
+      "layers": [
+        {
+          "texture": "assets/dust/globule_1_diffuse.webp",
+          "color": "#6e8c96",
+          "size": 62.72,
+          "density": 0.52
+        },
+        {
+          "texture": "assets/dust/rs_cloud_2.webp",
+          "color": "#7878a0",
+          "size": 85.12,
+          "density": 0.0612
+        },
+        {
+          "texture": "assets/dust/globule_1_diffuse.webp",
+          "color": "#6e8c96",
+          "size": 71.68,
+          "density": 0.3671
+        },
+        {
+          "texture": "assets/dust/globule_2_diffuse.webp",
+          "color": "#6e8c96",
+          "size": 25.088,
+          "density": 0.52
+        }
+      ]
+    },
+    {
+      "kind": "dark_blue_globule_object_small",
+      "x": -19.9272,
+      "y": 90.1741,
+      "layers": [
+        {
+          "texture": "assets/dust/globule_1_diffuse.webp",
+          "color": "#6e8c96",
+          "size": 62.72,
+          "density": 0.52
+        },
+        {
+          "texture": "assets/dust/rs_cloud_2.webp",
+          "color": "#7878a0",
+          "size": 85.12,
+          "density": 0.0612
+        },
+        {
+          "texture": "assets/dust/globule_1_diffuse.webp",
+          "color": "#6e8c96",
+          "size": 71.68,
+          "density": 0.3671
+        },
+        {
+          "texture": "assets/dust/globule_2_diffuse.webp",
+          "color": "#6e8c96",
+          "size": 25.088,
+          "density": 0.52
+        }
+      ]
+    },
+    {
+      "kind": "dark_blue_globule_object_medium",
+      "x": -122.82755,
+      "y": -67.49385,
+      "layers": [
+        {
+          "texture": "assets/dust/globule_1_diffuse.webp",
+          "color": "#6e8c96",
+          "size": 196.0,
+          "density": 0.52
+        },
+        {
+          "texture": "assets/dust/rs_cloud_2.webp",
+          "color": "#7878a0",
+          "size": 266.0,
+          "density": 0.0612
+        },
+        {
+          "texture": "assets/dust/globule_1_diffuse.webp",
+          "color": "#6e8c96",
+          "size": 224.0,
+          "density": 0.3671
+        },
+        {
+          "texture": "assets/dust/globule_2_diffuse.webp",
+          "color": "#6e8c96",
+          "size": 78.4,
+          "density": 0.52
+        }
+      ]
+    },
+    {
+      "kind": "dark_blue_globule_object_small",
+      "x": -101.97855,
+      "y": -22.02335,
+      "layers": [
+        {
+          "texture": "assets/dust/globule_1_diffuse.webp",
+          "color": "#6e8c96",
+          "size": 62.72,
+          "density": 0.52
+        },
+        {
+          "texture": "assets/dust/rs_cloud_2.webp",
+          "color": "#7878a0",
+          "size": 85.12,
+          "density": 0.0612
+        },
+        {
+          "texture": "assets/dust/globule_1_diffuse.webp",
+          "color": "#6e8c96",
+          "size": 71.68,
+          "density": 0.3671
+        },
+        {
+          "texture": "assets/dust/globule_2_diffuse.webp",
+          "color": "#6e8c96",
+          "size": 25.088,
+          "density": 0.52
+        }
+      ]
+    },
+    {
+      "kind": "dark_blue_globule_object_small",
+      "x": -138.06005,
+      "y": -19.82135,
+      "layers": [
+        {
+          "texture": "assets/dust/globule_1_diffuse.webp",
+          "color": "#6e8c96",
+          "size": 62.72,
+          "density": 0.52
+        },
+        {
+          "texture": "assets/dust/rs_cloud_2.webp",
+          "color": "#7878a0",
+          "size": 85.12,
+          "density": 0.0612
+        },
+        {
+          "texture": "assets/dust/globule_1_diffuse.webp",
+          "color": "#6e8c96",
+          "size": 71.68,
+          "density": 0.3671
+        },
+        {
+          "texture": "assets/dust/globule_2_diffuse.webp",
+          "color": "#6e8c96",
+          "size": 25.088,
+          "density": 0.52
+        }
+      ]
+    },
+    {
+      "kind": "dark_blue_globule_object_small",
+      "x": -85.89755,
+      "y": -33.78235,
+      "layers": [
+        {
+          "texture": "assets/dust/globule_1_diffuse.webp",
+          "color": "#6e8c96",
+          "size": 62.72,
+          "density": 0.52
+        },
+        {
+          "texture": "assets/dust/rs_cloud_2.webp",
+          "color": "#7878a0",
+          "size": 85.12,
+          "density": 0.0612
+        },
+        {
+          "texture": "assets/dust/globule_1_diffuse.webp",
+          "color": "#6e8c96",
+          "size": 71.68,
+          "density": 0.3671
+        },
+        {
+          "texture": "assets/dust/globule_2_diffuse.webp",
+          "color": "#6e8c96",
+          "size": 25.088,
+          "density": 0.52
+        }
+      ]
+    },
+    {
+      "kind": "dark_blue_globule_object_medium",
+      "x": -172.91155,
+      "y": 5.81315,
+      "layers": [
+        {
+          "texture": "assets/dust/globule_1_diffuse.webp",
+          "color": "#6e8c96",
+          "size": 196.0,
+          "density": 0.52
+        },
+        {
+          "texture": "assets/dust/rs_cloud_2.webp",
+          "color": "#7878a0",
+          "size": 266.0,
+          "density": 0.0612
+        },
+        {
+          "texture": "assets/dust/globule_1_diffuse.webp",
+          "color": "#6e8c96",
+          "size": 224.0,
+          "density": 0.3671
+        },
+        {
+          "texture": "assets/dust/globule_2_diffuse.webp",
+          "color": "#6e8c96",
+          "size": 78.4,
+          "density": 0.52
+        }
+      ]
+    },
+    {
+      "kind": "dark_blue_globule_object_small",
+      "x": -164.66155,
+      "y": 55.23265,
+      "layers": [
+        {
+          "texture": "assets/dust/globule_1_diffuse.webp",
+          "color": "#6e8c96",
+          "size": 62.72,
+          "density": 0.52
+        },
+        {
+          "texture": "assets/dust/rs_cloud_2.webp",
+          "color": "#7878a0",
+          "size": 85.12,
+          "density": 0.0612
+        },
+        {
+          "texture": "assets/dust/globule_1_diffuse.webp",
+          "color": "#6e8c96",
+          "size": 71.68,
+          "density": 0.3671
+        },
+        {
+          "texture": "assets/dust/globule_2_diffuse.webp",
+          "color": "#6e8c96",
+          "size": 25.088,
+          "density": 0.52
+        }
+      ]
+    },
+    {
+      "kind": "dark_blue_globule_object_small",
+      "x": -125.89105,
+      "y": 22.92415,
+      "layers": [
+        {
+          "texture": "assets/dust/globule_1_diffuse.webp",
+          "color": "#6e8c96",
+          "size": 62.72,
+          "density": 0.52
+        },
+        {
+          "texture": "assets/dust/rs_cloud_2.webp",
+          "color": "#7878a0",
+          "size": 85.12,
+          "density": 0.0612
+        },
+        {
+          "texture": "assets/dust/globule_1_diffuse.webp",
+          "color": "#6e8c96",
+          "size": 71.68,
+          "density": 0.3671
+        },
+        {
+          "texture": "assets/dust/globule_2_diffuse.webp",
+          "color": "#6e8c96",
+          "size": 25.088,
+          "density": 0.52
+        }
+      ]
+    },
+    {
+      "kind": "dark_blue_globule_object_small",
+      "x": -173.54105,
+      "y": 55.81315,
+      "layers": [
+        {
+          "texture": "assets/dust/globule_1_diffuse.webp",
+          "color": "#6e8c96",
+          "size": 62.72,
+          "density": 0.52
+        },
+        {
+          "texture": "assets/dust/rs_cloud_2.webp",
+          "color": "#7878a0",
+          "size": 85.12,
+          "density": 0.0612
+        },
+        {
+          "texture": "assets/dust/globule_1_diffuse.webp",
+          "color": "#6e8c96",
+          "size": 71.68,
+          "density": 0.3671
+        },
+        {
+          "texture": "assets/dust/globule_2_diffuse.webp",
+          "color": "#6e8c96",
+          "size": 25.088,
+          "density": 0.52
+        }
+      ]
+    },
+    {
+      "kind": "dark_blue_globule_object_medium",
+      "x": 97.50965,
+      "y": -39.15765,
+      "layers": [
+        {
+          "texture": "assets/dust/globule_1_diffuse.webp",
+          "color": "#6e8c96",
+          "size": 196.0,
+          "density": 0.52
+        },
+        {
+          "texture": "assets/dust/rs_cloud_2.webp",
+          "color": "#7878a0",
+          "size": 266.0,
+          "density": 0.0612
+        },
+        {
+          "texture": "assets/dust/globule_1_diffuse.webp",
+          "color": "#6e8c96",
+          "size": 224.0,
+          "density": 0.3671
+        },
+        {
+          "texture": "assets/dust/globule_2_diffuse.webp",
+          "color": "#6e8c96",
+          "size": 78.4,
+          "density": 0.52
+        }
+      ]
+    },
+    {
+      "kind": "dark_blue_globule_object_small",
+      "x": 100.71115,
+      "y": 10.84235,
+      "layers": [
+        {
+          "texture": "assets/dust/globule_1_diffuse.webp",
+          "color": "#6e8c96",
+          "size": 62.72,
+          "density": 0.52
+        },
+        {
+          "texture": "assets/dust/rs_cloud_2.webp",
+          "color": "#7878a0",
+          "size": 85.12,
+          "density": 0.0612
+        },
+        {
+          "texture": "assets/dust/globule_1_diffuse.webp",
+          "color": "#6e8c96",
+          "size": 71.68,
+          "density": 0.3671
+        },
+        {
+          "texture": "assets/dust/globule_2_diffuse.webp",
+          "color": "#6e8c96",
+          "size": 25.088,
+          "density": 0.52
+        }
+      ]
+    },
+    {
+      "kind": "dark_blue_globule_object_small",
+      "x": 136.28415,
+      "y": -70.73165,
+      "layers": [
+        {
+          "texture": "assets/dust/globule_1_diffuse.webp",
+          "color": "#6e8c96",
+          "size": 62.72,
+          "density": 0.52
+        },
+        {
+          "texture": "assets/dust/rs_cloud_2.webp",
+          "color": "#7878a0",
+          "size": 85.12,
+          "density": 0.0612
+        },
+        {
+          "texture": "assets/dust/globule_1_diffuse.webp",
+          "color": "#6e8c96",
+          "size": 71.68,
+          "density": 0.3671
+        },
+        {
+          "texture": "assets/dust/globule_2_diffuse.webp",
+          "color": "#6e8c96",
+          "size": 25.088,
+          "density": 0.52
+        }
+      ]
+    },
+    {
+      "kind": "dark_blue_globule_object_small",
+      "x": 136.94115,
+      "y": -69.90865,
+      "layers": [
+        {
+          "texture": "assets/dust/globule_1_diffuse.webp",
+          "color": "#6e8c96",
+          "size": 62.72,
+          "density": 0.52
+        },
+        {
+          "texture": "assets/dust/rs_cloud_2.webp",
+          "color": "#7878a0",
+          "size": 85.12,
+          "density": 0.0612
+        },
+        {
+          "texture": "assets/dust/globule_1_diffuse.webp",
+          "color": "#6e8c96",
+          "size": 71.68,
+          "density": 0.3671
+        },
+        {
+          "texture": "assets/dust/globule_2_diffuse.webp",
+          "color": "#6e8c96",
+          "size": 25.088,
+          "density": 0.52
+        }
+      ]
+    }
+  ],
   "belts": [],
   "bodies": [
     {
       "id": 8503,
-      "name": "T-01",
+      "name": "T-01 A",
       "rawName": "T-01",
       "planetClass": "pc_b_star",
       "size": 22,
@@ -72,20 +1197,38 @@
       "normalHasEmissive": false,
       "specularMap": null,
       "nightLights": null,
+      "meshScale": 1.8,
+      "renderRadius": 11.88,
+      "starKind": "star",
       "starColors": [
-        "#f2f7ff",
-        "#87bfff",
-        "#396ac2"
+        "#746b99",
+        "#000000",
+        "#246eb2"
       ],
+      "starMaterial": {
+        "atmosphereColor": "#6b59b2",
+        "coronaColor": "#6b59b2",
+        "fireColor": "#3296ff",
+        "flareColor": "#3296ff",
+        "lavaIntensity": [
+          5.0,
+          1.0,
+          5.0
+        ]
+      },
       "clouds": null,
-      "atmosphere": null,
+      "atmosphere": {
+        "color": "#6b59b2",
+        "intensity": 0.8,
+        "width": 1.4
+      },
       "entity": 0,
-      "entityName": null,
+      "entityName": "b_star_class_star_entity",
       "ringTexture": null
     },
     {
       "id": 8504,
-      "name": "T-01",
+      "name": "T-01 B",
       "rawName": "T-01",
       "planetClass": "pc_a_star",
       "size": 20,
@@ -102,20 +1245,38 @@
       "normalHasEmissive": false,
       "specularMap": null,
       "nightLights": null,
+      "meshScale": 1.6,
+      "renderRadius": 9.6,
+      "starKind": "star",
       "starColors": [
-        "#ffffff",
-        "#a8d4ff",
-        "#4f88d6"
+        "#4555e6",
+        "#000000",
+        "#4585e6"
       ],
+      "starMaterial": {
+        "atmosphereColor": "#6b99b2",
+        "coronaColor": "#6b99b2",
+        "fireColor": "#96c8ff",
+        "flareColor": "#96c8ff",
+        "lavaIntensity": [
+          2.0,
+          1.0,
+          2.0
+        ]
+      },
       "clouds": null,
-      "atmosphere": null,
+      "atmosphere": {
+        "color": "#6b99b2",
+        "intensity": 0.5,
+        "width": 1.2
+      },
       "entity": 0,
-      "entityName": null,
+      "entityName": "a_star_class_star_entity",
       "ringTexture": null
     },
     {
       "id": 8505,
-      "name": "T-01",
+      "name": "T-01 C",
       "rawName": "T-01",
       "planetClass": "pc_m_star",
       "size": 17,
@@ -132,15 +1293,33 @@
       "normalHasEmissive": false,
       "specularMap": null,
       "nightLights": null,
+      "meshScale": 1.0,
+      "renderRadius": 5.1,
+      "starKind": "star",
       "starColors": [
-        "#ffb085",
-        "#e84a27",
-        "#7d1709"
+        "#ff4d00",
+        "#ff0000",
+        "#ff0000"
       ],
+      "starMaterial": {
+        "atmosphereColor": "#99180f",
+        "coronaColor": "#99180f",
+        "fireColor": "#ff4632",
+        "flareColor": "#ff4b00",
+        "lavaIntensity": [
+          1.0,
+          0.0,
+          0.5
+        ]
+      },
       "clouds": null,
-      "atmosphere": null,
+      "atmosphere": {
+        "color": "#99180f",
+        "intensity": 0.1,
+        "width": 1.0
+      },
       "entity": 0,
-      "entityName": null,
+      "entityName": "m_star_class_star_entity",
       "ringTexture": null
     },
     {
@@ -163,13 +1342,13 @@
       "emissiveChannel": "b",
       "specularMap": "assets/planets/toxic_01_spec_2048.webp",
       "nightLights": null,
-      "starColors": null,
       "clouds": {
         "map": "assets/clouds/toxic_clouds_purple_diffuse_2048.webp",
         "normalMap": "assets/clouds/toxic_clouds_normal_2048.webp",
         "shadowMap": "assets/clouds/toxic_cloud_shadow_diffuse_2048.webp",
-        "opacity": 0.65,
-        "speed": 0.042
+        "opacity": 0.9,
+        "speed": 0.042,
+        "whiteMix": 0.0
       },
       "atmosphere": {
         "color": "#730b0b",
@@ -198,8 +1377,9 @@
       "normalMap": "assets/planets/wp_nw_gaia_03_2k_normal_2048.webp",
       "normalHasEmissive": false,
       "specularMap": "assets/planets/wp_nw_gaia_03_2k_spec_2048.webp",
-      "nightLights": null,
-      "starColors": null,
+      "nightLights": "assets/planets/night_lights_2048.webp",
+      "colonized": true,
+      "buildings": 1,
       "clouds": {
         "map": "assets/clouds/wp_nw_clouds_medium_05_4k_diffuse_2048.webp",
         "normalMap": "assets/clouds/wp_nw_clouds_medium_05_4k_normal_2048.webp",
@@ -235,7 +1415,6 @@
       "normalHasEmissive": false,
       "specularMap": null,
       "nightLights": null,
-      "starColors": null,
       "clouds": null,
       "atmosphere": {
         "color": "#fff0d9",
@@ -268,7 +1447,6 @@
       "normalHasEmissive": false,
       "specularMap": "assets/planets/wp_nw_toxic_05_2k_spec_1024.webp",
       "nightLights": null,
-      "starColors": null,
       "clouds": {
         "map": "assets/clouds/wp_nw_clouds_toxic_01_4k_diffuse_1024.webp",
         "normalMap": "assets/clouds/wp_nw_clouds_toxic_01_2k_normal_1024.webp",
@@ -304,7 +1482,6 @@
       "normalHasEmissive": false,
       "specularMap": null,
       "nightLights": null,
-      "starColors": null,
       "clouds": null,
       "atmosphere": {
         "color": "#86aebf",

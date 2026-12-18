@@ -8,6 +8,7 @@
     -187.0
   ],
   "distanceToCorePercent": 0.4466,
+  "inNebula": false,
   "skybox": {
     "px": "assets/skybox/4_yellow_green/px.webp",
     "nx": "assets/skybox/4_yellow_green/nx.webp",
@@ -25,11 +26,20 @@
     "nz": "assets/skybox/env_ldr/nz.webp"
   },
   "lighting": {
-    "starColor": "#f0e8cc",
+    "world": "g_giant_star",
+    "light": "g_class_star",
+    "sourceId": 3346,
+    "sourceOffset": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "starColor": "#e6e6cc",
     "starIntensity": 2.5,
     "backLightColor": "#807e73",
     "ambientColor": "#7a9099",
-    "cubemapIntensity": 0.4
+    "cubemapIntensity": 0.4,
+    "colorGrade": "#ffe5c8"
   },
   "starMaterial": {
     "lensColor": "assets/star/lenscolor.webp",
@@ -46,15 +56,14 @@
     "stoneDiffuse": "assets/star/stone_d.webp",
     "flares": "assets/star/sun_flairs.webp",
     "surfaceFire": "assets/star/fire03_des.webp",
-    "flareWide": "assets/star/flare_wide.webp",
-    "brightColor": "#598074",
-    "hotStoneColor": "#ffed4d",
-    "coldStoneColor": "#e68c22"
+    "flareWide": "assets/star/flare_wide.webp"
   },
+  "dust": [],
   "belts": [
     {
       "radius": 120.0,
-      "width": 18
+      "width": 18,
+      "type": "icy_asteroid_belt"
     }
   ],
   "bodies": [
@@ -64,7 +73,7 @@
       "rawName": "Тау Кита",
       "planetClass": "pc_g_giant_star",
       "size": 33,
-      "entityScale": 20.0,
+      "entityScale": 30.0,
       "orbit": 0.0,
       "x": -0.0,
       "y": 0.0,
@@ -77,21 +86,39 @@
       "normalHasEmissive": false,
       "specularMap": null,
       "nightLights": null,
+      "meshScale": 1.0,
+      "renderRadius": 14.85,
+      "starKind": "star",
       "starColors": [
-        "#fff8dc",
-        "#ffc145",
-        "#d95b16"
+        "#598074",
+        "#ffed4d",
+        "#e68c22"
       ],
+      "starMaterial": {
+        "atmosphereColor": "#b27936",
+        "coronaColor": "#b27936",
+        "fireColor": "#ffc800",
+        "flareColor": "#ffc800",
+        "lavaIntensity": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
       "clouds": null,
-      "atmosphere": null,
+      "atmosphere": {
+        "color": "#b27936",
+        "intensity": 0.5,
+        "width": 1.9
+      },
       "entity": 0,
-      "entityName": null,
+      "entityName": "g_giant_star_class_star_entity",
       "ringTexture": null
     },
     {
       "id": 3347,
-      "name": "VIR-",
-      "rawName": "VIR-",
+      "name": "ASTEROID FORMAT",
+      "rawName": "ASTEROID_NAME_FORMAT",
       "planetClass": "pc_ice_asteroid",
       "size": 5,
       "entityScale": 1.5,
@@ -107,7 +134,6 @@
       "normalHasEmissive": false,
       "specularMap": null,
       "nightLights": null,
-      "starColors": null,
       "clouds": null,
       "atmosphere": null,
       "entity": 0,
@@ -116,8 +142,8 @@
     },
     {
       "id": 3348,
-      "name": "HAL-",
-      "rawName": "HAL-",
+      "name": "ASTEROID FORMAT",
+      "rawName": "ASTEROID_NAME_FORMAT",
       "planetClass": "pc_ice_asteroid",
       "size": 5,
       "entityScale": 1.5,
@@ -133,7 +159,6 @@
       "normalHasEmissive": false,
       "specularMap": null,
       "nightLights": null,
-      "starColors": null,
       "clouds": null,
       "atmosphere": null,
       "entity": 0,
@@ -142,8 +167,8 @@
     },
     {
       "id": 3349,
-      "name": "BT-",
-      "rawName": "BT-",
+      "name": "ASTEROID FORMAT",
+      "rawName": "ASTEROID_NAME_FORMAT",
       "planetClass": "pc_ice_asteroid",
       "size": 5,
       "entityScale": 1.5,
@@ -159,7 +184,6 @@
       "normalHasEmissive": false,
       "specularMap": null,
       "nightLights": null,
-      "starColors": null,
       "clouds": null,
       "atmosphere": null,
       "entity": 0,
@@ -168,8 +192,8 @@
     },
     {
       "id": 3350,
-      "name": "AKU-9-",
-      "rawName": "AKU-9-",
+      "name": "ASTEROID FORMAT",
+      "rawName": "ASTEROID_NAME_FORMAT",
       "planetClass": "pc_ice_asteroid",
       "size": 5,
       "entityScale": 1.5,
@@ -185,7 +209,6 @@
       "normalHasEmissive": false,
       "specularMap": null,
       "nightLights": null,
-      "starColors": null,
       "clouds": null,
       "atmosphere": null,
       "entity": 0,
@@ -194,8 +217,8 @@
     },
     {
       "id": 3351,
-      "name": "T1-T9-",
-      "rawName": "T1-T9-",
+      "name": "ASTEROID FORMAT",
+      "rawName": "ASTEROID_NAME_FORMAT",
       "planetClass": "pc_ice_asteroid",
       "size": 5,
       "entityScale": 1.5,
@@ -211,7 +234,6 @@
       "normalHasEmissive": false,
       "specularMap": null,
       "nightLights": null,
-      "starColors": null,
       "clouds": null,
       "atmosphere": null,
       "entity": 0,
@@ -220,8 +242,8 @@
     },
     {
       "id": 3352,
-      "name": "J3L1-",
-      "rawName": "J3L1-",
+      "name": "ASTEROID FORMAT",
+      "rawName": "ASTEROID_NAME_FORMAT",
       "planetClass": "pc_ice_asteroid",
       "size": 5,
       "entityScale": 1.5,
@@ -237,7 +259,6 @@
       "normalHasEmissive": false,
       "specularMap": null,
       "nightLights": null,
-      "starColors": null,
       "clouds": null,
       "atmosphere": null,
       "entity": 0,

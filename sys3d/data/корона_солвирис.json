@@ -8,6 +8,7 @@
     -236.0
   ],
   "distanceToCorePercent": 0.7377,
+  "inNebula": true,
   "skybox": {
     "px": "assets/skybox/nebula_75/px.webp",
     "nx": "assets/skybox/nebula_75/nx.webp",
@@ -25,11 +26,20 @@
     "nz": "assets/skybox/env_ldr/nz.webp"
   },
   "lighting": {
-    "starColor": "#f0e8cc",
+    "world": "f_star",
+    "light": "f_class_star",
+    "sourceId": 1821,
+    "sourceOffset": [
+      0.0,
+      2.0,
+      0.0
+    ],
+    "starColor": "#e6e6e6",
     "starIntensity": 2.5,
-    "backLightColor": "#807e73",
-    "ambientColor": "#7a9099",
-    "cubemapIntensity": 0.4
+    "backLightColor": "#808080",
+    "ambientColor": "#000000",
+    "cubemapIntensity": 0.4,
+    "colorGrade": "#ffffff"
   },
   "starMaterial": {
     "lensColor": "assets/star/lenscolor.webp",
@@ -46,15 +56,14 @@
     "stoneDiffuse": "assets/star/stone_d.webp",
     "flares": "assets/star/sun_flairs.webp",
     "surfaceFire": "assets/star/fire03_des.webp",
-    "flareWide": "assets/star/flare_wide.webp",
-    "brightColor": "#598074",
-    "hotStoneColor": "#ffed4d",
-    "coldStoneColor": "#e68c22"
+    "flareWide": "assets/star/flare_wide.webp"
   },
+  "dust": [],
   "belts": [
     {
       "radius": 125.0,
-      "width": 18
+      "width": 18,
+      "type": "rocky_asteroid_belt"
     }
   ],
   "bodies": [
@@ -77,15 +86,33 @@
       "normalHasEmissive": false,
       "specularMap": null,
       "nightLights": null,
+      "meshScale": 1.5,
+      "renderRadius": 11.7,
+      "starKind": "star",
       "starColors": [
-        "#ffffff",
-        "#fff0c9",
-        "#d4b47a"
+        "#a3c0cc",
+        "#8aaee6",
+        "#a1bce6"
       ],
+      "starMaterial": {
+        "atmosphereColor": "#6b7d99",
+        "coronaColor": "#6b7d99",
+        "fireColor": "#bee3ff",
+        "flareColor": "#bee3ff",
+        "lavaIntensity": [
+          1.0,
+          0.9,
+          2.0
+        ]
+      },
       "clouds": null,
-      "atmosphere": null,
+      "atmosphere": {
+        "color": "#6b7d99",
+        "intensity": 1.0,
+        "width": 0.5
+      },
       "entity": 0,
-      "entityName": null,
+      "entityName": "f_star_class_star_entity",
       "ringTexture": null
     },
     {
@@ -106,8 +133,9 @@
       "normalMap": "assets/planets/alpine_01_normal_2048.webp",
       "normalHasEmissive": false,
       "specularMap": "assets/planets/alpine_01_spec_2048.webp",
-      "nightLights": null,
-      "starColors": null,
+      "nightLights": "assets/planets/night_lights_2048.webp",
+      "colonized": true,
+      "buildings": 2,
       "clouds": {
         "map": "assets/clouds/clouds_thin_diffuse_2048.webp",
         "normalMap": "assets/clouds/clouds_thin_normal_2048.webp",
@@ -126,8 +154,8 @@
     },
     {
       "id": 1823,
-      "name": "Корона Солвирис",
-      "rawName": "Корона Солвирис",
+      "name": "PLANET FORMAT",
+      "rawName": "PLANET_NAME_FORMAT",
       "planetClass": "pc_molten",
       "size": 17,
       "entityScale": 11.0,
@@ -145,7 +173,6 @@
       "emissiveChannel": "b",
       "specularMap": "assets/planets/wp_nw_molten_09_2k_spec_2048.webp",
       "nightLights": null,
-      "starColors": null,
       "clouds": null,
       "atmosphere": {
         "color": "#ff8b59",
@@ -176,7 +203,6 @@
       "normalHasEmissive": false,
       "specularMap": "assets/planets/gas_giant_01_spec_2048.webp",
       "nightLights": null,
-      "starColors": null,
       "clouds": {
         "map": "assets/clouds/clouds_islands_diffuse_2048.webp",
         "normalMap": "assets/clouds/clouds_islands_normal_2048.webp",
@@ -195,8 +221,8 @@
     },
     {
       "id": 1825,
-      "name": "V413-",
-      "rawName": "V413-",
+      "name": "ASTEROID FORMAT",
+      "rawName": "ASTEROID_NAME_FORMAT",
       "planetClass": "pc_asteroid",
       "size": 5,
       "entityScale": 1.5,
@@ -212,7 +238,6 @@
       "normalHasEmissive": false,
       "specularMap": null,
       "nightLights": null,
-      "starColors": null,
       "clouds": null,
       "atmosphere": null,
       "entity": 0,
@@ -221,8 +246,8 @@
     },
     {
       "id": 1826,
-      "name": "VK1-",
-      "rawName": "VK1-",
+      "name": "ASTEROID FORMAT",
+      "rawName": "ASTEROID_NAME_FORMAT",
       "planetClass": "pc_asteroid",
       "size": 5,
       "entityScale": 1.5,
@@ -238,7 +263,6 @@
       "normalHasEmissive": false,
       "specularMap": null,
       "nightLights": null,
-      "starColors": null,
       "clouds": null,
       "atmosphere": null,
       "entity": 0,
@@ -247,8 +271,8 @@
     },
     {
       "id": 1827,
-      "name": "Корона Солвирис",
-      "rawName": "Корона Солвирис",
+      "name": "PLANET FORMAT",
+      "rawName": "PLANET_NAME_FORMAT",
       "planetClass": "pc_barren",
       "size": 24,
       "entityScale": 11.0,
@@ -264,7 +288,6 @@
       "normalHasEmissive": false,
       "specularMap": null,
       "nightLights": null,
-      "starColors": null,
       "clouds": null,
       "atmosphere": {
         "color": "#b2966b",
@@ -277,8 +300,8 @@
     },
     {
       "id": 1828,
-      "name": "Корона Солвирис",
-      "rawName": "Корона Солвирис",
+      "name": "PLANET FORMAT",
+      "rawName": "PLANET_NAME_FORMAT",
       "planetClass": "pc_barren",
       "size": 23,
       "entityScale": 11.0,
@@ -294,7 +317,6 @@
       "normalHasEmissive": false,
       "specularMap": null,
       "nightLights": null,
-      "starColors": null,
       "clouds": null,
       "atmosphere": {
         "color": "#b2966b",
@@ -310,8 +332,8 @@
     },
     {
       "id": 1829,
-      "name": "Корона Солвирис",
-      "rawName": "Корона Солвирис",
+      "name": "PLANET FORMAT",
+      "rawName": "PLANET_NAME_FORMAT",
       "planetClass": "pc_gas_giant",
       "size": 18,
       "entityScale": 14.0,
@@ -327,7 +349,6 @@
       "normalHasEmissive": false,
       "specularMap": null,
       "nightLights": null,
-      "starColors": null,
       "clouds": null,
       "atmosphere": {
         "color": "#7c80e6",
@@ -340,8 +361,8 @@
     },
     {
       "id": 1830,
-      "name": "Корона Солвирис",
-      "rawName": "Корона Солвирис",
+      "name": "SUBPLANET FORMAT",
+      "rawName": "SUBPLANET_NAME_FORMAT",
       "planetClass": "pc_barren",
       "size": 6,
       "entityScale": 11.0,
@@ -357,7 +378,6 @@
       "normalHasEmissive": false,
       "specularMap": null,
       "nightLights": null,
-      "starColors": null,
       "clouds": null,
       "atmosphere": {
         "color": "#b2966b",
@@ -370,8 +390,8 @@
     },
     {
       "id": 1831,
-      "name": "Корона Солвирис",
-      "rawName": "Корона Солвирис",
+      "name": "SUBPLANET FORMAT",
+      "rawName": "SUBPLANET_NAME_FORMAT",
       "planetClass": "pc_frozen",
       "size": 8,
       "entityScale": 11.0,
@@ -387,7 +407,6 @@
       "normalHasEmissive": false,
       "specularMap": "assets/planets/wp_nw_frozen_29_2k_spec_1024.webp",
       "nightLights": null,
-      "starColors": null,
       "clouds": {
         "map": "assets/clouds/wp_nw_clouds_thin_05_4k_diffuse_1024.webp",
         "normalMap": "assets/clouds/wp_nw_clouds_thin_05_4k_normal_1024.webp",
@@ -406,8 +425,8 @@
     },
     {
       "id": 1832,
-      "name": "Корона Солвирис",
-      "rawName": "Корона Солвирис",
+      "name": "SUBPLANET FORMAT",
+      "rawName": "SUBPLANET_NAME_FORMAT",
       "planetClass": "pc_frozen",
       "size": 7,
       "entityScale": 11.0,
@@ -423,7 +442,6 @@
       "normalHasEmissive": false,
       "specularMap": "assets/planets/wp_nw_frozen_20_2k_spec_1024.webp",
       "nightLights": null,
-      "starColors": null,
       "clouds": {
         "map": "assets/clouds/wp_nw_clouds_thin_04_4k_diffuse_1024.webp",
         "normalMap": "assets/clouds/wp_nw_clouds_thin_04_4k_normal_1024.webp",
@@ -442,8 +460,8 @@
     },
     {
       "id": 1833,
-      "name": "Корона Солвирис",
-      "rawName": "Корона Солвирис",
+      "name": "PLANET FORMAT",
+      "rawName": "PLANET_NAME_FORMAT",
       "planetClass": "pc_gas_giant",
       "size": 31,
       "entityScale": 14.0,
@@ -459,7 +477,6 @@
       "normalHasEmissive": false,
       "specularMap": null,
       "nightLights": null,
-      "starColors": null,
       "clouds": null,
       "atmosphere": {
         "color": "#fff0d9",
@@ -474,8 +491,8 @@
     },
     {
       "id": 1834,
-      "name": "Корона Солвирис",
-      "rawName": "Корона Солвирис",
+      "name": "SUBPLANET FORMAT",
+      "rawName": "SUBPLANET_NAME_FORMAT",
       "planetClass": "pc_frozen",
       "size": 9,
       "entityScale": 11.0,
@@ -491,7 +508,6 @@
       "normalHasEmissive": false,
       "specularMap": "assets/planets/wp_nw_frozen_16_2k_spec_1024.webp",
       "nightLights": null,
-      "starColors": null,
       "clouds": {
         "map": "assets/clouds/wp_nw_clouds_thin_01_4k_diffuse_1024.webp",
         "normalMap": "assets/clouds/wp_nw_clouds_thin_01_4k_normal_1024.webp",
@@ -510,8 +526,8 @@
     },
     {
       "id": 1835,
-      "name": "Корона Солвирис",
-      "rawName": "Корона Солвирис",
+      "name": "SUBPLANET FORMAT",
+      "rawName": "SUBPLANET_NAME_FORMAT",
       "planetClass": "pc_frozen",
       "size": 9,
       "entityScale": 11.0,
@@ -527,7 +543,6 @@
       "normalHasEmissive": false,
       "specularMap": "assets/planets/frozen_03_spec_1024.webp",
       "nightLights": null,
-      "starColors": null,
       "clouds": {
         "map": "assets/clouds/clouds_thin_diffuse_1024.webp",
         "normalMap": "assets/clouds/clouds_thin_normal_1024.webp",
@@ -546,8 +561,8 @@
     },
     {
       "id": 1836,
-      "name": "Корона Солвирис",
-      "rawName": "Корона Солвирис",
+      "name": "SUBPLANET FORMAT",
+      "rawName": "SUBPLANET_NAME_FORMAT",
       "planetClass": "pc_frozen",
       "size": 10,
       "entityScale": 11.0,
@@ -563,7 +578,6 @@
       "normalHasEmissive": false,
       "specularMap": "assets/planets/wp_nw_frozen_28_2k_spec_1024.webp",
       "nightLights": null,
-      "starColors": null,
       "clouds": {
         "map": "assets/clouds/wp_nw_clouds_thin_04_4k_diffuse_1024.webp",
         "normalMap": "assets/clouds/wp_nw_clouds_thin_04_4k_normal_1024.webp",
@@ -582,8 +596,8 @@
     },
     {
       "id": 1837,
-      "name": "Корона Солвирис",
-      "rawName": "Корона Солвирис",
+      "name": "PLANET FORMAT",
+      "rawName": "PLANET_NAME_FORMAT",
       "planetClass": "pc_gas_giant",
       "size": 27,
       "entityScale": 14.0,
@@ -599,7 +613,6 @@
       "normalHasEmissive": false,
       "specularMap": null,
       "nightLights": null,
-      "starColors": null,
       "clouds": null,
       "atmosphere": {
         "color": "#fff0d9",

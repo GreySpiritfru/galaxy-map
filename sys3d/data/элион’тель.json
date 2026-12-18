@@ -8,6 +8,7 @@
     -175.0
   ],
   "distanceToCorePercent": 0.6903,
+  "inNebula": true,
   "skybox": {
     "px": "assets/skybox/nebula_75a/px.webp",
     "nx": "assets/skybox/nebula_75a/nx.webp",
@@ -25,11 +26,20 @@
     "nz": "assets/skybox/env_ldr/nz.webp"
   },
   "lighting": {
-    "starColor": "#f0e8cc",
+    "world": "f_star",
+    "light": "f_class_star",
+    "sourceId": 88,
+    "sourceOffset": [
+      0.0,
+      2.0,
+      0.0
+    ],
+    "starColor": "#e6e6e6",
     "starIntensity": 2.5,
-    "backLightColor": "#807e73",
-    "ambientColor": "#7a9099",
-    "cubemapIntensity": 0.4
+    "backLightColor": "#808080",
+    "ambientColor": "#000000",
+    "cubemapIntensity": 0.4,
+    "colorGrade": "#ffffff"
   },
   "starMaterial": {
     "lensColor": "assets/star/lenscolor.webp",
@@ -46,16 +56,14 @@
     "stoneDiffuse": "assets/star/stone_d.webp",
     "flares": "assets/star/sun_flairs.webp",
     "surfaceFire": "assets/star/fire03_des.webp",
-    "flareWide": "assets/star/flare_wide.webp",
-    "brightColor": "#598074",
-    "hotStoneColor": "#ffed4d",
-    "coldStoneColor": "#e68c22"
+    "flareWide": "assets/star/flare_wide.webp"
   },
+  "dust": [],
   "belts": [],
   "bodies": [
     {
       "id": 88,
-      "name": "Элион’Тель",
+      "name": "Элион’Тель A",
       "rawName": "Элион’Тель",
       "planetClass": "pc_f_star",
       "size": 32,
@@ -72,15 +80,33 @@
       "normalHasEmissive": false,
       "specularMap": null,
       "nightLights": null,
+      "meshScale": 1.5,
+      "renderRadius": 14.4,
+      "starKind": "star",
       "starColors": [
-        "#ffffff",
-        "#fff0c9",
-        "#d4b47a"
+        "#a3c0cc",
+        "#8aaee6",
+        "#a1bce6"
       ],
+      "starMaterial": {
+        "atmosphereColor": "#6b7d99",
+        "coronaColor": "#6b7d99",
+        "fireColor": "#bee3ff",
+        "flareColor": "#bee3ff",
+        "lavaIntensity": [
+          1.0,
+          0.9,
+          2.0
+        ]
+      },
       "clouds": null,
-      "atmosphere": null,
+      "atmosphere": {
+        "color": "#6b7d99",
+        "intensity": 1.0,
+        "width": 0.5
+      },
       "entity": 0,
-      "entityName": null,
+      "entityName": "f_star_class_star_entity",
       "ringTexture": null
     },
     {
@@ -102,7 +128,6 @@
       "normalHasEmissive": false,
       "specularMap": null,
       "nightLights": null,
-      "starColors": null,
       "clouds": null,
       "atmosphere": {
         "color": "#86aebf",
@@ -132,7 +157,6 @@
       "normalHasEmissive": false,
       "specularMap": null,
       "nightLights": null,
-      "starColors": null,
       "clouds": null,
       "atmosphere": {
         "color": "#7c80e6",
@@ -163,8 +187,9 @@
       "normalMap": "assets/planets/wp_nw_chalk_1_normal_2048.webp",
       "normalHasEmissive": false,
       "specularMap": "assets/planets/wp_nw_chalk_1_spec_2048.webp",
-      "nightLights": null,
-      "starColors": null,
+      "nightLights": "assets/planets/night_lights_2048.webp",
+      "colonized": true,
+      "buildings": 4,
       "clouds": {
         "map": "assets/clouds/wp_nw_clouds_medium_06_4k_diffuse_2048.webp",
         "normalMap": "assets/clouds/wp_nw_clouds_medium_06_4k_normal_2048.webp",
@@ -200,7 +225,6 @@
       "normalHasEmissive": false,
       "specularMap": null,
       "nightLights": null,
-      "starColors": null,
       "clouds": null,
       "atmosphere": {
         "color": "#fff0d9",
@@ -230,7 +254,6 @@
       "normalHasEmissive": false,
       "specularMap": null,
       "nightLights": null,
-      "starColors": null,
       "clouds": null,
       "atmosphere": {
         "color": "#b2966b",
@@ -260,7 +283,6 @@
       "normalHasEmissive": false,
       "specularMap": null,
       "nightLights": null,
-      "starColors": null,
       "clouds": null,
       "atmosphere": {
         "color": "#b2966b",
@@ -285,12 +307,11 @@
       "isMoon": false,
       "moonOf": null,
       "hasRing": true,
-      "texture": "assets/planets/wp_nw_gasgiant_13_2k_2048.webp",
+      "texture": "assets/planets/wp_nw_gasgiant_14_2k_2048.webp",
       "normalMap": null,
       "normalHasEmissive": false,
       "specularMap": null,
       "nightLights": null,
-      "starColors": null,
       "clouds": null,
       "atmosphere": {
         "color": "#fff0d9",
@@ -322,7 +343,6 @@
       "normalHasEmissive": false,
       "specularMap": "assets/planets/frozen_02_spec_1024.webp",
       "nightLights": null,
-      "starColors": null,
       "clouds": {
         "map": "assets/clouds/clouds_thin_diffuse_1024.webp",
         "normalMap": "assets/clouds/clouds_thin_normal_1024.webp",
@@ -341,11 +361,11 @@
     },
     {
       "id": 97,
-      "name": "Элион’Тель",
+      "name": "Элион’Тель B",
       "rawName": "Элион’Тель",
       "planetClass": "pc_t_star",
       "size": 30,
-      "entityScale": 20.0,
+      "entityScale": 30.0,
       "orbit": 330.0,
       "x": -208.8009,
       "y": 255.5751,
@@ -353,20 +373,45 @@
       "isMoon": false,
       "moonOf": null,
       "hasRing": false,
-      "texture": null,
-      "normalMap": null,
+      "texture": "assets/planets/brown_dwarf_01_2048.webp",
+      "surfaceShader": "PdxMeshPlanetEmissive",
+      "normalMap": "assets/planets/brown_dwarf_03_normal_2048.webp",
       "normalHasEmissive": false,
-      "specularMap": null,
+      "specularMap": "assets/planets/brown_dwarf_01_spec_2048.webp",
       "nightLights": null,
+      "meshScale": 1.0,
+      "renderRadius": 13.5,
+      "starKind": "brownDwarf",
       "starColors": [
-        "#fff8dc",
-        "#ffc145",
-        "#d95b16"
+        "#e65c5c",
+        "#e645c2",
+        "#cc529b"
       ],
-      "clouds": null,
-      "atmosphere": null,
+      "starMaterial": {
+        "atmosphereColor": "#662959",
+        "coronaColor": "#662959",
+        "fireColor": "#662959",
+        "flareColor": "#662959",
+        "lavaIntensity": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "clouds": {
+        "map": "assets/clouds/brown_dwarf_01_clouds_diffuse_2048.webp",
+        "normalMap": null,
+        "shadowMap": "assets/clouds/brown_dwarf_01_clouds_shadow_diffuse_2048.webp",
+        "opacity": 0.65,
+        "speed": 0.042
+      },
+      "atmosphere": {
+        "color": "#662959",
+        "intensity": 0.7,
+        "width": 0.7
+      },
       "entity": 0,
-      "entityName": null,
+      "entityName": "t_star_class_star_entity",
       "ringTexture": null
     },
     {
@@ -390,7 +435,6 @@
       "emissiveChannel": "b",
       "specularMap": "assets/planets/wp_nw_molten_11_2k_spec_2048.webp",
       "nightLights": null,
-      "starColors": null,
       "clouds": null,
       "atmosphere": {
         "color": "#ff8b59",
@@ -422,7 +466,6 @@
       "emissiveChannel": "b",
       "specularMap": "assets/planets/wp_nw_molten_09_2k_spec_1024.webp",
       "nightLights": null,
-      "starColors": null,
       "clouds": null,
       "atmosphere": {
         "color": "#ff8b59",
@@ -452,7 +495,6 @@
       "normalHasEmissive": false,
       "specularMap": null,
       "nightLights": null,
-      "starColors": null,
       "clouds": null,
       "atmosphere": {
         "color": "#b2966b",
@@ -484,7 +526,6 @@
       "emissiveChannel": "b",
       "specularMap": "assets/planets/barren_03_spec_1024.webp",
       "nightLights": null,
-      "starColors": null,
       "clouds": null,
       "atmosphere": {
         "color": "#ffcf8c",
@@ -497,11 +538,11 @@
     },
     {
       "id": 102,
-      "name": "Элион’Тель",
+      "name": "Элион’Тель C",
       "rawName": "Элион’Тель",
       "planetClass": "pc_y_star",
       "size": 28,
-      "entityScale": 20.0,
+      "entityScale": 30.0,
       "orbit": 330.0,
       "x": 197.2542,
       "y": -264.6006,
@@ -509,20 +550,45 @@
       "isMoon": false,
       "moonOf": null,
       "hasRing": false,
-      "texture": null,
-      "normalMap": null,
+      "texture": "assets/planets/brown_dwarf_03_2048.webp",
+      "surfaceShader": "PdxMeshPlanetEmissive",
+      "normalMap": "assets/planets/brown_dwarf_03_normal_2048.webp",
       "normalHasEmissive": false,
-      "specularMap": null,
+      "specularMap": "assets/planets/brown_dwarf_01_spec_2048.webp",
       "nightLights": null,
+      "meshScale": 1.0,
+      "renderRadius": 12.6,
+      "starKind": "brownDwarf",
       "starColors": [
-        "#fff8dc",
-        "#ffc145",
-        "#d95b16"
+        "#e65c5c",
+        "#e645c2",
+        "#cc529b"
       ],
-      "clouds": null,
-      "atmosphere": null,
+      "starMaterial": {
+        "atmosphereColor": "#662959",
+        "coronaColor": "#662959",
+        "fireColor": "#662959",
+        "flareColor": "#662959",
+        "lavaIntensity": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "clouds": {
+        "map": "assets/clouds/brown_dwarf_03_clouds_diffuse_2048.webp",
+        "normalMap": null,
+        "shadowMap": "assets/clouds/brown_dwarf_03_clouds_shadow_diffuse_2048.webp",
+        "opacity": 0.65,
+        "speed": 0.042
+      },
+      "atmosphere": {
+        "color": "#662959",
+        "intensity": 0.7,
+        "width": 0.7
+      },
       "entity": 0,
-      "entityName": null,
+      "entityName": "y_star_class_star_entity",
       "ringTexture": null
     },
     {
@@ -545,7 +611,6 @@
       "normalHasEmissive": false,
       "specularMap": "assets/planets/molten_01_spec_2048.webp",
       "nightLights": null,
-      "starColors": null,
       "clouds": null,
       "atmosphere": {
         "color": "#ff8b59",
@@ -577,7 +642,6 @@
       "emissiveChannel": "b",
       "specularMap": "assets/planets/wp_nw_molten_06_2k_spec_2048.webp",
       "nightLights": null,
-      "starColors": null,
       "clouds": null,
       "atmosphere": {
         "color": "#ff8b59",
@@ -608,7 +672,6 @@
       "normalHasEmissive": false,
       "specularMap": "assets/planets/gas_giant_01_spec_2048.webp",
       "nightLights": null,
-      "starColors": null,
       "clouds": null,
       "atmosphere": {
         "color": "#b2a6b1",

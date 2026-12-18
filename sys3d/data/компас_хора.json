@@ -8,13 +8,14 @@
     -105.0
   ],
   "distanceToCorePercent": 0.2057,
+  "inNebula": false,
   "skybox": {
-    "px": "assets/skybox/2_yellow/px.webp",
-    "nx": "assets/skybox/2_yellow/nx.webp",
-    "py": "assets/skybox/2_yellow/py.webp",
-    "ny": "assets/skybox/2_yellow/ny.webp",
-    "pz": "assets/skybox/2_yellow/pz.webp",
-    "nz": "assets/skybox/2_yellow/nz.webp"
+    "px": "assets/skybox/2_red/px.webp",
+    "nx": "assets/skybox/2_red/nx.webp",
+    "py": "assets/skybox/2_red/py.webp",
+    "ny": "assets/skybox/2_red/ny.webp",
+    "pz": "assets/skybox/2_red/pz.webp",
+    "nz": "assets/skybox/2_red/nz.webp"
   },
   "envMap": {
     "px": "assets/skybox/env_ldr/px.webp",
@@ -25,11 +26,20 @@
     "nz": "assets/skybox/env_ldr/nz.webp"
   },
   "lighting": {
-    "starColor": "#f0e8cc",
+    "world": "m_giant_star",
+    "light": "m_class_star",
+    "sourceId": 2966,
+    "sourceOffset": [
+      0.0,
+      2.0,
+      0.0
+    ],
+    "starColor": "#e6e6e6",
     "starIntensity": 2.5,
-    "backLightColor": "#807e73",
-    "ambientColor": "#7a9099",
-    "cubemapIntensity": 0.4
+    "backLightColor": "#998a8a",
+    "ambientColor": "#000000",
+    "cubemapIntensity": 0.4,
+    "colorGrade": "#ffb9b9"
   },
   "starMaterial": {
     "lensColor": "assets/star/lenscolor.webp",
@@ -46,12 +56,21 @@
     "stoneDiffuse": "assets/star/stone_d.webp",
     "flares": "assets/star/sun_flairs.webp",
     "surfaceFire": "assets/star/fire03_des.webp",
-    "flareWide": "assets/star/flare_wide.webp",
-    "brightColor": "#598074",
-    "hotStoneColor": "#ffed4d",
-    "coldStoneColor": "#e68c22"
+    "flareWide": "assets/star/flare_wide.webp"
   },
-  "belts": [],
+  "dust": [],
+  "belts": [
+    {
+      "radius": 40.0,
+      "width": 18,
+      "type": "rocky_asteroid_belt"
+    },
+    {
+      "radius": 110.0,
+      "width": 18,
+      "type": "icy_asteroid_belt"
+    }
+  ],
   "bodies": [
     {
       "id": 2966,
@@ -59,7 +78,7 @@
       "rawName": "NAME_Chors_Compass",
       "planetClass": "pc_m_giant_star",
       "size": 36,
-      "entityScale": 20.0,
+      "entityScale": 30.0,
       "orbit": 0.0,
       "x": -0.0,
       "y": 0.0,
@@ -72,21 +91,39 @@
       "normalHasEmissive": false,
       "specularMap": null,
       "nightLights": null,
+      "meshScale": 1.0,
+      "renderRadius": 16.2,
+      "starKind": "star",
       "starColors": [
-        "#fff8dc",
-        "#ffc145",
-        "#d95b16"
+        "#ff4d00",
+        "#ff0000",
+        "#ff0000"
       ],
+      "starMaterial": {
+        "atmosphereColor": "#99180f",
+        "coronaColor": "#99180f",
+        "fireColor": "#ff4632",
+        "flareColor": "#ff4b00",
+        "lavaIntensity": [
+          1.0,
+          0.0,
+          0.5
+        ]
+      },
       "clouds": null,
-      "atmosphere": null,
+      "atmosphere": {
+        "color": "#99180f",
+        "intensity": 0.1,
+        "width": 1.0
+      },
       "entity": 0,
-      "entityName": null,
+      "entityName": "m_giant_star_class_star_entity",
       "ringTexture": null
     },
     {
       "id": 2967,
-      "name": "Компас Хора",
-      "rawName": "NAME_Chors_Compass",
+      "name": "PLANET FORMAT",
+      "rawName": "PLANET_NAME_FORMAT",
       "planetClass": "pc_barren",
       "size": 17,
       "entityScale": 11.0,
@@ -102,7 +139,6 @@
       "normalHasEmissive": false,
       "specularMap": null,
       "nightLights": null,
-      "starColors": null,
       "clouds": null,
       "atmosphere": {
         "color": "#b2966b",
@@ -115,8 +151,8 @@
     },
     {
       "id": 2968,
-      "name": "Компас Хора",
-      "rawName": "NAME_Chors_Compass",
+      "name": "PLANET FORMAT",
+      "rawName": "PLANET_NAME_FORMAT",
       "planetClass": "pc_barren",
       "size": 10,
       "entityScale": 11.0,
@@ -132,7 +168,6 @@
       "normalHasEmissive": false,
       "specularMap": "assets/planets/barren_01_spec_2048.webp",
       "nightLights": null,
-      "starColors": null,
       "clouds": null,
       "atmosphere": {
         "color": "#b2966b",
@@ -145,8 +180,8 @@
     },
     {
       "id": 2969,
-      "name": "Компас Хора",
-      "rawName": "NAME_Chors_Compass",
+      "name": "PLANET FORMAT",
+      "rawName": "PLANET_NAME_FORMAT",
       "planetClass": "pc_frozen",
       "size": 16,
       "entityScale": 11.0,
@@ -162,7 +197,6 @@
       "normalHasEmissive": false,
       "specularMap": "assets/planets/wp_nw_frozen_05_2k_spec_2048.webp",
       "nightLights": null,
-      "starColors": null,
       "clouds": {
         "map": "assets/clouds/wp_nw_clouds_medium_09_4k_diffuse_2048.webp",
         "normalMap": "assets/clouds/wp_nw_clouds_medium_09_4k_normal_2048.webp",
@@ -181,8 +215,8 @@
     },
     {
       "id": 2970,
-      "name": "Компас Хора",
-      "rawName": "NAME_Chors_Compass",
+      "name": "PLANET FORMAT",
+      "rawName": "PLANET_NAME_FORMAT",
       "planetClass": "pc_barren",
       "size": 20,
       "entityScale": 11.0,
@@ -198,7 +232,6 @@
       "normalHasEmissive": false,
       "specularMap": null,
       "nightLights": null,
-      "starColors": null,
       "clouds": null,
       "atmosphere": {
         "color": "#b2966b",

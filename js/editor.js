@@ -18,10 +18,10 @@
    он НЕ является (адрес можно переписать руками): право на правку проверяет
    бот при получении данных, по своей таблице привязок на сервере.
    ============================================================ */
-import { modalContent, escapeHtml, openIframeModal, openModal } from './modal.js?v=282';
-import { whenRegistryReady } from './open-record.js?v=282';
-import { mirrorOf } from './reader.js?v=282';
-import { captureWikiGasConfig, openMapArticle, openMapSheet, packWikiRequest } from './wiki-editor-entry.js?v=282';
+import { modalContent, escapeHtml, openIframeModal, openModal } from './modal.js?v=283';
+import { whenRegistryReady } from './open-record.js?v=283';
+import { mirrorOf } from './reader.js?v=283';
+import { captureWikiGasConfig, openMapArticle, openMapSheet, packWikiRequest } from './wiki-editor-entry.js?v=283';
 
 const params = new URLSearchParams(location.search);
 const EDIT_MODE = params.get('edit') === '1';

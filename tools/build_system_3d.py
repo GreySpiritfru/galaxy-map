@@ -10,6 +10,7 @@
 
 import argparse
 import colorsys
+from collections import Counter
 import io
 import json
 import math
@@ -85,17 +86,6 @@ SOL_DWARF_SURFACES = {
     ),
 }
 
-STAR_CLASS_HEX = {
-    "pc_g_star": ["#fff8dc", "#ffc145", "#d95b16"],
-    "pc_g_giant_star": ["#fff8dc", "#ffc145", "#d95b16"],
-    "pc_a_star": ["#ffffff", "#a8d4ff", "#4f88d6"],
-    "pc_b_star": ["#f2f7ff", "#87bfff", "#396ac2"],
-    "pc_f_star": ["#ffffff", "#fff0c9", "#d4b47a"],
-    "pc_k_star": ["#ffe0b2", "#ff8d36", "#a8360b"],
-    "pc_m_star": ["#ffb085", "#e84a27", "#7d1709"],
-    "pc_black_hole": ["#141020", "#5b3299", "#05040a"],
-}
-
 SYSTEM_ALIASES = {
     "солнце": ("sol", ["Солнце", "NAME_Sol"]),
     "денеб": ("денеб", ["Денеб", "NAME_Deneb"]),
@@ -166,45 +156,24 @@ def skybox_location(gs: str, sid: str, gx: float, gy: float) -> tuple[float, boo
     return min(1.0, math.hypot(gx, gy) / float(radius[1])), in_nebula
 
 
-def pick_skybox_dds(mod_dir: Path, game_dir: Path, star_class: str, dist_pct: float, in_nebula: bool) -> str:
-    """Подбирает относительный путь текстуры скайбокса из worldgfx."""
-    wg_map = {
-        "sc_g": "star_g_class.txt",
-        "sc_g_giant": "star_g_class.txt",
-        "sc_a": "star_a_class.txt",
-        "sc_b": "star_b_class.txt",
-        "sc_f": "star_f_class.txt",
-        "sc_k": "star_k_class.txt",
-        "sc_m": "star_m_class.txt",
-        "sc_black_hole": "star_black_hole.txt",
-    }
-    fname = wg_map.get(star_class, "star_g_class.txt")
-    wg_file = find_asset(mod_dir, game_dir, f"gfx/worldgfx/{fname}")
-    if wg_file:
-        txt = wg_file.read_text(encoding="utf-8", errors="replace")
-        for line in txt.splitlines():
-            line = line.split("#", 1)[0].strip()
-            if not line.startswith("galaxy_background"):
-                continue
-            m_tex = re.search(r'texture\s*=\s*"([^"]+)"', line)
-            if not m_tex:
-                continue
-            if "has_star_flag" in line:
-                continue
-            if "is_inside_nebula = yes" in line and not in_nebula:
-                continue
-            m_dist = re.search(r"distance_to_core_percent\s*<\s*([\d.]+)", line)
-            if m_dist:
-                if dist_pct < float(m_dist.group(1)):
-                    return m_tex.group(1)
-            elif "always = yes" in line or "trigger" not in line or ("is_inside_nebula = yes" in line and in_nebula):
-                return m_tex.group(1)
-    return "gfx/map/5_yellow.dds"
-
-
-def hsv_to_hex(h: float, s: float, v: float) -> str:
-    r, g, b = colorsys.hsv_to_rgb(h, s, v)
-    return f"#{int(round(r * 255)):02x}{int(round(g * 255)):02x}{int(round(b * 255)):02x}"
+def pick_skybox_dds(world, dist_pct, in_nebula, flags):
+    """Первое подходящее galaxy_background того же worldgfx, что и в игре."""
+    for _, entry in blocks(world, "galaxy_background"):
+        flag = field(entry, "has_star_flag")
+        nebula = field(entry, "is_inside_nebula")
+        limit = re.search(r"distance_to_core_percent\s*<\s*([\d.]+)", entry)
+        if flag and flag not in flags:
+            continue
+        if nebula and (nebula == "yes") != in_nebula:
+            continue
+        if limit and dist_pct >= float(limit[1]):
+            continue
+        if field(entry, "always") == "no":
+            continue
+        texture = field(entry, "texture")
+        if texture:
+            return texture
+    raise ValueError("В worldgfx не найден подходящий galaxy_background")
 
 
 def export_cubemap_webp(dds_path: Path, out_dir: Path, size: int = 1024, quality: int = 86, rebuild: bool = False) -> dict[str, str]:
@@ -379,9 +348,11 @@ def export_ring_asset(mod_dir: Path, game_dir: Path, rings_dir: Path, ring_tag: 
 
 def blocks(source, key):
     """Именованные секции Clausewitz, включая вложенные state / event."""
-    for match in re.finditer(rf'(?m)^\s*({key})\s*=\s*\{{', source):
+    for match in re.finditer(rf'(?<![\w@.-])({key})\s*=\s*\{{', source):
         depth = 1
-        for brace in re.compile(r'[{}]').finditer(source, match.end()):
+        for brace in re.compile(r'"(?:\\.|[^"\\])*"|[{}]').finditer(source, match.end()):
+            if brace[0][0] == '"':
+                continue
             depth += 1 if brace[0] == '{' else -1
             if not depth:
                 yield match[1], source[match.end():brace.start()]
@@ -389,21 +360,58 @@ def blocks(source, key):
 
 
 def field(source, key, default=""):
-    match = re.search(rf'\b{key}\s*=\s*"?([^"\s{{}}]+)', source)
-    return match[1] if match else default
+    match = re.search(rf'(?<![\w@.-]){key}\s*=\s*(?:"([^"]+)"|([^"\s{{}},]+))', source)
+    return (match[1] or match[2]) if match else default
 
 
-def atmosphere_from(source):
-    match = re.search(r'atmosphere_color\s*=\s*(hsv)?\s*\{\s*([\d.]+)\s+([\d.]+)\s+([\d.]+)', source)
+def section(source, key):
+    return next((body for _, body in blocks(source, key)), "")
+
+
+def game_files(game, mod, folder, pattern):
+    """Обходит эффективные файлы в порядке ваниль → модпак."""
+    for base in (game, mod):
+        for path in sorted((base / folder).rglob(pattern)):
+            if base == mod or not (mod / path.relative_to(game)).is_file():
+                yield path
+
+
+def game_text(path):
+    return re.sub(r'#.*', '', path.read_text("utf-8-sig", errors="replace"))
+
+
+def scalar(source, key, default=0.0, variables=None):
+    match = re.search(rf'(?<![\w@.-]){key}\s*=\s*\{{?\s*(@\w+|[-+]?(?:\d*\.\d+|\d+))', source)
+    if not match:
+        return default
+    value = match[1]
+    return (variables or {}).get(value, default) if value.startswith("@") else float(value)
+
+
+def local_variables(source):
+    return {match[1]: float(match[2]) for match in re.finditer(r'(?m)^\s*(@\w+)\s*=\s*(-?[\d.]+)', source)}
+
+
+def color_triplet(source, key):
+    match = re.search(rf'\b{key}\s*=\s*(hsv)?\s*\{{\s*([\d.]+)\s+([\d.]+)\s+([\d.]+)', source)
     if not match:
         return None
     rgb = tuple(map(float, match.groups()[1:]))
-    if match[1]:
-        rgb = colorsys.hsv_to_rgb(*rgb)
+    return colorsys.hsv_to_rgb(*rgb) if match[1] else rgb
+
+
+def rgb_hex(rgb):
+    return "#" + "".join(f"{round(min(1, max(0, c)) * 255):02x}" for c in rgb)
+
+
+def atmosphere_from(source):
+    rgb = color_triplet(source, "atmosphere_color")
+    if rgb is None:
+        return None
     # В сейве встречаются значения RGB > 1, сохраняем яркость в intensity.
     gain = max(1.0, *rgb)
     return {
-        "color": "#" + "".join(f"{round(c / gain * 255):02x}" for c in rgb),
+        "color": rgb_hex(c / gain for c in rgb),
         "intensity": round(gain * float(field(source, "atmosphere_intensity", "1")), 5),
         "width": float(field(source, "atmosphere_width", "0.5")),
     }
@@ -413,23 +421,24 @@ class PlanetAssets:
     """Индекс моделей и карт материалов. Одноимённые файлы модпака замещают игровые."""
 
     def __init__(self, mod, game):
-        self.classes, self.entities, self.textures = {}, {}, {}
-        for base in (game, mod):
-            for path in sorted((base / "common/planet_classes").glob("*.txt")):
-                if base == game and (mod / path.relative_to(game)).is_file():
-                    continue
-                source = re.sub(r'#.*', '', path.read_text("utf-8-sig", errors="replace"))
-                for cls, body in blocks(source, r"pc_\w+"):
-                    self.classes[cls] = (field(body, "entity"), atmosphere_from(body))
-            planets = base / "gfx/models/planets"
-            for path in sorted(planets.rglob("*.dds")):
-                self.textures[path.name.lower()] = path
-            for path in sorted(planets.rglob("*.asset")):
-                if base == game and (mod / path.relative_to(game)).is_file():
-                    continue
-                source = re.sub(r'#.*', '', path.read_text("utf-8-sig", errors="replace"))
-                for _, body in blocks(source, "entity"):
-                    self.entities[field(body, "name")] = body
+        self.classes, self.entities, self.textures, self.mesh_scales = {}, {}, {}, {}
+        self.variables = {}
+        for path in game_files(game, mod, "common/scripted_variables", "*.txt"):
+            self.variables.update(local_variables(game_text(path)))
+        for path in game_files(game, mod, "common/planet_classes", "*.txt"):
+            source = game_text(path)
+            for cls, body in blocks(source, r"pc_\w+"):
+                self.classes[cls] = body
+        for path in game_files(game, mod, "gfx/models/planets", "*.dds"):
+            self.textures[path.name.lower()] = path
+        for path in game_files(game, mod, "gfx/models/planets", "*.asset"):
+            source = game_text(path)
+            variables = self.variables | local_variables(source)
+            for _, entity in blocks(source, "entity"):
+                name = field(entity, "name")
+                if name:
+                    self.entities[name] = entity
+                    self.mesh_scales[name] = scalar(entity, "scale", 1.0, variables)
 
     def texture(self, name):
         if not name or name in ("nospec.dds", "nonormal.dds", "nodiffuse.dds"):
@@ -439,15 +448,21 @@ class PlanetAssets:
             print(f"[WARN] Нет текстуры {name}")
         return path
 
+    def entity(self, b):
+        planet_def = self.classes.get(b["planetClass"], "")
+        prefix = field(planet_def, "entity")
+        # Звёздные классы обычно задают полное имя, планетные — префикс.
+        fallback = prefix if prefix.endswith("_entity") else f"{prefix}_entity"
+        variant = f'{prefix}_{b["entity"] + 1:02d}_entity'
+        name = b["entityName"] or (variant if variant in self.entities else fallback)
+        return name, self.entities.get(name, "")
+
     def resolve(self, b):
-        prefix, atmosphere = self.classes.get(b["planetClass"], ("", None))
+        planet_def = self.classes.get(b["planetClass"], "")
+        atmosphere = atmosphere_from(planet_def)
         # entity_name переопределяет случайный индекс. В сейве pc_frozen 0..29,
         # а в .asset — frozen_planet_01_entity .. frozen_planet_30_entity.
-        name = b["entityName"] or f'{prefix}_{b["entity"] + 1:02d}_entity'
-        body = self.entities.get(name, "")
-        if not body and not b["entityName"]:
-            name = f"{prefix}_entity"
-            body = self.entities.get(name, "")
+        name, body = self.entity(b)
         b["entityName"] = name if body else b["entityName"]
         b["atmosphere"] = b["atmosphere"] or atmosphere
         # Уран — повёрнутый контейнер с вложенной сферой.
@@ -485,8 +500,211 @@ class PlanetAssets:
         cloud_maps = (self.texture(field(clouds, "texture_diffuse")),
                       self.texture(field(clouds, "texture_normal")),
                       self.texture(field(shadow, "texture_diffuse")))
-        night = self.texture("night_lights.dds") if name == "continental_planet_earth_entity" else None
+        night = self.texture("night_lights.dds") if b["colonized"] else None
         return diffuse.stem.lower().removesuffix("_diffuse"), diffuse, normal, spec, night, cloud_maps
+
+
+class SystemAssets:
+    def __init__(self, mod, game, assets_dir, rebuild):
+        self.mod, self.game, self.dest, self.rebuild = mod, game, assets_dir, rebuild
+        self.worlds, self.classes, self.lights, self.particles = {}, {}, {}, {}
+        self.ambient_objects, self.effects, self.particle_types = {}, {}, {}
+        self.dust_cache, self.color_grades = {}, {}
+        for path in game_files(game, mod, "common/star_classes", "*.txt"):
+            self.classes.update(blocks(game_text(path), r"sc_\w+"))
+        for path in game_files(game, mod, "gfx/worldgfx", "*.txt"):
+            source = game_text(path)
+            self.worlds[field(source, "world")] = source
+        for path in game_files(game, mod, "gfx/lights", "*.asset"):
+            for _, light in blocks(game_text(path), "light"):
+                self.lights[field(light, "name")] = light
+        for path in game_files(game, mod, "common/ambient_objects", "*.txt"):
+            for _, entry in blocks(game_text(path), "ambient_object"):
+                self.ambient_objects[field(entry, "name")] = field(entry, "entity")
+        for path in game_files(game, mod, "gfx/models/effects", "*.asset"):
+            source = game_text(path)
+            scale_vars = local_variables(source)
+            for _, entry in blocks(source, "entity"):
+                self.effects[field(entry, "name")] = (field(entry, "particle"), scalar(entry, "scale", 1, scale_vars))
+        for path in game_files(game, mod, "gfx/particles", "*.gfx"):
+            for _, entry in blocks(game_text(path), "pdxparticle"):
+                self.particle_types[field(entry, "name")] = field(entry, "type")
+        for path in game_files(game, mod, "gfx/particles", "*.asset"):
+            for _, entry in blocks(game_text(path), "particle"):
+                self.particles[field(entry, "name")] = entry
+
+    def asset(self, path):
+        return find_asset(self.mod, self.game, path) if path else None
+
+    def texture(self, path, folder, w, h, rgba=False, name=None):
+        src = self.asset(path)
+        if not src:
+            return None
+        return convert_dds_webp(src, self.dest / folder / f"{name or src.stem.lower()}.webp",
+                                w, h, rgba=rgba, quality=88, check_equirect=False, rebuild=self.rebuild)
+
+    def cube(self, path, folder, size, name=None):
+        src = self.asset(path)
+        if src:
+            return export_cubemap_webp(src, self.dest / folder / (name or src.stem.lower()),
+                                       size=size, quality=84, rebuild=self.rebuild)
+        return None
+
+    def world_for(self, star_class, stars):
+        definition = self.classes.get(star_class, "")
+        world = field(definition, "class")
+        if world not in self.worlds:
+            world = stars[0]["planetClass"].removeprefix("pc_")
+        if world not in self.worlds:
+            raise ValueError(f"Нет worldgfx для {star_class} ({world})")
+        return world, self.worlds[world]
+
+    def lighting(self, world_key, world, stars):
+        light_name = field(world, "system_light", "system_light")
+        light = self.lights.get(light_name, "")
+        color = section(light, "color")
+        primary = max(stars, key=lambda b: (b["planetClass"] == f"pc_{world_key}", b["size"]))
+        position = section(light, "position")
+        grade = field(world, "color_lut")
+        if grade not in self.color_grades:
+            grade_src = self.asset(grade)
+            tint = "#ffffff"
+            if grade_src:
+                # Срез нейтрального полутона LUT из restorescene.shader. Нормируем
+                # по ярчайшему каналу, чтобы не изменять экспозицию всей сцены.
+                with Image.open(grade_src) as image:
+                    n = image.height
+                    if image.width == n * n:
+                        mid = n // 2
+                        rgb = image.convert("RGB").getpixel((mid * (n + 1), mid))
+                        tint = rgb_hex(c / max(1, *rgb) for c in rgb)
+            self.color_grades[grade] = tint
+        return {
+            "world": world_key,
+            "light": light_name,
+            "sourceId": primary["id"],
+            "sourceOffset": [scalar(position, k) for k in ("x", "y", "z")],
+            "starColor": rgb_hex(scalar(color, k, 1) for k in "rgb"),
+            "starIntensity": scalar(light, "intensity", 1),
+            "backLightColor": rgb_hex(color_triplet(world, "system_back_light_diffuse") or (0, 0, 0)),
+            "ambientColor": rgb_hex(color_triplet(world, "ambient") or (0, 0, 0)),
+            "cubemapIntensity": scalar(world, "cubemap_intensity"),
+            "colorGrade": self.color_grades[grade],
+        }
+
+    def particle(self, name):
+        return self.particles.get(self.particle_types.get(name, name), "")
+
+    def star(self, body, planets, solar):
+        planet_class = body["planetClass"]
+        world_key = planet_class.removeprefix("pc_")
+        world = self.worlds.get(world_key, "")
+        name, entity = planets.entity(body)
+        body["entityName"] = name
+        planet_def = planets.classes[planet_class]
+        scale = scalar(planet_def, "entity_scale", 20, planets.variables)
+        mesh_scale = planets.mesh_scales.get(name, 1.0)
+        rgb = atmosphere_from(planet_def) or {"color": "#e6e9ff", "intensity": 1.0}
+        body["atmosphere"] = body["atmosphere"] or rgb
+        particle_name = field(entity, "particle")
+        particle = self.particle(particle_name)
+        layers = {field(s, "name").lower(): s for _, s in blocks(particle, "subsystem")}
+        surface = layers.get("surface_fire", "")
+        flares = layers.get("solar_flares", surface)
+        fire_rgb = self.particle_rgb(section(surface, "color")) if surface else rgb["color"]
+        flare_rgb = self.particle_rgb(section(flares, "color")) if flares else fire_rgb
+        colors = [rgb_hex(value) if (value := color_triplet(world, f"lava_{layer}_color")) is not None
+                  else rgb["color"] for layer in ("bright", "hot_stone", "cold_stone")]
+        material = {
+            "atmosphereColor": rgb["color"],
+            "coronaColor": rgb["color"],
+            "fireColor": fire_rgb,
+            "flareColor": flare_rgb,
+            "lavaIntensity": [scalar(world, f"lava_{layer}_intensity", 1.0)
+                              for layer in ("bright", "hot_stone", "cold_stone")],
+        }
+        kind = "star"
+        if "black_hole" in world_key:
+            kind = "blackHole"
+            smoke = layers.get("dust_smoke", "")
+            material["coronaColor"] = self.particle_rgb(section(smoke, "color")) if smoke else rgb["color"]
+            material["diskTexture"] = self.texture(field(section(smoke, "texture"), "file"), "star", 256, 256)
+        elif world_key in ("t_star", "y_star", "l_star"):
+            kind = "brownDwarf"
+        else:
+            for key, source_key, standard in (
+                ("lavaNoise", "tex_lava_noise", "lava_noise"),
+                ("lavaDiffuse", "tex_lava_diffuse", "lava_d"),
+                ("stoneDiffuse", "tex_stone_diffuse", "stone_d"),
+            ):
+                path = field(world, source_key)
+                if path and Path(path).stem != standard:
+                    material[key] = (self.cube(path, "star", 256) if key == "lavaNoise"
+                                     else self.texture(path, "star", 512, 512))
+        if solar:
+            # Параметры уже проверенного стенда Солнца, включая его ореол и всполохи.
+            material.update(atmosphereColor="#d88c38", coronaColor="#ffc458", flareColor="#ffaa38")
+        # Класс и масштаб меша из игры, размер конкретной звезды из сейва.
+        # Коэффициент переводит размер базового меша в единицы сцены карты.
+        radius = 0.39 * body["size"] * (scale / 20) * (mesh_scale / 1.3)
+        return {"entityScale": scale, "meshScale": mesh_scale, "renderRadius": round(radius, 5),
+                "starKind": kind, "starColors": colors, "starMaterial": material}
+
+    @staticmethod
+    def particle_rgb(source):
+        return rgb_hex(scalar(source, axis, 255) / 255 for axis in "xyz")
+
+    def dust_layers(self, entity):
+        if entity not in self.dust_cache:
+            particle_name, scale = self.effects.get(entity, ("", 1))
+            layers = []
+            for _, sub in blocks(self.particle(particle_name), "subsystem"):
+                tex = section(sub, "texture")
+                if field(tex, "shader") != "ParticleAlphaBlend":
+                    continue
+                size = scalar(sub, "size") * scale
+                rgba = section(sub, "color")
+                alpha = scalar(rgba, "alpha", 255) / 255
+                texture = self.texture(field(tex, "file"), "dust", 512, 512, rgba=True)
+                if texture and size > 0 and alpha > 0:
+                    layers.append({"texture": texture, "color": self.particle_rgb(rgba),
+                                   "size": round(size * 0.56, 4), "density": round(alpha * 0.52, 4)})
+            self.dust_cache[entity] = layers
+        return self.dust_cache[entity]
+
+    def dust(self, system, ambient, world):
+        dust = []
+        for key in section(system, "ambient_object").split():
+            entry = ambient.get(key, "")
+            name = field(entry, "data")
+            entity = self.ambient_objects.get(name, "")
+            layers = self.dust_layers(entity)
+            if layers:
+                x, y = coords(entry)
+                dust.append({"kind": name, "x": x, "y": y, "layers": layers})
+        center = field(world, "center_entity")
+        if layers := self.dust_layers(center):
+            dust.append({"kind": center, "x": 0, "y": 0, "layers": layers})
+        return dust
+
+
+def save_records(source, depth):
+    tab = "\t" * depth
+    return dict(re.findall(rf"(?ms)^{tab}(\d+)=\n{tab}\{{\n(.*?)\n{tab}\}}", source))
+
+
+def coords(source):
+    coord = section(source, "coordinate")
+    return round(-scalar(coord, "x"), 5), round(scalar(coord, "y"), 5)
+
+
+class SaveSnapshot:
+    def __init__(self, save_path):
+        with zipfile.ZipFile(save_path) as zf:
+            self.gs = zf.read("gamestate").decode("utf-8", errors="replace")
+        self.systems = save_records(extract_block(self.gs, r"^galactic_object=\s*\{"), 1)
+        self.planets = save_records(extract_block(self.gs, r"^planets=\s*\{\s*\n\tplanet=\s*\{"), 2)
+        self.ambient = save_records(extract_block(self.gs, r"^ambient_object=\s*\{"), 1)
 
 
 def export_clouds(sources, dest, width, rebuild):
@@ -507,54 +725,33 @@ def export_clouds(sources, dest, width, rebuild):
     return result
 
 
-def build_system(slug_ru: str, save_path: Path, mod_dir: Path, game_dir: Path, rebuild: bool = False) -> Path:
+def build_system(slug_ru: str, save_path: Path, mod_dir: Path, game_dir: Path, rebuild: bool = False,
+                 *, snapshot=None, catalog=None, visuals=None) -> Path:
     out_slug, name_candidates = system_names(slug_ru)
     sys3d_dir = ROOT / "sys3d"
     assets_dir = sys3d_dir / "assets"
 
-    with zipfile.ZipFile(save_path) as zf:
-        gs = zf.read("gamestate").decode("utf-8", errors="replace")
-
-    go_text = extract_block(gs, r"^galactic_object=\s*\{")
-    sys_blocks = re.findall(r"(?m)^\t(\d+)=\n\t\{\n(.*?)\n\t\}", go_text, re.S)
+    snapshot = snapshot or SaveSnapshot(save_path)
+    catalog = catalog or PlanetAssets(mod_dir, game_dir)
+    visuals = visuals or SystemAssets(mod_dir, game_dir, assets_dir, rebuild)
 
     target_sid, target_body, sys_name = None, None, None
-    for sid, body in sys_blocks:
-        m_key = re.search(r'name=\s*\{[^}]*key="([^"]+)"', body, re.S)
-        if not m_key:
-            continue
-        k = m_key.group(1)
-        if k in name_candidates or k.lower() in [c.lower() for c in name_candidates]:
+    candidates = {name.casefold() for name in name_candidates}
+    for sid, body in snapshot.systems.items():
+        k = field(section(body, "name"), "key")
+        if k.casefold() in candidates:
             target_sid, target_body, sys_name = sid, body, k
             break
 
     if not target_body:
         raise RuntimeError(f"Система {slug_ru} не найдена в {save_path}")
 
-    m_coord = re.search(r"coordinate=\s*\{\s*x=([-\d.]+)\s+y=([-\d.]+)", target_body, re.S)
-    gx, gy = float(m_coord.group(1)), float(m_coord.group(2))
-    dist_pct, in_nebula = skybox_location(gs, target_sid, gx, gy)
-    star_cls_m = re.search(r'star_class="([^"]+)"', target_body)
-    star_class = star_cls_m.group(1) if star_cls_m else "pc_g_star"
-    pids = re.findall(r"\t\tplanet=(\d+)", target_body)
-
-    catalog = PlanetAssets(mod_dir, game_dir)
-
-    # Скайбокс (модпак в приоритете)
-    sky_rel = pick_skybox_dds(mod_dir, game_dir, star_class, dist_pct, in_nebula)
-    sky_src = find_asset(mod_dir, game_dir, sky_rel)
-    if not sky_src:
-        raise RuntimeError(f"Не найден skybox {sky_rel}")
-    sky_name = sky_src.stem.lower()
-    sky_faces = export_cubemap_webp(sky_src, assets_dir / "skybox" / sky_name, size=2048, quality=84, rebuild=rebuild)
-
-    # Environment IBL cubemap из star_g_class.txt (cubemap_filtered_ldr.dds)
-    env_src = find_asset(
-        mod_dir,
-        game_dir,
-        ["gfx/worldgfx/cubemap_filtered_ldr.dds", "gfx/worldgfx/cubemap_filtered_ldr_yellow.dds"],
-    )
-    env_faces = export_cubemap_webp(env_src, assets_dir / "skybox/env_ldr", size=256, quality=85, rebuild=rebuild) if env_src else None
+    galaxy_coord = section(target_body, "coordinate")
+    gx, gy = scalar(galaxy_coord, "x"), scalar(galaxy_coord, "y")
+    dist_pct, in_nebula = skybox_location(snapshot.gs, target_sid, gx, gy)
+    star_class = field(target_body, "star_class")
+    pids = re.findall(r"(?m)^\t\tplanet=(\d+)", target_body)
+    colonies = set(section(target_body, "colonies").split())
 
     # Текстуры и цвета звезды из Stellaris (star_g_class.txt + PixelPdxMeshStar)
     lava_noise_src = find_asset(mod_dir, game_dir, "gfx/worldgfx/lava_noise.dds")
@@ -603,28 +800,22 @@ def build_system(slug_ru: str, save_path: Path, mod_dir: Path, game_dir: Path, r
         "flares": flares_rel,
         "surfaceFire": fire_rel,
         "flareWide": flare_wide_rel,
-        "brightColor": hsv_to_hex(0.45, 0.30, 0.50),
-        "hotStoneColor": hsv_to_hex(0.15, 0.70, 1.00),
-        "coldStoneColor": hsv_to_hex(0.09, 0.85, 0.90),
     }
 
     # Парсим планеты системы
-    pl_text = extract_block(gs, r"^planets=\s*\{\s*\n\tplanet=\s*\{")
     raw_bodies = []
     name_keys = set()
     for pid in pids:
-        m = re.search(rf"(?m)^\t\t{pid}=\n\t\t\{{\n(.*?)\n\t\t\}}", pl_text, re.S)
-        if not m:
-            continue
-        pb = m.group(1)
-        nm_m = re.search(r'name=\s*\{[^}]*key="([^"]+)"', pb, re.S)
-        raw_name = nm_m.group(1) if nm_m else f"Body {pid}"
+        pb = snapshot.planets[pid]
+        name_block = section(pb, "name")
+        raw_name = field(name_block, "key", f"Body {pid}")
+        member = re.fullmatch(r"STAR_NAME_(\d+)_OF_\d+", raw_name)
+        if member:
+            raw_name = field(section(name_block, "value"), "key", raw_name)
         if raw_name.startswith("NAME_"):
             name_keys.add(raw_name)
-        pc_m = re.search(r'planet_class="([^"]+)"', pb)
-        pclass = pc_m.group(1) if pc_m else "pc_barren"
-        co_m = re.search(r"coordinate=\s*\{\s*x=([-\d.]+)\s+y=([-\d.]+)", pb, re.S)
-        sx, sy = (float(co_m.group(1)), float(co_m.group(2))) if co_m else (0.0, 0.0)
+        pclass = field(pb, "planet_class", "pc_barren")
+        x, y = coords(pb)
         sz_m = re.search(r"planet_size=(\d+)", pb)
         orb_m = re.search(r"orbit=([\d.]+)", pb)
         moon_of_m = re.search(r"moon_of=(\d+)", pb)
@@ -633,41 +824,59 @@ def build_system(slug_ru: str, save_path: Path, mod_dir: Path, game_dir: Path, r
         raw_bodies.append({
             "id": int(pid),
             "rawName": raw_name,
+            "starMember": int(member[1]) if member else None,
             "planetClass": pclass,
             "entity": int(field(pb, "entity", "0")),
             "entityName": field(pb, "entity_name") or None,
             "atmosphere": atmosphere_from(pb),
-            "x": round(-sx, 5),
-            "y": round(sy, 5),
+            "x": x,
+            "y": y,
             "size": int(sz_m.group(1)) if sz_m else 10,
             "orbit": float(orb_m.group(1)) if orb_m else 0.0,
-            "isStar": pclass.endswith("_star") or pclass == "pc_black_hole",
+            "isStar": field(catalog.classes.get(pclass, ""), "star") == "yes",
             "isMoon": "is_moon=yes" in pb,
             "moonOf": int(moon_of_m.group(1)) if moon_of_m else None,
             "hasRing": ("has_ring=yes" in pb) or bool(ring_tag),
             "ringTag": ring_tag,
+            "colonized": pid in colonies,
+            "buildings": len(section(pb, "buildings_cache").split()),
         })
 
+    stars = [b for b in raw_bodies if b["isStar"]]
+    duplicates = Counter(b["rawName"] for b in stars)
+    star_index = {b["id"]: i for i, b in enumerate(stars, 1)}
+    world_key, world = visuals.world_for(star_class, stars)
+    flags = set(re.findall(r"(?m)^\s*(\w+)\s*=", section(target_body, "flags")))
+    sky_rel = pick_skybox_dds(world, dist_pct, in_nebula, flags)
+    sky_faces = visuals.cube(sky_rel, "skybox", 2048)
+    if not sky_faces:
+        raise FileNotFoundError(f"Нет текстуры скайбокса {sky_rel}")
+    env_rel = field(world, "environment_map")
+    env_name = "env_ldr" if Path(env_rel).stem == "cubemap_filtered_ldr" else None
+    env_faces = visuals.cube(env_rel, "skybox", 256, env_name)
+    lighting = visuals.lighting(world_key, world, stars)
     ru_loc = load_ru_localisation(game_dir, mod_dir, name_keys)
 
     bodies = []
-    asteroid_orbits = set()
     for b in raw_bodies:
         rn = b["rawName"]
         pclass = b["planetClass"]
         display_name = ru_loc.get(rn) or FALLBACK_NAMES_RU.get(rn) or rn.replace("NAME_", "").replace("_", " ")
+        member = b["starMember"] or (star_index[b["id"]] if b["isStar"] and duplicates[rn] > 1 else None)
+        if member and len(stars) > 1:
+            display_name += f" {chr(ord('A') + member - 1)}"
         dwarf_surface = SOL_DWARF_SURFACES.get(rn) if out_slug == "sol" else None
         is_asteroid = "asteroid" in pclass
 
         clouds = None
-        if b["isStar"]:
-            entity_scale = 20.0
+        star = visuals.star(b, catalog, out_slug == "sol") if b["isStar"] else {}
+        if b["isStar"] and star["starKind"] != "brownDwarf":
             tex_rel = None
             normal_rel = None
             spec_rel = None
             night_rel = None
             normal_emissive = False
-            star_colors = STAR_CLASS_HEX.get(pclass, STAR_CLASS_HEX["pc_g_star"])
+            entity_scale = star["entityScale"]
         else:
             if pclass == "pc_gas_giant":
                 entity_scale = 14.0
@@ -675,7 +884,6 @@ def build_system(slug_ru: str, save_path: Path, mod_dir: Path, game_dir: Path, r
                 entity_scale = 1.5
             else:
                 entity_scale = 11.0
-            star_colors = None
             tex_slug, diff_src, norm_src, spec_src, night_src, cloud_maps = catalog.resolve(b)
             if dwarf_surface:
                 diff_src, norm_src, spec_src = (catalog.texture(name) for name in dwarf_surface)
@@ -727,9 +935,9 @@ def build_system(slug_ru: str, save_path: Path, mod_dir: Path, game_dir: Path, r
             if clouds:
                 clouds["opacity"] = 0.9 if pclass == "pc_continental" else 0.65
                 clouds["speed"] = 0.042
-
-        if is_asteroid and b["orbit"] > 0:
-            asteroid_orbits.add(round(b["orbit"], 2))
+                if "purple" in cloud_maps[0].stem.lower():
+                    # PdxMeshClouds использует исходный RGB, без подмешивания белого.
+                    clouds.update(whiteMix=0.0, opacity=0.90)
 
         ring_rel, ring_inner, ring_outer = (
             export_ring_asset(mod_dir, game_dir, assets_dir / "rings", b["ringTag"], rebuild=rebuild)
@@ -770,7 +978,8 @@ def build_system(slug_ru: str, save_path: Path, mod_dir: Path, game_dir: Path, r
             **({"emissiveChannel": "b"} if normal_emissive else {}),
             "specularMap": spec_rel,
             "nightLights": night_rel,
-            "starColors": star_colors,
+            **({"colonized": True, "buildings": b["buildings"]} if b["colonized"] else {}),
+            **star,
             "clouds": clouds,
             "atmosphere": b["atmosphere"],
             "entity": b["entity"],
@@ -779,17 +988,9 @@ def build_system(slug_ru: str, save_path: Path, mod_dir: Path, game_dir: Path, r
             **ring_extra,
         })
 
-    # В каталоге лежат общие текстуры других систем, --rebuild их не удаляет.
-    belts = [{"radius": r, "width": 18} for r in sorted(asteroid_orbits)]
-
-    # Настройки света из star_g_class.txt и star_lights.asset
-    lighting = {
-        "starColor": "#fff0da" if star_class in ("sc_g", "pc_g_star") else "#f0e8cc",
-        "starIntensity": 2.5,
-        "backLightColor": hsv_to_hex(0.15, 0.10, 0.50),
-        "ambientColor": "#576272" if star_class in ("sc_g", "pc_g_star") else hsv_to_hex(0.55, 0.20, 0.60),
-        "cubemapIntensity": 0.4,
-    }
+    belt_defs = section(target_body, "asteroid_belts")
+    belts = [{"radius": float(radius), "width": 18, "type": kind}
+             for kind, radius in re.findall(r'type="([^"]+)"\s+inner_radius=([\d.]+)', belt_defs)]
 
     out_data = {
         "systemId": int(target_sid),
@@ -798,10 +999,12 @@ def build_system(slug_ru: str, save_path: Path, mod_dir: Path, game_dir: Path, r
         "starClass": star_class,
         "galaxyCoord": [gx, gy],
         "distanceToCorePercent": round(dist_pct, 4),
+        "inNebula": in_nebula,
         "skybox": sky_faces,
         "envMap": env_faces,
         "lighting": lighting,
         "starMaterial": star_material,
+        "dust": visuals.dust(target_body, snapshot.ambient, world),
         "belts": belts,
         "bodies": bodies,
     }
@@ -815,14 +1018,28 @@ def build_system(slug_ru: str, save_path: Path, mod_dir: Path, game_dir: Path, r
 def main():
     ap = argparse.ArgumentParser(description="Сборка 3D-данных и WebP-текстур системы из сейва Stellaris")
     ap.add_argument("--system", default="солнце", help="Название или слаг системы (по умолчанию солнце)")
+    ap.add_argument("--all", action="store_true", help="Собрать все системы из sys3d/data/manifest.json")
     ap.add_argument("--save", type=Path, default=DEFAULT_SAVE)
     ap.add_argument("--mod", type=Path, default=DEFAULT_MOD)
     ap.add_argument("--game", type=Path, default=DEFAULT_GAME)
     ap.add_argument("--rebuild", action="store_true", help="Пересобрать существующие WebP-ассеты")
     args = ap.parse_args()
 
-    out = build_system(args.system, args.save, args.mod, args.game, rebuild=args.rebuild)
-    print(f"Built 3D system JSON: {out}")
+    if args.all:
+        data_dir = ROOT / "sys3d/data"
+        manifest = json.loads((data_dir / "manifest.json").read_text("utf-8"))
+        snapshot = SaveSnapshot(args.save)
+        planets = PlanetAssets(args.mod, args.game)
+        visuals = SystemAssets(args.mod, args.game, ROOT / "sys3d/assets", args.rebuild)
+        for slug, filename in manifest.items():
+            path = build_system(slug, args.save, args.mod, args.game, args.rebuild,
+                                snapshot=snapshot, catalog=planets, visuals=visuals)
+            if path.name != filename:
+                raise ValueError(f"{slug}: собрано {path.name}, в manifest указано {filename}")
+            print(f"Built 3D system JSON: {path.name}", flush=True)
+    else:
+        path = build_system(args.system, args.save, args.mod, args.game, rebuild=args.rebuild)
+        print(f"Built 3D system JSON: {path}")
 
 
 if __name__ == "__main__":

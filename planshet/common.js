@@ -1,6 +1,6 @@
-import { articleText, linkText, search } from '../js/linker.js?v=282';
-import { C, load, viewKind, pointModules, alsoIn } from './model.js?v=53';
-import {openPicker, closePicker} from './picker.js?v=53';
+import { articleText, linkText, search } from '../js/linker.js?v=283';
+import { C, load, viewKind, pointModules, alsoIn } from './model.js?v=54';
+import {openPicker, closePicker} from './picker.js?v=54';
 // «Назад» (BackButton Telegram, браузер) сначала закрывает открытый список — js/navigation.js closeTop.
 window.__planshetClosePicker = closePicker;
 export { C, load, viewKind, pointModules, alsoIn };

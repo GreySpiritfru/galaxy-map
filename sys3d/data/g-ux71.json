@@ -8,6 +8,7 @@
     -235.0
   ],
   "distanceToCorePercent": 0.5341,
+  "inNebula": false,
   "skybox": {
     "px": "assets/skybox/5_yellow/px.webp",
     "nx": "assets/skybox/5_yellow/nx.webp",
@@ -25,11 +26,20 @@
     "nz": "assets/skybox/env_ldr/nz.webp"
   },
   "lighting": {
-    "starColor": "#f0e8cc",
+    "world": "g_giant_star",
+    "light": "g_class_star",
+    "sourceId": 2316,
+    "sourceOffset": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "starColor": "#e6e6cc",
     "starIntensity": 2.5,
     "backLightColor": "#807e73",
     "ambientColor": "#7a9099",
-    "cubemapIntensity": 0.4
+    "cubemapIntensity": 0.4,
+    "colorGrade": "#ffe5c8"
   },
   "starMaterial": {
     "lensColor": "assets/star/lenscolor.webp",
@@ -46,11 +56,231 @@
     "stoneDiffuse": "assets/star/stone_d.webp",
     "flares": "assets/star/sun_flairs.webp",
     "surfaceFire": "assets/star/fire03_des.webp",
-    "flareWide": "assets/star/flare_wide.webp",
-    "brightColor": "#598074",
-    "hotStoneColor": "#ffed4d",
-    "coldStoneColor": "#e68c22"
+    "flareWide": "assets/star/flare_wide.webp"
   },
+  "dust": [
+    {
+      "kind": "large_debris_object",
+      "x": 98.0617,
+      "y": 13.87715,
+      "layers": [
+        {
+          "texture": "assets/dust/cloud_low_alpha.webp",
+          "color": "#f0f0ff",
+          "size": 28.0,
+          "density": 0.52
+        }
+      ]
+    },
+    {
+      "kind": "medium_debris_02_object",
+      "x": 75.4933,
+      "y": -15.71095,
+      "layers": [
+        {
+          "texture": "assets/dust/cloud_low_alpha.webp",
+          "color": "#f0f0ff",
+          "size": 28.0,
+          "density": 0.52
+        }
+      ]
+    },
+    {
+      "kind": "medium_debris_02_object",
+      "x": 85.2763,
+      "y": -74.52745,
+      "layers": [
+        {
+          "texture": "assets/dust/cloud_low_alpha.webp",
+          "color": "#f0f0ff",
+          "size": 28.0,
+          "density": 0.52
+        }
+      ]
+    },
+    {
+      "kind": "large_debris_object",
+      "x": 60.3511,
+      "y": -76.82865,
+      "layers": [
+        {
+          "texture": "assets/dust/cloud_low_alpha.webp",
+          "color": "#f0f0ff",
+          "size": 28.0,
+          "density": 0.52
+        }
+      ]
+    },
+    {
+      "kind": "large_debris_object",
+      "x": -81.33823,
+      "y": -47.47923,
+      "layers": [
+        {
+          "texture": "assets/dust/cloud_low_alpha.webp",
+          "color": "#f0f0ff",
+          "size": 28.0,
+          "density": 0.52
+        }
+      ]
+    },
+    {
+      "kind": "medium_debris_01_object",
+      "x": -40.39476,
+      "y": -75.62212,
+      "layers": [
+        {
+          "texture": "assets/dust/cloud_low_alpha.webp",
+          "color": "#f0f0ff",
+          "size": 28.0,
+          "density": 0.52
+        }
+      ]
+    },
+    {
+      "kind": "medium_debris_01_object",
+      "x": -17.85448,
+      "y": -258.34875,
+      "layers": [
+        {
+          "texture": "assets/dust/cloud_low_alpha.webp",
+          "color": "#f0f0ff",
+          "size": 28.0,
+          "density": 0.52
+        }
+      ]
+    },
+    {
+      "kind": "large_debris_object",
+      "x": 43.00515,
+      "y": -123.63835,
+      "layers": [
+        {
+          "texture": "assets/dust/cloud_low_alpha.webp",
+          "color": "#f0f0ff",
+          "size": 28.0,
+          "density": 0.52
+        }
+      ]
+    },
+    {
+      "kind": "medium_debris_02_object",
+      "x": -138.62226,
+      "y": -92.18458,
+      "layers": [
+        {
+          "texture": "assets/dust/cloud_low_alpha.webp",
+          "color": "#f0f0ff",
+          "size": 28.0,
+          "density": 0.52
+        }
+      ]
+    },
+    {
+      "kind": "large_debris_object",
+      "x": 150.632,
+      "y": 92.64588,
+      "layers": [
+        {
+          "texture": "assets/dust/cloud_low_alpha.webp",
+          "color": "#f0f0ff",
+          "size": 28.0,
+          "density": 0.52
+        }
+      ]
+    },
+    {
+      "kind": "medium_debris_02_object",
+      "x": 202.23225,
+      "y": -8.61913,
+      "layers": [
+        {
+          "texture": "assets/dust/cloud_low_alpha.webp",
+          "color": "#f0f0ff",
+          "size": 28.0,
+          "density": 0.52
+        }
+      ]
+    },
+    {
+      "kind": "medium_debris_01_object",
+      "x": 77.14211,
+      "y": 21.84096,
+      "layers": [
+        {
+          "texture": "assets/dust/cloud_low_alpha.webp",
+          "color": "#f0f0ff",
+          "size": 28.0,
+          "density": 0.52
+        }
+      ]
+    },
+    {
+      "kind": "large_debris_object",
+      "x": 4.42961,
+      "y": -125.1305,
+      "layers": [
+        {
+          "texture": "assets/dust/cloud_low_alpha.webp",
+          "color": "#f0f0ff",
+          "size": 28.0,
+          "density": 0.52
+        }
+      ]
+    },
+    {
+      "kind": "medium_debris_01_object",
+      "x": -228.84888,
+      "y": -116.37628,
+      "layers": [
+        {
+          "texture": "assets/dust/cloud_low_alpha.webp",
+          "color": "#f0f0ff",
+          "size": 28.0,
+          "density": 0.52
+        }
+      ]
+    },
+    {
+      "kind": "medium_debris_01_object",
+      "x": -175.74933,
+      "y": 122.87251,
+      "layers": [
+        {
+          "texture": "assets/dust/cloud_low_alpha.webp",
+          "color": "#f0f0ff",
+          "size": 28.0,
+          "density": 0.52
+        }
+      ]
+    },
+    {
+      "kind": "large_debris_object",
+      "x": 116.19245,
+      "y": -197.7278,
+      "layers": [
+        {
+          "texture": "assets/dust/cloud_low_alpha.webp",
+          "color": "#f0f0ff",
+          "size": 28.0,
+          "density": 0.52
+        }
+      ]
+    },
+    {
+      "kind": "large_debris_object",
+      "x": -84.8883,
+      "y": 71.48114,
+      "layers": [
+        {
+          "texture": "assets/dust/cloud_low_alpha.webp",
+          "color": "#f0f0ff",
+          "size": 28.0,
+          "density": 0.52
+        }
+      ]
+    }
+  ],
   "belts": [],
   "bodies": [
     {
@@ -59,7 +289,7 @@
       "rawName": "G-UX71",
       "planetClass": "pc_g_giant_star",
       "size": 34,
-      "entityScale": 20.0,
+      "entityScale": 30.0,
       "orbit": 0.0,
       "x": -0.0,
       "y": 0.0,
@@ -72,15 +302,33 @@
       "normalHasEmissive": false,
       "specularMap": null,
       "nightLights": null,
+      "meshScale": 1.0,
+      "renderRadius": 15.3,
+      "starKind": "star",
       "starColors": [
-        "#fff8dc",
-        "#ffc145",
-        "#d95b16"
+        "#598074",
+        "#ffed4d",
+        "#e68c22"
       ],
+      "starMaterial": {
+        "atmosphereColor": "#b27936",
+        "coronaColor": "#b27936",
+        "fireColor": "#ffc800",
+        "flareColor": "#ffc800",
+        "lavaIntensity": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
       "clouds": null,
-      "atmosphere": null,
+      "atmosphere": {
+        "color": "#b27936",
+        "intensity": 0.5,
+        "width": 1.9
+      },
       "entity": 0,
-      "entityName": null,
+      "entityName": "g_giant_star_class_star_entity",
       "ringTexture": null
     },
     {
@@ -104,7 +352,6 @@
       "emissiveChannel": "b",
       "specularMap": "assets/planets/wp_nw_molten_14_2k_spec_2048.webp",
       "nightLights": null,
-      "starColors": null,
       "clouds": null,
       "atmosphere": {
         "color": "#ff8b59",
@@ -134,7 +381,6 @@
       "normalHasEmissive": false,
       "specularMap": "assets/planets/barren_01_spec_2048.webp",
       "nightLights": null,
-      "starColors": null,
       "clouds": null,
       "atmosphere": {
         "color": "#b2966b",
@@ -166,7 +412,6 @@
       "emissiveChannel": "b",
       "specularMap": "assets/planets/wp_nw_molten_15_2k_spec_2048.webp",
       "nightLights": null,
-      "starColors": null,
       "clouds": null,
       "atmosphere": {
         "color": "#ff8b59",
@@ -196,7 +441,6 @@
       "normalHasEmissive": false,
       "specularMap": "assets/planets/wp_nw_frozen_08_2k_spec_2048.webp",
       "nightLights": null,
-      "starColors": null,
       "clouds": {
         "map": "assets/clouds/wp_nw_clouds_thin_04_4k_diffuse_2048.webp",
         "normalMap": "assets/clouds/wp_nw_clouds_thin_04_4k_normal_2048.webp",
@@ -233,7 +477,6 @@
       "emissiveChannel": "b",
       "specularMap": "assets/planets/scorched_01_spec_2048.webp",
       "nightLights": null,
-      "starColors": null,
       "clouds": null,
       "atmosphere": {
         "color": "#948299",
@@ -263,7 +506,6 @@
       "normalHasEmissive": false,
       "specularMap": "assets/planets/wp_nw_frozen_20_2k_spec_2048.webp",
       "nightLights": null,
-      "starColors": null,
       "clouds": {
         "map": "assets/clouds/wp_nw_clouds_thin_04_4k_diffuse_2048.webp",
         "normalMap": "assets/clouds/wp_nw_clouds_thin_04_4k_normal_2048.webp",
@@ -299,7 +541,6 @@
       "normalHasEmissive": false,
       "specularMap": null,
       "nightLights": null,
-      "starColors": null,
       "clouds": null,
       "atmosphere": {
         "color": "#fff0d9",
@@ -331,7 +572,6 @@
       "normalHasEmissive": false,
       "specularMap": "assets/planets/methane_01_spec_2048.webp",
       "nightLights": null,
-      "starColors": null,
       "clouds": {
         "map": "assets/clouds/methane_clouds_01_diffuse_2048.webp",
         "normalMap": "assets/clouds/methane_clouds_01_normal_2048.webp",
