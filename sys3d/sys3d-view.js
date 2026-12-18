@@ -1,6 +1,6 @@
 import * as THREE from '../js/vendor/three/three.module.min.js?v=1';
 import { OrbitControls } from '../js/vendor/three/OrbitControls.js?v=1';
-import { createMarkers, phenomMarker } from './markers.js?v=26';
+import { createMarkers, phenomMarker } from './markers.js?v=27';
 
 const DEFAULT_CAM_POS = [0, 310, 410];
 const ORBIT_SEGMENTS = 128;
