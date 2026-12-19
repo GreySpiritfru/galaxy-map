@@ -1,8 +1,8 @@
 import * as THREE from '../js/vendor/three/three.module.min.js?v=1';
 import { OrbitControls } from '../js/vendor/three/OrbitControls.js?v=1';
-import { createMarkers, phenomMarker } from './markers.js?v=29';
+import { createMarkers, phenomMarker } from './markers.js?v=30';
 
-const DEFAULT_CAM_POS = [0, 310, 410];
+const SYSTEM_FOV = 30;
 const ORBIT_SEGMENTS = 128;
 const TAU = 2 * Math.PI;
 const SOL_ORBITS = new Map([
@@ -142,7 +142,10 @@ function createPlanetMaterial(opts) {
   const atm = opts.atmosphere || null;
   const fallbackTex = opts.fallbackTex;
   return new THREE.ShaderMaterial({
-    defines: opts.eclipse.defines,
+    defines: {
+      ...opts.eclipse.defines,
+      ...(opts.nightEmission ? { NIGHT_EMISSION: 1 } : {}),
+    },
     uniforms: {
       ...opts.eclipse.uniforms,
       uTime: { value: 0 },
@@ -166,7 +169,9 @@ function createPlanetMaterial(opts) {
       uHasSpec: { value: opts.specular ? 1.0 : 0.0 },
       uHasNightLights: { value: opts.nightLights ? 1.0 : 0.0 },
       uHasEnv: { value: opts.envMap ? 1.0 : 0.0 },
-      uNormalScale: { value: opts.normalScale ?? 0.85 },
+      uNormalScale: { value: opts.normalScale ?? 1.25 },
+      uAlbedoGain: { value: new THREE.Vector3(...(opts.albedoGain ?? [1, 1, 1])) },
+      uHazeReflection: { value: opts.hazeReflection ?? 0 },
       uStarColor: { value: new THREE.Color(lighting.starColor || '#f0e8cc') },
       uStarIntensity: { value: lighting.starIntensity ?? 2.5 },
       uBackLightColor: { value: new THREE.Color(lighting.backLightColor || '#807e73') },
@@ -228,6 +233,8 @@ function createPlanetMaterial(opts) {
       uniform float uHasNightLights;
       uniform float uHasEnv;
       uniform float uNormalScale;
+      uniform vec3 uAlbedoGain;
+      uniform float uHazeReflection;
       uniform vec3 uStarColor;
       uniform float uStarIntensity;
       uniform vec3 uBackLightColor;
@@ -287,7 +294,7 @@ function createPlanetMaterial(opts) {
             }
           }
         }
-        vec3 albedo = mix(uFallbackColor, texCol, clamp(uDiffuseLoaded, 0.0, 1.0));
+        vec3 albedo = mix(uFallbackColor, texCol * uAlbedoGain, clamp(uDiffuseLoaded, 0.0, 1.0));
 
         float specR = 1.0;
         float specRemap = 0.035;
@@ -300,7 +307,8 @@ function createPlanetMaterial(opts) {
           metal = (1.0 - (1.0 - s.b) * (1.0 - s.b)) * 0.30;
           gloss = s.a;
         }
-        float nonLinGloss = exp2(8.5 * gloss);
+        // standardfuncsgfx.fxh:249,384–410 (ImprovedBlinnPhong).
+        float nonLinGloss = exp2(11.0 * gloss);
 
         // Прямой свет звезды (ImprovedBlinnPhong)
         float NdotL = max(dot(N, L), 0.0);
@@ -326,6 +334,8 @@ function createPlanetMaterial(opts) {
             }
           }
         #endif
+        // A perturbed normal cannot see the star through the planet.
+        transmission *= smoothstep(-0.09, 0.08, dot(geomN, L));
         vec3 sunLight = uStarColor * uStarIntensity * 0.72 * transmission;
         float luminance = dot(albedo, vec3(0.2126, 0.7152, 0.0722));
         albedo = max(mix(vec3(luminance), albedo, 1.14), vec3(0.0));
@@ -335,9 +345,14 @@ function createPlanetMaterial(opts) {
         float diffuseCos = mu > 0.16 ? mu : pow(max(mu + 0.16, 0.0), 2.0) / 0.64;
         vec3 directDiff = (1.0 - metal) * diffuseCos * sunLight;
         vec3 directSpec = F * pow(NdotH, nonLinGloss) * normFactor * NdotL * sunLight;
+        // Broader reflection through haze, restricted to reflective terrain.
+        if (uHazeReflection > 0.0 && uSpecLoaded > 0.5) {
+          float mask = smoothstep(0.055, 0.18, specRemap);
+          directSpec += sunLight * NdotL * mask * pow(NdotH, 5.0) * uHazeReflection;
+        }
 
         // Контровой свет звезды на ночной стороне (SystemBackLightDiffuse) + глобальный Ambient
-        float backLit = max(dot(N, -L), 0.0);
+        float backLit = max(dot(geomN, -L), 0.0);
         if (uNightOceanGlint > 0.5 && uSpecLoaded > 0.5) {
           directSpec += sunLight * pow(NdotH, 95.0) * smoothstep(0.35, 0.85, gloss) * NdotL * 2.4;
         }
@@ -365,9 +380,16 @@ function createPlanetMaterial(opts) {
           color += city.rgb * cityMask * darkSide * coverage * 1.45;
         }
 
-        // Эмиссив (лава на molten)
+        // PdxMeshPlanet masks emission with specular R on the night side.
+        // Molten and explicitly emissive materials glow on both sides.
         if (emissiveMask > 0.01) {
+          #ifdef NIGHT_EMISSION
+          float night = clamp((-dot(geomN, L) - 0.05) * 5.0, 0.0, 1.0);
+          float darkness = 1.0 - min(1.0, length(directDiff + directSpec));
+          color = mix(color, albedo, emissiveMask * specR * night * darkness);
+          #else
           color += albedo * emissiveMask * 1.85;
+          #endif
         }
         color += albedo * uSelfGlow;
 
@@ -589,22 +611,29 @@ function createShipMaterial(opts) {
   });
 }
 
-function createCloudShadowMaterial(shadowTex, opacity, starPosition) {
+function createCloudShadowMaterial(shadowTex, opacity, eclipse) {
   return new THREE.ShaderMaterial({
+    defines: eclipse.defines,
     uniforms: {
+      ...eclipse.uniforms,
       uMap: { value: shadowTex },
       uMapLoaded: { value: 0.0 },
       uOpacity: { value: opacity ?? 0.7 },
-      uStarPos: starPosition,
     },
     vertexShader: `
+      uniform vec3 uStarPos;
       varying vec2 vUv;
       varying vec3 vWorldPos;
       varying vec3 vWorldN;
       void main() {
-        vUv = uv;
         vWorldN = normalize(mat3(modelMatrix) * normal);
         vec4 wPos = modelMatrix * vec4(position, 1.0);
+        // Project towards the light across the gap between the two spheres.
+        vec3 L = normalize((uStarPos - wPos.xyz) * mat3(modelMatrix));
+        vec3 T = vec3(sin(uv.x * 6.283185), 0.0, cos(uv.x * 6.283185));
+        vec2 slope = vec2(dot(L, T), dot(L, cross(normal, T)));
+        vUv = uv + slope * (0.018 / max(0.28, dot(normal, L)))
+                   / vec2(6.283185 * max(0.12, length(normal.xz)), 3.141593);
         vWorldPos = wPos.xyz;
         gl_Position = projectionMatrix * viewMatrix * wPos;
       }
@@ -614,7 +643,7 @@ function createCloudShadowMaterial(shadowTex, opacity, starPosition) {
       uniform sampler2D uMap;
       uniform float uMapLoaded;
       uniform float uOpacity;
-      uniform vec3 uStarPos;
+      ${eclipseGLSL}
       varying vec2 vUv;
       varying vec3 vWorldPos;
       varying vec3 vWorldN;
@@ -624,9 +653,9 @@ function createCloudShadowMaterial(shadowTex, opacity, starPosition) {
         vec3 V = normalize(cameraPosition - vWorldPos);
         if (dot(N, V) < 0.27) discard;
         vec3 L = normalize(uStarPos - vWorldPos);
-        float a = texture2D(uMap, vUv).a;
-        float sunFade = smoothstep(-0.08, 0.35, dot(N, L));
-        gl_FragColor = vec4(0.0, 0.0, 0.02, smoothstep(0.03, 0.88, a) * uOpacity * 0.76 * sunFade);
+        vec4 shadow = texture2D(uMap, vUv);
+        float sunFade = smoothstep(0.0, 0.35, dot(N, L)) * sunlightAt(vWorldPos);
+        gl_FragColor = vec4(shadow.rgb, shadow.a * uOpacity * 0.52 * sunFade);
       }
     `,
     transparent: true,
@@ -646,7 +675,9 @@ function createCloudMaterial(cloudTex, cloudNormTex, clouds, lighting, eclipse) 
       uNormalLoaded: { value: 0.0 },
       uHasNormal: { value: cloudNormTex ? 1.0 : 0.0 },
       uOpacity: { value: clouds.opacity ?? 0.75 },
-      uTint: { value: new THREE.Color(clouds.tint ?? '#ffffff') },
+      uTint: { value: new THREE.Color(clouds.tint ?? '#ffffff')
+        .multiply(new THREE.Color(...(clouds.albedoGain ?? [1, 1, 1]))) },
+      uNormalScale: { value: clouds.normalScale ?? 1.65 },
       uWhiteMix: { value: clouds.whiteMix ?? 0.36 },
       uStarColor: { value: new THREE.Color(lt.starColor || '#f0e8cc') },
       uStarIntensity: { value: lt.starIntensity ?? 2.5 },
@@ -684,6 +715,7 @@ function createCloudMaterial(cloudTex, cloudNormTex, clouds, lighting, eclipse) 
       uniform float uOpacity;
       uniform vec3 uTint;
       uniform float uWhiteMix;
+      uniform float uNormalScale;
       uniform vec3 uStarColor;
       uniform float uStarIntensity;
       uniform vec3 uBackLightColor;
@@ -701,23 +733,26 @@ function createCloudMaterial(cloudTex, cloudNormTex, clouds, lighting, eclipse) 
         if (dot(geomN, V) < 0.27) discard;
 
         vec4 tex = texture2D(uMap, vUv);
-        float alpha = smoothstep(0.06, 0.83, tex.a) * uOpacity;
+        float alpha = tex.a * uOpacity;
         if (alpha < 0.01) discard;
 
         vec3 L = normalize(uStarPos - vWorldPos);
-        vec3 N = geomN;
+        vec3 N = normalize(mix(geomN, L, 0.01 + 0.10 * tex.a));
         if (uHasNormal > 0.5 && uNormalLoaded > 0.5) {
           vec3 nTex = texture2D(uNormal, vUv).rgb * 2.0 - 1.0;
-          nTex.xy *= 1.05;
-          nTex = normalize(nTex);
-          N = normalize(normalize(vWorldT) * nTex.x + normalize(vWorldB) * nTex.y + geomN * nTex.z);
+          nTex.xy *= uNormalScale;
+          N = normalize(normalize(vWorldT) * nTex.x + normalize(vWorldB) * nTex.y + N * nTex.z);
         }
-        // Мягкий терминатор облаков (pdxmesh.shader:620)
-        N = normalize(mix(N, L, 0.02 + 0.10 * tex.a));
-        float NdotL = max(dot(N, L), 0.0);
-        float backLit = max(dot(N, -L), 0.0);
-        vec3 light = uStarColor * uStarIntensity * 0.58 * NdotL * sunlightAt(vWorldPos) + uBackLightColor * backLit * 0.055 + uAmbientColor * 0.06;
-        gl_FragColor = vec4(mix(tex.rgb, vec3(1.0), uWhiteMix) * uTint * light, alpha);
+        float mu = dot(geomN, L);
+        float day = smoothstep(-0.09, 0.12, mu) * sunlightAt(vWorldPos);
+        float diffuse = max(dot(N, L), 0.0);
+        vec3 sun = uStarColor * uStarIntensity * 0.72 * day;
+        vec3 fill = uBackLightColor * max(-mu, 0.0) * 0.115 + uAmbientColor * 0.095;
+        vec3 base = mix(tex.rgb, vec3(1.0), uWhiteMix) * uTint;
+        float spec = pow(max(dot(N, normalize(L + V)), 0.0), 32.0) * diffuse;
+        // Let emissive terrain and city lights show through unlit clouds.
+        gl_FragColor = vec4(base * (sun * diffuse + fill) + sun * spec * 0.18,
+                            alpha * mix(0.08, 1.0, day));
       }
     `,
     transparent: true,
@@ -913,16 +948,18 @@ function starPalette(body, solar) {
   const [bright = '#ffffff', hot = '#d9e8ff'] = body.starColors ?? [];
   const material = body.starMaterial ?? {};
   const tint = material.emissionTint;
-  const corona = tint ?? material.coronaColor ?? hot;
-  const flare = tint ?? material.flareColor ?? corona;
-  const core = new THREE.Color(solar ? '#ffc36c' : corona);
+  const core = new THREE.Color(solar ? '#ffc36c' : tint ?? material.coronaColor ?? hot);
   core.multiplyScalar(1 / Math.max(0.1, core.r, core.g, core.b));
+  // Match the hot, partially whitened photosphere even in faint, warm-graded flares.
+  const glow = tint ? core.clone().lerp(new THREE.Color('#ffe2ff'), 0.28) : null;
+  const corona = glow ?? material.coronaColor ?? hot;
+  const flare = glow ?? material.flareColor ?? corona;
   const white = new THREE.Color('#ffffff');
   const active = core.clone().lerp(new THREE.Color(solar ? '#fff1aa' : tint ?? bright), 0.33);
   return {
     core, active, corona, flare,
     rim: core.clone().lerp(white, solar ? 0.56 : 0.76),
-    fire: solar ? new THREE.Color().setRGB(1, 0.78, 0) : new THREE.Color(tint ?? material.fireColor ?? flare),
+    fire: solar ? new THREE.Color().setRGB(1, 0.78, 0) : new THREE.Color(glow ?? material.fireColor ?? flare),
   };
 }
 
@@ -1960,8 +1997,8 @@ export function createSystem3DView(container, systemData, options = {}) {
   container.appendChild(labelsLayer);
 
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(45, 1, 0.5, 5000);
-  camera.position.set(...DEFAULT_CAM_POS);
+  const camera = new THREE.PerspectiveCamera(SYSTEM_FOV, 1, 0.5, 5000);
+  camera.position.set(0, 310, 410);
 
   const controls = new OrbitControls(camera, canvas);
   controls.enableDamping = true;
@@ -2220,7 +2257,7 @@ export function createSystem3DView(container, systemData, options = {}) {
           }
         }
       }
-      edge = next + extent;
+      edge = Math.max(edge, next + extent);
       for (const state of group) state.orbit = scaleMode === 'realspace' ? state.savedRadius : next;
       if (!moons) orbitByRadius.set(base, next);
       if (scaleMode === 'realspace') edge = Math.max(edge, ...group.map(state => state.orbit + outerRadius(state)));
@@ -2477,8 +2514,12 @@ export function createSystem3DView(container, systemData, options = {}) {
         normal: normTex,
         isGasGiant: useFlow,
         normalHasEmissive: !!b.normalHasEmissive,
+        nightEmission: b.normalHasEmissive && b.planetClass !== 'pc_molten' &&
+          (!b.surfaceShader || b.surfaceShader === 'PdxMeshPlanet'),
         emissiveChannel: b.emissiveChannel,
-        normalScale: b.planetClass === 'pc_continental' ? 1.28 : 0.85,
+        normalScale: b.normalScale,
+        albedoGain: b.albedoGain,
+        hazeReflection: b.hazeReflection,
         specular: specTex,
         nightLights: nightTex,
         nightLevel,
@@ -2587,10 +2628,10 @@ export function createSystem3DView(container, systemData, options = {}) {
     if (b.clouds && b.clouds.map) {
       if (b.clouds.shadowMap) {
         let sMat = null;
-        const sTex = loadCachedTexture(b.clouds.shadowMap, false, false, () => {
+        const sTex = loadCachedTexture(b.clouds.shadowMap, true, false, () => {
           if (sMat) sMat.uniforms.uMapLoaded.value = 1.0;
         });
-        sMat = createCloudShadowMaterial(sTex, b.clouds.opacity ?? 0.72, eclipse.uniforms.uStarPos);
+        sMat = createCloudShadowMaterial(sTex, b.clouds.opacity ?? 0.72, eclipse);
         if (sTex.userData.loaded) sMat.uniforms.uMapLoaded.value = 1.0;
         materials.add(sMat);
         const sMesh = new THREE.Mesh(medSphere, sMat);
@@ -2941,15 +2982,14 @@ export function createSystem3DView(container, systemData, options = {}) {
     };
   }
 
+  function halfFrameAngle() {
+    return Math.atan(Math.min(1, camera.aspect) / camera.projectionMatrix.elements[5]);
+  }
+
   function defaultCamPos() {
-    const aspect = viewW > 0 && viewH > 0 ? viewW / viewH : 1.6;
-    if (scaleMode === 'realistic' || !isSol) {
-      const halfFov = Math.atan(Math.tan(Math.PI / 8) * Math.min(aspect, 1));
-      const distance = Math.max(110, systemEdge * 1.13) / Math.sin(halfFov);
-      return [0, distance * 0.74, distance * Math.sqrt(1 - 0.74 ** 2)];
-    }
-    const k = aspect < 1 ? Math.min(1.85, 1.08 / Math.max(0.45, aspect)) : 1;
-    return [DEFAULT_CAM_POS[0], DEFAULT_CAM_POS[1] * k, DEFAULT_CAM_POS[2] * k];
+    const distance = Math.max(110, systemEdge * 1.13) / Math.sin(halfFrameAngle());
+    const lift = isSol && scaleMode === 'realspace' ? 310 / Math.hypot(310, 410) : 0.74;
+    return [0, distance * lift, distance * Math.sqrt(1 - lift ** 2)];
   }
 
   function updateCameraLimits() {
@@ -2960,10 +3000,10 @@ export function createSystem3DView(container, systemData, options = {}) {
   }
 
   function markerView(angle = 'near') {
-    const framing = 1 / Math.min(1, camera.aspect);
+    const framing = camera.projectionMatrix.elements[5] / Math.min(1, camera.aspect);
     const dist = angle === 'far'
-      ? Math.max(32 * framing, 2.35 * viewH * camera.projectionMatrix.elements[5] / (2 * 40))
-      : 14 * framing;
+      ? Math.max(13.25 * framing, 2.35 * viewH * camera.projectionMatrix.elements[5] / (2 * 40))
+      : 5.8 * framing;
     const pitch = angle === 'top' ? 1.565 : .38;
     setCameraView([26, .8 + dist*Math.sin(pitch), 44 + dist*Math.cos(pitch)], [26,.8,44]);
   }
@@ -2987,7 +3027,10 @@ export function createSystem3DView(container, systemData, options = {}) {
     const b = state?.body ?? (typeof idOrBody === 'object' ? idOrBody : null);
     if (!b || disposed) return;
     if (!state && b.marker) {
-      if (!b.art) flyTo([b.x, 4, b.y + 7], [b.x, 1, b.y], 420);
+      if (!b.art) {
+        const distance = 3.15 / Math.tan(halfFrameAngle());
+        flyTo([b.x, 1 + distance * 0.394, b.y + distance * 0.919], [b.x, 1, b.y], 420);
+      }
       return;
     }
     followTarget = state;
@@ -3013,10 +3056,7 @@ export function createSystem3DView(container, systemData, options = {}) {
       }
     }
     prioritize(paths);
-    const vHalf = THREE.MathUtils.degToRad(camera.fov * 0.5);
-    const aspect = viewW > 0 && viewH > 0 ? viewW / viewH : 1.6;
-    const hHalf = Math.atan(Math.tan(vHalf) * aspect);
-    const minHalf = Math.min(vHalf, hHalf);
+    const minHalf = halfFrameAngle();
     const r = state.radius;
     const visualR = b.hasRing ? r * (b.ringOuter || 2.68) : r;
     const fill = b.hasRing ? 0.72 : (b.isStar ? 0.48 : 0.54);
@@ -3162,11 +3202,22 @@ export function createSystem3DView(container, systemData, options = {}) {
   let hasInitialFrame = false;
   function updateSize(w, h) {
     if (w <= 0 || h <= 0) return;
+    const oldHalf = halfFrameAngle();
     viewW = w;
     viewH = h;
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
     updateCameraLimits();
+    if (hasInitialFrame && oldHalf !== halfFrameAngle()) {
+      const ratio = Math.sin(oldHalf) / Math.sin(halfFrameAngle());
+      const reframe = (pos, target) => pos.sub(target).multiplyScalar(ratio).add(target);
+      reframe(camera.position, controls.target);
+      if (tween) {
+        reframe(tween.fromCam, tween.fromTarget);
+        reframe(tween.toCam, tween.toTarget);
+      }
+      controls.update();
+    }
     const pr = Math.min(window.devicePixelRatio || 1, dprCap);
     renderer.setPixelRatio(pr);
     renderer.setSize(w, h, false);
@@ -3199,11 +3250,11 @@ export function createSystem3DView(container, systemData, options = {}) {
 
   function syncLabels() {
     if (!viewW || !viewH) return;
-    const camDist = camera.position.distanceTo(controls.target);
+    const halfHeight = camera.position.distanceTo(controls.target) / camera.projectionMatrix.elements[5];
     const v = new THREE.Vector3();
     const candidates = [];
     for (const item of labelItems) {
-      if (item.body.isMoon && camDist > 165) {
+      if (item.body.isMoon && halfHeight > 68) {
         if (item.lastVis !== false) {
           item.el.style.display = 'none';
           item.lastVis = false;

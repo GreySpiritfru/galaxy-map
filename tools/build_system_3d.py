@@ -720,6 +720,21 @@ class SaveSnapshot:
         self.ambient = save_records(extract_block(self.gs, r"^ambient_object=\s*\{"), 1)
 
 
+def grade_planet(body, world):
+    """Linear RGB gains matched to the B-star references, not DDS metadata."""
+    clouds = body.get("clouds")
+    if world != "b_star" or not clouds or not body.get("atmosphere"):
+        return
+    if body["entityName"] == "shroud_planet_01_entity":
+        body["atmosphere"].update(color="#8644bb", width=0.85)
+        body.update(albedoGain=[1.32, 1.55, 1.8], hazeReflection=0.42)
+        clouds.update(albedoGain=[1.6, 1.9, 2.0], opacity=0.78)
+    elif body["entityName"] == "toxic_planet_05_entity":
+        body["atmosphere"]["color"] = "#9e92e8"
+        body.update(albedoGain=[0.65, 0.7, 3.6], normalScale=5.0, hazeReflection=1.35)
+        clouds.update(albedoGain=[0.86, 0.93, 1.55], normalScale=5.0, whiteMix=0.12)
+
+
 def export_clouds(sources, dest, width, rebuild):
     diffuse, normal, shadow = sources
     if not diffuse:
@@ -1000,6 +1015,7 @@ def build_system(slug_ru: str, save_path: Path, mod_dir: Path, game_dir: Path, r
             "ringTexture": ring_rel,
             **ring_extra,
         })
+        grade_planet(bodies[-1], world_key)
 
     belt_defs = section(target_body, "asteroid_belts")
     belts = [{"radius": float(radius), "width": 18, "type": kind}

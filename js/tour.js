@@ -18,13 +18,13 @@
    ⚠️ Тексты — черновик из инфоканала (введение, «Что такое Феном», анкета),
    игрок обещал поправить. Править прямо здесь, в INTRO_TABS и STEPS.
    ============================================================ */
-import { closeModal, isArticleOpen } from './modal.js?v=284';
-import { closeStory, isStoryOpen } from './stories.js?v=284';
-import { closePhenom, isPhenomOpen } from './phenom.js?v=284';
-import { closeCharacter, isCharacterOpen } from './characters.js?v=284';
-import { closeSystem, isSystemOpen } from './system-view.js?v=284';
-import { quoteHtml, initQuotes } from './quotes.js?v=284';
-import { JOIN_LINKS } from './node-window.js?v=284';
+import { closeModal, isArticleOpen } from './modal.js?v=285';
+import { closeStory, isStoryOpen } from './stories.js?v=285';
+import { closePhenom, isPhenomOpen } from './phenom.js?v=285';
+import { closeCharacter, isCharacterOpen } from './characters.js?v=285';
+import { closeSystem, isSystemOpen } from './system-view.js?v=285';
+import { quoteHtml, initQuotes } from './quotes.js?v=285';
+import { JOIN_LINKS } from './node-window.js?v=285';
 
 const TOUR_SEEN_KEY = 'galaxyMapTourSeen';
 const LINKS = JOIN_LINKS;
