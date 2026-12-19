@@ -1,6 +1,6 @@
 import * as THREE from '../js/vendor/three/three.module.min.js?v=1';
 import { OrbitControls } from '../js/vendor/three/OrbitControls.js?v=1';
-import { createMarkers, phenomMarker } from './markers.js?v=33';
+import { createMarkers, phenomMarker } from './markers.js?v=34';
 
 const SYSTEM_FOV = 30;
 const ORBIT_SEGMENTS = 128;
@@ -2245,7 +2245,7 @@ export function createSystem3DView(container, systemData, options = {}) {
   // Скайбокс (порядок Three.js CubeTextureLoader: px, nx, py, ny, pz, nz)
   if (systemData.skybox) {
     scene.background = loadCubemap(systemData.skybox, true);
-    scene.backgroundIntensity = systemData.backgroundIntensity ?? (isSol ? 0.21 : 0.48);
+    scene.backgroundIntensity = systemData.backgroundIntensity ?? (isSol ? 0.34 : 0.78);
   } else {
     scene.background = new THREE.Color(0x05070e);
   }

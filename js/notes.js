@@ -11,8 +11,8 @@
    img — арт в images/notes/, o — id персонажа-владельца чужого предмета, on —
    имя владельца-НПС (17.10.2026). Автора записи нет: файл публичный.
    ============================================================ */
-import { escapeHtml } from './modal.js?v=288';
-import { fetchT } from './net.js?v=288';
+import { escapeHtml } from './modal.js?v=289';
+import { fetchT } from './net.js?v=289';
 
 const NOTES_URL = 'notes.json';
 let notesCache = null; // {at, data}
