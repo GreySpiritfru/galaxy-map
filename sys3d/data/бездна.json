@@ -63,7 +63,7 @@
   "bodies": [
     {
       "id": 7701,
-      "name": "Waledan Black Hole",
+      "name": "Чёрная дыра Валендана",
       "rawName": "Waledan_Black_Hole",
       "planetClass": "pc_black_hole",
       "size": 32,
@@ -112,7 +112,7 @@
     },
     {
       "id": 7702,
-      "name": "PLANET FORMAT",
+      "name": "Чёрная дыра Валендана I",
       "rawName": "PLANET_NAME_FORMAT",
       "planetClass": "pc_broken",
       "size": 14,
@@ -141,7 +141,7 @@
     },
     {
       "id": 7703,
-      "name": "PLANET FORMAT",
+      "name": "Чёрная дыра Валендана II",
       "rawName": "PLANET_NAME_FORMAT",
       "planetClass": "pc_barren_cold",
       "size": 18,

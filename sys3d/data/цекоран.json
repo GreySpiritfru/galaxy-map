@@ -159,7 +159,7 @@
     },
     {
       "id": 8436,
-      "name": "PLANET FORMAT",
+      "name": "Цекоран I",
       "rawName": "PLANET_NAME_FORMAT",
       "planetClass": "pc_barren",
       "size": 15,
@@ -228,7 +228,7 @@
     },
     {
       "id": 8438,
-      "name": "SUBPLANET FORMAT",
+      "name": "Цекоран IIa",
       "rawName": "SUBPLANET_NAME_FORMAT",
       "planetClass": "pc_molten",
       "size": 11,
@@ -259,7 +259,7 @@
     },
     {
       "id": 8439,
-      "name": "PLANET FORMAT",
+      "name": "Цекоран III",
       "rawName": "PLANET_NAME_FORMAT",
       "planetClass": "pc_barren",
       "size": 24,
@@ -288,7 +288,7 @@
     },
     {
       "id": 8440,
-      "name": "PLANET FORMAT",
+      "name": "Цекоран IV",
       "rawName": "PLANET_NAME_FORMAT",
       "planetClass": "pc_barren",
       "size": 23,
@@ -318,7 +318,7 @@
     },
     {
       "id": 8441,
-      "name": "PLANET FORMAT",
+      "name": "Цекоран V",
       "rawName": "PLANET_NAME_FORMAT",
       "planetClass": "pc_gas_giant",
       "size": 18,
@@ -348,7 +348,7 @@
     },
     {
       "id": 8442,
-      "name": "SUBPLANET FORMAT",
+      "name": "Цекоран Va",
       "rawName": "SUBPLANET_NAME_FORMAT",
       "planetClass": "pc_frozen",
       "size": 7,
@@ -385,7 +385,7 @@
     },
     {
       "id": 8443,
-      "name": "SUBPLANET FORMAT",
+      "name": "Цекоран Vb",
       "rawName": "SUBPLANET_NAME_FORMAT",
       "planetClass": "pc_frozen",
       "size": 6,
@@ -421,7 +421,7 @@
     },
     {
       "id": 8444,
-      "name": "PLANET FORMAT",
+      "name": "Цекоран VI",
       "rawName": "PLANET_NAME_FORMAT",
       "planetClass": "pc_frozen",
       "size": 19,
@@ -506,7 +506,7 @@
     },
     {
       "id": 8446,
-      "name": "SUBPLANET FORMAT",
+      "name": "Цекоран CI",
       "rawName": "SUBPLANET_NAME_FORMAT",
       "planetClass": "pc_molten",
       "size": 15,
@@ -537,7 +537,7 @@
     },
     {
       "id": 8447,
-      "name": "SUBPLANET FORMAT",
+      "name": "Цекоран CIa",
       "rawName": "SUBPLANET_NAME_FORMAT",
       "planetClass": "pc_molten",
       "size": 10,
@@ -569,7 +569,7 @@
     },
     {
       "id": 8448,
-      "name": "SUBPLANET FORMAT",
+      "name": "Цекоран CII",
       "rawName": "SUBPLANET_NAME_FORMAT",
       "planetClass": "pc_barren",
       "size": 12,
@@ -598,7 +598,7 @@
     },
     {
       "id": 8449,
-      "name": "SUBPLANET FORMAT",
+      "name": "Цекоран CIII",
       "rawName": "SUBPLANET_NAME_FORMAT",
       "planetClass": "pc_barren",
       "size": 23,
@@ -627,7 +627,7 @@
     },
     {
       "id": 8450,
-      "name": "SUBPLANET FORMAT",
+      "name": "Цекоран CIIIa",
       "rawName": "SUBPLANET_NAME_FORMAT",
       "planetClass": "pc_barren_cold",
       "size": 8,

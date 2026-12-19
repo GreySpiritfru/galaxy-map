@@ -1,6 +1,6 @@
 import * as THREE from '../js/vendor/three/three.module.min.js?v=1';
 import { OrbitControls } from '../js/vendor/three/OrbitControls.js?v=1';
-import { createMarkers, phenomMarker } from './markers.js?v=34';
+import { createMarkers, phenomMarker } from './markers.js?v=35';
 
 const SYSTEM_FOV = 30;
 const ORBIT_SEGMENTS = 128;
@@ -144,6 +144,8 @@ function createPlanetMaterial(opts) {
   return new THREE.ShaderMaterial({
     defines: {
       ...opts.eclipse.defines,
+      ...(opts.emissiveFlow ? { EMISSIVE_FLOW: 1 } : {}),
+      ...(opts.lightsAlways ? { PLANET_LIGHTS_EMISSIVE: 1 } : {}),
       ...(opts.nightEmission ? { NIGHT_EMISSION: 1 } : {}),
     },
     uniforms: {
@@ -164,7 +166,7 @@ function createPlanetMaterial(opts) {
       uNightLoaded: { value: 0.0 },
       uHasNormal: { value: opts.normal ? 1.0 : 0.0 },
       uBandRelief: { value: opts.bandRelief ?? 0 },
-      uIsFlowmap: { value: opts.isGasGiant && opts.normal ? 1.0 : 0.0 },
+      uIsFlowmap: { value: opts.useFlow && opts.normal ? 1.0 : 0.0 },
       uHasEmissive: { value: opts.normalHasEmissive ? 1.0 : 0.0 },
       uPackedEmission: { value: opts.emissiveChannel === 'b' ? 1.0 : 0.0 },
       uHasSpec: { value: opts.specular ? 1.0 : 0.0 },
@@ -275,6 +277,11 @@ function createPlanetMaterial(opts) {
               vec3 d0 = texture2D(uDiffuse, vUv + flow * f0).rgb;
               vec3 d1 = texture2D(uDiffuse, vUv + flow * f1).rgb;
               texCol = mix(d0, d1, blend);
+              #ifdef EMISSIVE_FLOW
+                // PdxMeshMoltenPlanet stores flow in RG and emissive strength in B.
+                emissiveMask = mix(texture2D(uNormal, vUv + flow * f0).b,
+                                   texture2D(uNormal, vUv + flow * f1).b, blend);
+              #endif
             } else {
               texCol = texture2D(uDiffuse, vUv).rgb;
             }
@@ -380,32 +387,25 @@ function createPlanetMaterial(opts) {
           color += envCol * fresEnv * uCubemapIntensity * nightAtten;
         }
 
-        // Ночные огни городов (только на тёмной стороне)
-        if (uHasNightLights > 0.5 && uNightLoaded > 0.5) {
-          float darkSide = clamp(1.0 - NdotL * 4.2, 0.0, 1.0);
-          vec4 city = texture2D(uNightLights, vUv);
-          float cityMask = city.a * (0.25 + 0.75 * specR);
-          float coverage = uNightLevel < 0.0 ? 1.0 : clamp((uNightLevel - (1.0 - city.a)) * 4.0, 0.0, 1.0);
-          color += city.rgb * cityMask * darkSide * coverage * 1.45;
-        }
-
-        // PdxMeshPlanet masks emission with specular R on the night side.
-        // Molten and explicitly emissive materials glow on both sides.
-        if (emissiveMask > 0.01) {
-          #ifdef NIGHT_EMISSION
+        // pdxmesh.shader: EMISSIVE, NO_PLANET_EMISSIVE and PLANET_LIGHTS_EMISSIVE.
+        float darkness = 1.0 - min(1.0, length(directDiff + directSpec));
+        #ifdef PLANET_LIGHTS_EMISSIVE
+          darkness = 1.0;
+        #endif
+        #ifdef NIGHT_EMISSION
           float night = clamp((-dot(geomN, L) - 0.05) * 5.0, 0.0, 1.0);
-          float darkness = 1.0 - min(1.0, length(directDiff + directSpec));
-          color = mix(color, albedo, emissiveMask * specR * night * darkness);
-          #else
-          color += albedo * emissiveMask * 1.85;
-          #endif
+          emissiveMask *= specR * night * darkness;
+        #endif
+        // Emissive texels feed the HDR pass before the disc is downsampled.
+        color = mix(color, albedo * 2.0, emissiveMask);
+        if (uHasNightLights > 0.5 && uNightLoaded > 0.5) {
+          vec4 city = texture2D(uNightLights, vUv);
+          float coverage = uNightLevel < 0.0 ? 1.0 : clamp((uNightLevel - (1.0 - city.a)) * 4.0, 0.0, 1.0);
+          float brightness = darkness * specR * dot(city.rgb, vec3(0.5)) * coverage;
+          color = min(vec3(1.0), color + city.rgb * brightness);
+          emissiveMask = max(emissiveMask, brightness);
         }
         color += albedo * uSelfGlow;
-
-        // Объёмный краевой свет RIM_LIGHT для безатмосферных планет и лун (star_g_class.txt / pdxmesh.shader:765)
-        float rim = pow(1.0 - max(dot(geomN, V), 0.0), 3.2);
-        vec3 rimTint = mix(vec3(0.18, 0.20, 0.24), uStarColor, smoothstep(0.0, 0.55, NdotL) * transmission);
-        color += rimTint * rim * (0.14 + 0.34 * NdotL * transmission);
 
         // Поверхностная атмосферная дымка прямо на сфере (pdxmesh.shader:746-750)
         if (uAtmIntensity > 0.001) {
@@ -415,7 +415,8 @@ function createPlanetMaterial(opts) {
           color = mix(color, uAtmColor, clamp(vAtm * vAtm * uAtmIntensity * 0.45, 0.0, 0.75));
         }
 
-        gl_FragColor = vec4(max(color, vec3(0.0)), 1.0);
+        // Store inverse emission so ordinary opaque geometry (alpha 1) adds no glow.
+        gl_FragColor = vec4(max(color, vec3(0.0)), 1.0 - min(1.0, emissiveMask));
       }
     `,
   });
@@ -898,9 +899,12 @@ function createStarMaterial(sm, palette) {
       uLavaNoise: { value: sm.lavaNoiseTex || null },
       uLavaDiffuse: { value: sm.lavaDiffTex || null },
       uStoneDiffuse: { value: sm.stoneDiffTex || null },
-      uCoreColor: { value: palette.core },
-      uActiveColor: { value: palette.active },
-      uRimColor: { value: palette.rim },
+      uBright: { value: palette.layers[0] },
+      uHot: { value: palette.layers[1] },
+      uCold: { value: palette.layers[2] },
+      uAtmosphere: { value: palette.atmosphere },
+      uWidth: { value: palette.width },
+      uIntensity: { value: palette.intensity },
     },
     vertexShader: `
       varying vec3 vPos;
@@ -922,9 +926,8 @@ function createStarMaterial(sm, palette) {
       uniform samplerCube uLavaNoise;
       uniform sampler2D uLavaDiffuse;
       uniform sampler2D uStoneDiffuse;
-      uniform vec3 uCoreColor;
-      uniform vec3 uActiveColor;
-      uniform vec3 uRimColor;
+      uniform vec3 uBright, uHot, uCold, uAtmosphere;
+      uniform float uWidth, uIntensity;
       varying vec3 vPos;
       varying vec3 vWorldPos;
       varying vec3 vWorldN;
@@ -932,42 +935,50 @@ function createStarMaterial(sm, palette) {
       varying vec2 vStarUv;
       void main() {
         vec3 n = normalize(vPos);
-        float noise = textureCube(uLavaNoise, n).r;
-        float pulse = 0.5 + 0.5 * sin(noise * 19.0 + uTime * 0.76);
-        float flow = 0.5 + 0.5 * sin(noise * 7.0 + uTime * 0.24);
+        // PixelPdxMeshStar. All three scaled cube directions sample the same ray.
+        float noise = 3.0 * (textureCube(uLavaNoise, n).r - 0.5);
+        float wave = sin((noise + uTime * 0.08) * 10.0);
+        float inv = 0.5 * (1.0 - wave);
         vec3 toCam = normalize(cameraPosition - vWorldPos);
-        vec2 shift = (pulse - 0.5) * toCam.xz;
-        float lava = sqrt(texture2D(uLavaDiffuse, vStarUv * 8.0 - shift * 0.085).r);
-        float stone = sqrt(texture2D(uStoneDiffuse, vStarUv * 15.0 - shift * 0.12).r);
-        float granules = smoothstep(0.25, 0.71, mix(lava, stone, 0.38));
-        float filaments = smoothstep(0.42, 0.74, lava) * (0.50 + 0.50 * pulse);
-        vec3 plasma = mix(uCoreColor, uActiveColor, 0.52 * flow);
-        plasma = mix(plasma, vec3(1.0), 0.05 + 0.34 * granules);
-        vec3 emission = plasma * (0.095 + 0.51 * granules + 0.37 * filaments);
+        vec2 shift = inv * toCam.xz;
+        vec3 lava = texture2D(uLavaDiffuse, vStarUv * 10.0 - shift * 0.10).rgb;
+        vec3 stone = texture2D(uStoneDiffuse, vStarUv * 25.0 - shift * 0.15).rgb;
+        vec3 heat = stone * (uHot * (inv + 0.1) + uCold * max(wave, 0.0));
+        vec3 color = clamp(heat + lava * uBright * pow(max(-wave, 0.0), 1.4), 0.0, 1.0);
         float facing = max(dot(normalize(vWorldN), toCam), 0.0);
-        float rim = pow(1.0 - facing, 3.8);
-        emission += uRimColor * rim * (1.28 + 0.60 * filaments);
-        gl_FragColor = vec4(emission, 1.0);
+        float atm = clamp(uWidth - facing, 0.0, 1.0);
+        color = mix(color, uAtmosphere, atm * atm * uIntensity);
+        float rim = smoothstep(0.5, 1.0, 1.0 - facing);
+        gl_FragColor = vec4(2.0 * clamp(color * (1.0 + 3.5 * rim), 0.0, 1.0), 1.0);
       }
     `,
   });
 }
 
 function starPalette(body, solar) {
-  const [bright = '#ffffff', hot = '#d9e8ff'] = body.starColors ?? [];
   const material = body.starMaterial ?? {};
-  const tint = material.emissionTint;
-  const core = new THREE.Color(solar ? '#ffc36c' : tint ?? material.coronaColor ?? hot);
-  core.multiplyScalar(1 / Math.max(0.1, core.r, core.g, core.b));
-  // Match the hot, partially whitened photosphere even in faint, warm-graded flares.
-  const glow = tint ? core.clone().lerp(new THREE.Color('#ffe2ff'), 0.28) : null;
-  const corona = glow ?? material.coronaColor ?? hot;
+  const atm = body.atmosphere;
+  const colors = body.starColors ?? [];
+  // Decode the exported hex palette before applying each layer's HDR gain.
+  const linear = hex => new THREE.Color(hex);
+  const layers = [0, 1, 2].map(i => linear(colors[i] ?? '#ffffff')
+    .multiplyScalar(material.lavaIntensity?.[i] ?? 1));
+  const glow = material.emissionTint;
+  // Preserve the authored companion tint, with its original layer intensities.
+  const atmosphere = linear(atm?.color ?? material.atmosphereColor ?? '#ffffff');
+  if (glow) {
+    const tint = linear(glow);
+    for (const layer of [...layers, atmosphere]) {
+      const peak = Math.max(layer.r, layer.g, layer.b);
+      layer.copy(tint).multiplyScalar(peak / Math.max(tint.r, tint.g, tint.b, 0.001));
+    }
+  }
+  const corona = glow ?? material.coronaColor ?? colors[1] ?? '#ffffff';
   const flare = glow ?? material.flareColor ?? corona;
-  const white = new THREE.Color('#ffffff');
-  const active = core.clone().lerp(new THREE.Color(solar ? '#fff1aa' : tint ?? bright), 0.33);
   return {
-    core, active, corona, flare,
-    rim: core.clone().lerp(white, solar ? 0.56 : 0.76),
+    layers, corona, flare,
+    atmosphere,
+    width: atm?.width ?? 0.5, intensity: atm?.intensity ?? 0,
     fire: solar ? new THREE.Color().setRGB(1, 0.78, 0) : new THREE.Color(glow ?? material.fireColor ?? flare),
   };
 }
@@ -1249,7 +1260,7 @@ const STAR_CORONA_SCALE = 2.8;
 function createStarAtmosphereMaterial(colorHex) {
   return new THREE.ShaderMaterial({
     uniforms: {
-      uColor: { value: new THREE.Color(colorHex).lerp(new THREE.Color('#ffffff'), 0.22) },
+      uColor: { value: new THREE.Color(colorHex).multiplyScalar(2.0) },
       uShellScale: { value: STAR_CORONA_SCALE },
     },
     vertexShader: `
@@ -1645,11 +1656,12 @@ function createBloomPipeline(renderer, opts = {}) {
       uniform float uThreshold;
       varying vec2 vUv;
       vec3 pickBright(vec2 uv) {
-        vec3 c = texture2D(tDiffuse, uv).rgb;
+        vec4 scene = texture2D(tDiffuse, uv);
+        vec3 c = scene.rgb;
         float mx = max(c.r, max(c.g, c.b));
         float br = max(0.0, mx - uThreshold);
         br /= (0.5 + br);
-        return c * (br / max(mx, 0.0001));
+        return c * (br + 0.6 * clamp(1.0 - scene.a, 0.0, 1.0));
       }
       void main() {
         vec2 o = uTexel * 0.5;
@@ -2271,8 +2283,8 @@ export function createSystem3DView(container, systemData, options = {}) {
     starMatBundle = {
       solar: isSol,
       lavaNoiseTex: sm.lavaNoise ? loadCubemap(sm.lavaNoise, false) : null,
-      lavaDiffTex: sm.lavaDiffuse ? loadCachedTexture(sm.lavaDiffuse, true, true) : null,
-      stoneDiffTex: sm.stoneDiffuse ? loadCachedTexture(sm.stoneDiffuse, true, true) : null,
+      lavaDiffTex: sm.lavaDiffuse ? loadCachedTexture(sm.lavaDiffuse, false, true) : null,
+      stoneDiffTex: sm.stoneDiffuse ? loadCachedTexture(sm.stoneDiffuse, false, true) : null,
       fireTex: sm.surfaceFire ? loadCachedTexture(sm.surfaceFire, false, false, null, 0) : null,
       lensColor: useBloom && sm.lensColor ? loadCachedTexture(sm.lensColor, false) : null,
       lensDirt: useBloom && sm.lensDirt ? loadCachedTexture(sm.lensDirt, false) : null,
@@ -2589,7 +2601,7 @@ export function createSystem3DView(container, systemData, options = {}) {
     const isBlackHole = b.starKind === 'blackHole';
     const isBrownDwarf = b.starKind === 'brownDwarf';
     const solarEarth = isSol && b.rawName === 'NAME_Earth';
-    const nightLevel = solarEarth ? undefined : THREE.MathUtils.clamp(Math.floor(0.99 + (b.buildings ?? 0) * 4 / 14), 1, 3) / 3;
+    const nightLevel = solarEarth ? undefined : Math.floor(0.99 + (b.buildings ?? 0) * 4 / 14) / 3;
     let mat;
     if (isBlackHole) {
       mat = new THREE.MeshBasicMaterial({ color: '#000000', toneMapped: false });
@@ -2598,8 +2610,8 @@ export function createSystem3DView(container, systemData, options = {}) {
       const surface = {
         ...starMatBundle,
         ...(sm.lavaNoise && { lavaNoiseTex: loadCubemap(sm.lavaNoise, false) }),
-        ...(sm.lavaDiffuse && { lavaDiffTex: loadCachedTexture(sm.lavaDiffuse, true, true) }),
-        ...(sm.stoneDiffuse && { stoneDiffTex: loadCachedTexture(sm.stoneDiffuse, true, true) }),
+        ...(sm.lavaDiffuse && { lavaDiffTex: loadCachedTexture(sm.lavaDiffuse, false, true) }),
+        ...(sm.stoneDiffuse && { stoneDiffTex: loadCachedTexture(sm.stoneDiffuse, false, true) }),
       };
       mat = createStarMaterial(surface, palette);
       starShaders.push(mat);
@@ -2614,20 +2626,23 @@ export function createSystem3DView(container, systemData, options = {}) {
       const specTex = b.specularMap ? loadCachedTexture(b.specularMap, false, false, () => {
         if (pm) pm.uniforms.uSpecLoaded.value = 1.0;
       }) : null;
-      const nightTex = b.nightLights ? loadCachedTexture(b.nightLights, true, false, () => {
+      const noPlanetEmission = b.surfaceShader === 'PdxMeshPlanetEmissive' ||
+        b.surfaceShader === 'PdxMeshMoltenPlanet' || (!b.surfaceShader && b.planetClass === 'pc_molten');
+      const nightTex = b.nightLights && !noPlanetEmission ? loadCachedTexture(b.nightLights, true, false, () => {
         if (pm) pm.uniforms.uNightLoaded.value = 1.0;
       }) : null;
       // Some toxic worlds (Venus) also use the gas giant flow shader.
-      const useFlow = b.surfaceShader ? b.surfaceShader === 'PdxMeshGasGiant' : b.planetClass === 'pc_gas_giant';
+      const emissiveFlow = b.surfaceShader === 'PdxMeshMoltenPlanet';
+      const lightsAlways = b.surfaceShader === 'PdxMeshPlanetEmissiveWithLights';
+      const useFlow = emissiveFlow || (b.surfaceShader ? b.surfaceShader === 'PdxMeshGasGiant' : b.planetClass === 'pc_gas_giant');
       pm = createPlanetMaterial({
         eclipse,
         diffuse: diffTex,
         normal: normTex,
-        isGasGiant: useFlow,
+        useFlow, emissiveFlow, lightsAlways,
         bandRelief: b.bandRelief ?? 0,
         normalHasEmissive: !!b.normalHasEmissive,
-        nightEmission: b.normalHasEmissive && b.planetClass !== 'pc_molten' &&
-          (!b.surfaceShader || b.surfaceShader === 'PdxMeshPlanet'),
+        nightEmission: !noPlanetEmission && !lightsAlways,
         emissiveChannel: b.emissiveChannel,
         normalScale: b.normalScale,
         albedoGain: b.albedoGain,

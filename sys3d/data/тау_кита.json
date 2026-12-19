@@ -117,7 +117,7 @@
     },
     {
       "id": 3347,
-      "name": "ASTEROID FORMAT",
+      "name": "VIR-426",
       "rawName": "ASTEROID_NAME_FORMAT",
       "planetClass": "pc_ice_asteroid",
       "size": 5,
@@ -142,7 +142,7 @@
     },
     {
       "id": 3348,
-      "name": "ASTEROID FORMAT",
+      "name": "HAL-GR-784",
       "rawName": "ASTEROID_NAME_FORMAT",
       "planetClass": "pc_ice_asteroid",
       "size": 5,
@@ -167,7 +167,7 @@
     },
     {
       "id": 3349,
-      "name": "ASTEROID FORMAT",
+      "name": "BT-413",
       "rawName": "ASTEROID_NAME_FORMAT",
       "planetClass": "pc_ice_asteroid",
       "size": 5,
@@ -192,7 +192,7 @@
     },
     {
       "id": 3350,
-      "name": "ASTEROID FORMAT",
+      "name": "AKU-9-285",
       "rawName": "ASTEROID_NAME_FORMAT",
       "planetClass": "pc_ice_asteroid",
       "size": 5,
@@ -217,7 +217,7 @@
     },
     {
       "id": 3351,
-      "name": "ASTEROID FORMAT",
+      "name": "T1-T9-3PO",
       "rawName": "ASTEROID_NAME_FORMAT",
       "planetClass": "pc_ice_asteroid",
       "size": 5,
@@ -242,7 +242,7 @@
     },
     {
       "id": 3352,
-      "name": "ASTEROID FORMAT",
+      "name": "J3L1-OT9",
       "rawName": "ASTEROID_NAME_FORMAT",
       "planetClass": "pc_ice_asteroid",
       "size": 5,

@@ -1,4 +1,4 @@
-import { wakePanel } from './panel-idle.js?v=289';
+import { wakePanel } from './panel-idle.js?v=290';
 
 const SESSION_KEY = 'phenomeReaderSession';
 const STATE_KEY = 'phenomeReaderState';

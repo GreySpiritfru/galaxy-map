@@ -117,7 +117,7 @@
     },
     {
       "id": 333,
-      "name": "HUM2 PLANET VirikMog",
+      "name": "Вирик Мог",
       "rawName": "HUM2_PLANET_VirikMog",
       "planetClass": "pc_barren_cold",
       "size": 22,
@@ -147,7 +147,7 @@
     },
     {
       "id": 334,
-      "name": "ASTEROID FORMAT",
+      "name": "NCC-784",
       "rawName": "ASTEROID_NAME_FORMAT",
       "planetClass": "pc_asteroid",
       "size": 5,
@@ -172,7 +172,7 @@
     },
     {
       "id": 335,
-      "name": "ASTEROID FORMAT",
+      "name": "FL-193",
       "rawName": "ASTEROID_NAME_FORMAT",
       "planetClass": "pc_asteroid",
       "size": 5,
@@ -197,7 +197,7 @@
     },
     {
       "id": 336,
-      "name": "HUM2 PLANET PithajMog",
+      "name": "Питай Мог",
       "rawName": "HUM2_PLANET_PithajMog",
       "planetClass": "pc_barren",
       "size": 26,
@@ -229,7 +229,7 @@
     },
     {
       "id": 337,
-      "name": "HUM2 PLANET ViSumat",
+      "name": "Ви Сумат",
       "rawName": "HUM2_PLANET_ViSumat",
       "planetClass": "pc_barren",
       "size": 7,
@@ -258,7 +258,7 @@
     },
     {
       "id": 338,
-      "name": "HUM2 PLANET IlastMog",
+      "name": "Иласт Мог",
       "rawName": "HUM2_PLANET_IlastMog",
       "planetClass": "pc_gas_giant",
       "size": 25,
@@ -290,7 +290,7 @@
     },
     {
       "id": 339,
-      "name": "HUM2 PLANET RoknimMog",
+      "name": "Рокним Мог",
       "rawName": "HUM2_PLANET_RoknimMog",
       "planetClass": "pc_barren",
       "size": 7,
@@ -359,7 +359,7 @@
     },
     {
       "id": 341,
-      "name": "HUM2 PLANET ViTalas",
+      "name": "Ви Талас",
       "rawName": "HUM2_PLANET_ViTalas",
       "planetClass": "pc_gas_giant",
       "size": 29,
@@ -392,7 +392,7 @@
     },
     {
       "id": 342,
-      "name": "HUM2 PLANET ViMakal",
+      "name": "Ви Макал",
       "rawName": "HUM2_PLANET_ViMakal",
       "planetClass": "pc_barren",
       "size": 20,
@@ -423,7 +423,7 @@
     },
     {
       "id": 343,
-      "name": "HUM2 PLANET ViPostam",
+      "name": "Ви Постам",
       "rawName": "HUM2_PLANET_ViPostam",
       "planetClass": "pc_frozen",
       "size": 11,
@@ -453,7 +453,7 @@
     },
     {
       "id": 344,
-      "name": "HUM2 PLANET ViTillik",
+      "name": "Ви Тиллик",
       "rawName": "HUM2_PLANET_ViTillik",
       "planetClass": "pc_gas_giant",
       "size": 29,
@@ -485,7 +485,7 @@
     },
     {
       "id": 345,
-      "name": "HUM2 PLANET KadmanaMog",
+      "name": "Кадмана Мог",
       "rawName": "HUM2_PLANET_KadmanaMog",
       "planetClass": "pc_frozen",
       "size": 8,
@@ -521,7 +521,7 @@
     },
     {
       "id": 346,
-      "name": "HUM2 PLANET ViOram",
+      "name": "Ви Орам",
       "rawName": "HUM2_PLANET_ViOram",
       "planetClass": "pc_gas_giant",
       "size": 20,

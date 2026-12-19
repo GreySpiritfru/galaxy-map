@@ -155,7 +155,7 @@
     },
     {
       "id": 1823,
-      "name": "PLANET FORMAT",
+      "name": "Корона Солвирис II",
       "rawName": "PLANET_NAME_FORMAT",
       "planetClass": "pc_molten",
       "size": 17,
@@ -222,7 +222,7 @@
     },
     {
       "id": 1825,
-      "name": "ASTEROID FORMAT",
+      "name": "V413-97",
       "rawName": "ASTEROID_NAME_FORMAT",
       "planetClass": "pc_asteroid",
       "size": 5,
@@ -247,7 +247,7 @@
     },
     {
       "id": 1826,
-      "name": "ASTEROID FORMAT",
+      "name": "VK1-956",
       "rawName": "ASTEROID_NAME_FORMAT",
       "planetClass": "pc_asteroid",
       "size": 5,
@@ -272,7 +272,7 @@
     },
     {
       "id": 1827,
-      "name": "PLANET FORMAT",
+      "name": "Корона Солвирис IV",
       "rawName": "PLANET_NAME_FORMAT",
       "planetClass": "pc_barren",
       "size": 24,
@@ -302,7 +302,7 @@
     },
     {
       "id": 1828,
-      "name": "PLANET FORMAT",
+      "name": "Корона Солвирис V",
       "rawName": "PLANET_NAME_FORMAT",
       "planetClass": "pc_barren",
       "size": 23,
@@ -334,7 +334,7 @@
     },
     {
       "id": 1829,
-      "name": "PLANET FORMAT",
+      "name": "Корона Солвирис VI",
       "rawName": "PLANET_NAME_FORMAT",
       "planetClass": "pc_gas_giant",
       "size": 18,
@@ -364,7 +364,7 @@
     },
     {
       "id": 1830,
-      "name": "SUBPLANET FORMAT",
+      "name": "Корона Солвирис VIa",
       "rawName": "SUBPLANET_NAME_FORMAT",
       "planetClass": "pc_barren",
       "size": 6,
@@ -393,7 +393,7 @@
     },
     {
       "id": 1831,
-      "name": "SUBPLANET FORMAT",
+      "name": "Корона Солвирис VIb",
       "rawName": "SUBPLANET_NAME_FORMAT",
       "planetClass": "pc_frozen",
       "size": 8,
@@ -430,7 +430,7 @@
     },
     {
       "id": 1832,
-      "name": "SUBPLANET FORMAT",
+      "name": "Корона Солвирис VIc",
       "rawName": "SUBPLANET_NAME_FORMAT",
       "planetClass": "pc_frozen",
       "size": 7,
@@ -467,7 +467,7 @@
     },
     {
       "id": 1833,
-      "name": "PLANET FORMAT",
+      "name": "Корона Солвирис VII",
       "rawName": "PLANET_NAME_FORMAT",
       "planetClass": "pc_gas_giant",
       "size": 31,
@@ -499,7 +499,7 @@
     },
     {
       "id": 1834,
-      "name": "SUBPLANET FORMAT",
+      "name": "Корона Солвирис VIIa",
       "rawName": "SUBPLANET_NAME_FORMAT",
       "planetClass": "pc_frozen",
       "size": 9,
@@ -536,7 +536,7 @@
     },
     {
       "id": 1835,
-      "name": "SUBPLANET FORMAT",
+      "name": "Корона Солвирис VIIb",
       "rawName": "SUBPLANET_NAME_FORMAT",
       "planetClass": "pc_frozen",
       "size": 9,
@@ -572,7 +572,7 @@
     },
     {
       "id": 1836,
-      "name": "SUBPLANET FORMAT",
+      "name": "Корона Солвирис VIIc",
       "rawName": "SUBPLANET_NAME_FORMAT",
       "planetClass": "pc_frozen",
       "size": 10,
@@ -609,7 +609,7 @@
     },
     {
       "id": 1837,
-      "name": "PLANET FORMAT",
+      "name": "Корона Солвирис VIII",
       "rawName": "PLANET_NAME_FORMAT",
       "planetClass": "pc_gas_giant",
       "size": 27,

@@ -122,7 +122,7 @@
     },
     {
       "id": 2967,
-      "name": "PLANET FORMAT",
+      "name": "Компас Хора I",
       "rawName": "PLANET_NAME_FORMAT",
       "planetClass": "pc_barren",
       "size": 17,
@@ -152,7 +152,7 @@
     },
     {
       "id": 2968,
-      "name": "PLANET FORMAT",
+      "name": "Компас Хора II",
       "rawName": "PLANET_NAME_FORMAT",
       "planetClass": "pc_barren",
       "size": 10,
@@ -181,7 +181,7 @@
     },
     {
       "id": 2969,
-      "name": "PLANET FORMAT",
+      "name": "Компас Хора III",
       "rawName": "PLANET_NAME_FORMAT",
       "planetClass": "pc_frozen",
       "size": 16,
@@ -218,7 +218,7 @@
     },
     {
       "id": 2970,
-      "name": "PLANET FORMAT",
+      "name": "Компас Хора IV",
       "rawName": "PLANET_NAME_FORMAT",
       "planetClass": "pc_barren",
       "size": 20,

@@ -111,7 +111,7 @@
     },
     {
       "id": 89,
-      "name": "LITHOID3 PLANET Hjossun",
+      "name": "Хьоссун",
       "rawName": "LITHOID3_PLANET_Hjossun",
       "planetClass": "pc_barren_cold",
       "size": 14,
@@ -140,7 +140,7 @@
     },
     {
       "id": 90,
-      "name": "LITHOID3 PLANET Khnunnech",
+      "name": "Кнуннек",
       "rawName": "LITHOID3_PLANET_Khnunnech",
       "planetClass": "pc_gas_giant",
       "size": 18,
@@ -211,7 +211,7 @@
     },
     {
       "id": 92,
-      "name": "LITHOID3 PLANET LehtMaawr",
+      "name": "Лехт Маайр",
       "rawName": "LITHOID3_PLANET_LehtMaawr",
       "planetClass": "pc_gas_giant",
       "size": 34,
@@ -241,7 +241,7 @@
     },
     {
       "id": 93,
-      "name": "LITHOID3 PLANET Lommh",
+      "name": "Ломм",
       "rawName": "LITHOID3_PLANET_Lommh",
       "planetClass": "pc_barren",
       "size": 9,
@@ -270,7 +270,7 @@
     },
     {
       "id": 94,
-      "name": "LITHOID3 PLANET Ophrenn",
+      "name": "О'френн",
       "rawName": "LITHOID3_PLANET_Ophrenn",
       "planetClass": "pc_barren",
       "size": 9,
@@ -299,7 +299,7 @@
     },
     {
       "id": 95,
-      "name": "LITHOID3 PLANET Danntoch",
+      "name": "Даннток",
       "rawName": "LITHOID3_PLANET_Danntoch",
       "planetClass": "pc_gas_giant",
       "size": 33,
@@ -331,7 +331,7 @@
     },
     {
       "id": 96,
-      "name": "LITHOID3 PLANET Mektuun",
+      "name": "Мек'туун",
       "rawName": "LITHOID3_PLANET_Mektuun",
       "planetClass": "pc_frozen",
       "size": 6,
@@ -422,7 +422,7 @@
     },
     {
       "id": 98,
-      "name": "LITHOID3 PLANET KalunnSkhree",
+      "name": "Ка'лунн Скрии",
       "rawName": "LITHOID3_PLANET_KalunnSkhree",
       "planetClass": "pc_molten",
       "size": 17,
@@ -453,7 +453,7 @@
     },
     {
       "id": 99,
-      "name": "LITHOID3 PLANET Tinuun",
+      "name": "Тинуун",
       "rawName": "LITHOID3_PLANET_Tinuun",
       "planetClass": "pc_molten",
       "size": 9,
@@ -484,7 +484,7 @@
     },
     {
       "id": 100,
-      "name": "LITHOID3 PLANET Rhevenn",
+      "name": "Ревенн",
       "rawName": "LITHOID3_PLANET_Rhevenn",
       "planetClass": "pc_barren",
       "size": 29,
@@ -514,7 +514,7 @@
     },
     {
       "id": 101,
-      "name": "LITHOID3 PLANET Laarhphenn",
+      "name": "Лаар'ферр",
       "rawName": "LITHOID3_PLANET_Laarhphenn",
       "planetClass": "pc_molten",
       "size": 7,
@@ -600,7 +600,7 @@
     },
     {
       "id": 103,
-      "name": "LITHOID3 PLANET Aonphunn",
+      "name": "Аон'фунн",
       "rawName": "LITHOID3_PLANET_Aonphunn",
       "planetClass": "pc_molten",
       "size": 14,
@@ -630,7 +630,7 @@
     },
     {
       "id": 104,
-      "name": "LITHOID3 PLANET Rhunn",
+      "name": "Рунн",
       "rawName": "LITHOID3_PLANET_Rhunn",
       "planetClass": "pc_molten",
       "size": 28,
@@ -661,7 +661,7 @@
     },
     {
       "id": 105,
-      "name": "LITHOID3 PLANET PhlonnKhtuun",
+      "name": "Флонн К'туун",
       "rawName": "LITHOID3_PLANET_PhlonnKhtuun",
       "planetClass": "pc_toxic",
       "size": 23,

@@ -11,6 +11,7 @@
 import argparse
 import colorsys
 from collections import Counter
+from dataclasses import dataclass
 import io
 import json
 import math
@@ -33,6 +34,9 @@ DEFAULT_GAME = Path(r"E:\SteamLibrary\steamapps\common\Stellaris")
 
 # Резервный словарь русских названий для Солнечной системы (если ключ не найден в yml)
 FALLBACK_NAMES_RU = {
+    "PLANET_NAME_FORMAT": "$PARENT$ $NUMERAL$",
+    "SUBPLANET_NAME_FORMAT": "$PARENT$$NUMERAL$",
+    "ASTEROID_NAME_FORMAT": "$prefix$$suffix$",
     "NAME_Sol": "Солнце",
     "NAME_Mercury": "Меркурий",
     "NAME_Venus": "Венера",
@@ -367,6 +371,49 @@ def field(source, key, default=""):
 
 def section(source, key):
     return next((body for _, body in blocks(source, key)), "")
+
+
+@dataclass
+class SavedName:
+    key: str
+    literal: bool
+    variables: dict[str, "SavedName"]
+
+    def localisation_keys(self):
+        if not self.literal:
+            yield self.key
+        for value in self.variables.values():
+            yield from value.localisation_keys()
+
+    def display(self, localisation):
+        if self.literal:
+            return self.key
+        text = localisation.get(self.key) or FALLBACK_NAMES_RU.get(self.key)
+        if not text:
+            text = self.key.removeprefix("NAME_").replace("_", " ")
+        if self.variables:
+            values = {key: value.display(localisation) for key, value in self.variables.items()}
+            text = re.sub(r"\$([^$]+)\$", lambda token: values.get(token[1], token[0]), text)
+        return text
+
+
+def saved_name(source, default=""):
+    variables = {}
+    depth = 0
+    for token in re.finditer(r'"(?:\\.|[^"\\])*"|[{}]', section(source, "variables")):
+        if token[0] == "{":
+            if depth == 0:
+                start = token.end()
+            depth += 1
+        elif token[0] == "}":
+            depth -= 1
+            if depth == 0:
+                item = token.string[start:token.start()]
+                variables[field(item, "key")] = saved_name(section(item, "value"))
+
+    # A nested variable's literal flag does not apply to the enclosing template.
+    header = re.split(r"\bvariables\s*=", source, maxsplit=1)[0]
+    return SavedName(field(header, "key", default), field(header, "literal") == "yes", variables)
 
 
 def game_files(game, mod, folder, pattern):
@@ -899,13 +946,11 @@ def build_system(slug_ru: str, save_path: Path, mod_dir: Path, game_dir: Path, r
     name_keys = set()
     for pid in pids:
         pb = snapshot.planets[pid]
-        name_block = section(pb, "name")
-        raw_name = field(name_block, "key", f"Body {pid}")
-        member = re.fullmatch(r"STAR_NAME_(\d+)_OF_\d+", raw_name)
+        name = saved_name(section(pb, "name"), f"Body {pid}")
+        member = re.fullmatch(r"STAR_NAME_(\d+)_OF_\d+", name.key)
         if member:
-            raw_name = field(section(name_block, "value"), "key", raw_name)
-        if raw_name.startswith("NAME_"):
-            name_keys.add(raw_name)
+            name = name.variables.get("NAME", name)
+        name_keys.update(name.localisation_keys())
         pclass = field(pb, "planet_class", "pc_barren")
         x, y = coords(pb)
         sz_m = re.search(r"planet_size=(\d+)", pb)
@@ -915,7 +960,8 @@ def build_system(slug_ru: str, save_path: Path, mod_dir: Path, game_dir: Path, r
         ring_tag = (ring_m.group(1), ring_m.group(2)) if ring_m else None
         raw_bodies.append({
             "id": int(pid),
-            "rawName": raw_name,
+            "rawName": name.key,
+            "savedName": name,
             "starMember": int(member[1]) if member else None,
             "planetClass": pclass,
             "entity": int(field(pb, "entity", "0")),
@@ -953,7 +999,7 @@ def build_system(slug_ru: str, save_path: Path, mod_dir: Path, game_dir: Path, r
     for b in raw_bodies:
         rn = b["rawName"]
         pclass = b["planetClass"]
-        display_name = ru_loc.get(rn) or FALLBACK_NAMES_RU.get(rn) or rn.replace("NAME_", "").replace("_", " ")
+        display_name = b["savedName"].display(ru_loc)
         member = b["starMember"] or (star_index[b["id"]] if b["isStar"] and duplicates[rn] > 1 else None)
         if member and len(stars) > 1:
             display_name += f" {chr(ord('A') + member - 1)}"
