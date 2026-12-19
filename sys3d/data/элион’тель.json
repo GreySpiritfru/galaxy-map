@@ -153,6 +153,7 @@
       "moonOf": null,
       "hasRing": true,
       "texture": "assets/planets/wp_nw_gasgiant_52_2k_2048.webp",
+      "bandRelief": 2.4,
       "normalMap": null,
       "normalHasEmissive": false,
       "specularMap": null,
@@ -184,7 +185,7 @@
       "moonOf": null,
       "hasRing": false,
       "texture": "assets/planets/wp_nw_chalk_1_2048.webp",
-      "normalMap": "assets/planets/wp_nw_chalk_1_normal_2048.webp",
+      "normalMap": "assets/planets/wp_nw_chalk_1_normal_2048_lossless.webp",
       "normalHasEmissive": false,
       "specularMap": "assets/planets/wp_nw_chalk_1_spec_2048.webp",
       "nightLights": "assets/planets/night_lights_2048.webp",
@@ -192,8 +193,9 @@
       "buildings": 4,
       "clouds": {
         "map": "assets/clouds/wp_nw_clouds_medium_06_4k_diffuse_2048.webp",
-        "normalMap": "assets/clouds/wp_nw_clouds_medium_06_4k_normal_2048.webp",
+        "normalMap": "assets/clouds/wp_nw_clouds_medium_06_4k_normal_2048_lossless.webp",
         "shadowMap": "assets/clouds/wp_nw_clouds_medium_06_2k_shadow_diffuse_2048.webp",
+        "normalScale": 3.1,
         "opacity": 0.9,
         "speed": 0.042
       },
@@ -204,7 +206,8 @@
       },
       "entity": 0,
       "entityName": "wp_nw_continental_9_01_entity",
-      "ringTexture": null
+      "ringTexture": null,
+      "normalScale": 4.36
     },
     {
       "id": 92,
@@ -221,6 +224,7 @@
       "moonOf": null,
       "hasRing": false,
       "texture": "assets/planets/wp_nw_gasgiant_57_2k_2048.webp",
+      "bandRelief": 2.4,
       "normalMap": null,
       "normalHasEmissive": false,
       "specularMap": null,
@@ -308,6 +312,7 @@
       "moonOf": null,
       "hasRing": true,
       "texture": "assets/planets/wp_nw_gasgiant_14_2k_2048.webp",
+      "bandRelief": 2.4,
       "normalMap": null,
       "normalHasEmissive": false,
       "specularMap": null,
@@ -345,8 +350,9 @@
       "nightLights": null,
       "clouds": {
         "map": "assets/clouds/clouds_thin_diffuse_1024.webp",
-        "normalMap": "assets/clouds/clouds_thin_normal_1024.webp",
+        "normalMap": "assets/clouds/clouds_thin_normal_1024_lossless.webp",
         "shadowMap": "assets/clouds/clouds_thin_shadow_diffuse_1024.webp",
+        "normalScale": 3.96,
         "opacity": 0.65,
         "speed": 0.042
       },
@@ -375,7 +381,7 @@
       "hasRing": false,
       "texture": "assets/planets/brown_dwarf_01_2048.webp",
       "surfaceShader": "PdxMeshPlanetEmissive",
-      "normalMap": "assets/planets/brown_dwarf_03_normal_2048.webp",
+      "normalMap": "assets/planets/brown_dwarf_03_normal_2048_lossless.webp",
       "normalHasEmissive": false,
       "specularMap": "assets/planets/brown_dwarf_01_spec_2048.webp",
       "nightLights": null,
@@ -491,7 +497,7 @@
       "moonOf": 97,
       "hasRing": false,
       "texture": "assets/planets/wp_nw_barren_40_2k_2048.webp",
-      "normalMap": "assets/planets/wp_nw_barren_40_2k_normal_2048.webp",
+      "normalMap": "assets/planets/wp_nw_barren_40_2k_normal_2048_lossless.webp",
       "normalHasEmissive": false,
       "specularMap": null,
       "nightLights": null,
@@ -503,7 +509,8 @@
       },
       "entity": 38,
       "entityName": "barren_planet_39_entity",
-      "ringTexture": null
+      "ringTexture": null,
+      "normalScale": 1.75
     },
     {
       "id": 101,
@@ -552,7 +559,7 @@
       "hasRing": false,
       "texture": "assets/planets/brown_dwarf_03_2048.webp",
       "surfaceShader": "PdxMeshPlanetEmissive",
-      "normalMap": "assets/planets/brown_dwarf_03_normal_2048.webp",
+      "normalMap": "assets/planets/brown_dwarf_03_normal_2048_lossless.webp",
       "normalHasEmissive": false,
       "specularMap": "assets/planets/brown_dwarf_01_spec_2048.webp",
       "nightLights": null,

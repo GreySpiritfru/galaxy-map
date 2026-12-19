@@ -154,7 +154,7 @@
       "moonOf": null,
       "hasRing": true,
       "texture": "assets/planets/wp_nw_cold_barren_35_2k_2048.webp",
-      "normalMap": "assets/planets/wp_nw_cold_barren_35_2k_normal_2048.webp",
+      "normalMap": "assets/planets/wp_nw_cold_barren_35_2k_normal_2048_lossless.webp",
       "normalHasEmissive": false,
       "specularMap": null,
       "nightLights": null,
@@ -171,7 +171,8 @@
       "ringOuter": 2.15,
       "ringTint": "#c8eeff",
       "ringBrightness": 2.8,
-      "ringAlphaPow": 0.48
+      "ringAlphaPow": 0.48,
+      "normalScale": 4.52
     }
   ]
 }

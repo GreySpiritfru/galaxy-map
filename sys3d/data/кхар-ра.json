@@ -130,7 +130,7 @@
       "moonOf": null,
       "hasRing": false,
       "texture": "assets/planets/wp_nw_cold_barren_27_2k_2048.webp",
-      "normalMap": "assets/planets/wp_nw_cold_barren_27_2k_normal_2048.webp",
+      "normalMap": "assets/planets/wp_nw_cold_barren_27_2k_normal_2048_lossless.webp",
       "normalHasEmissive": false,
       "specularMap": null,
       "nightLights": null,
@@ -142,7 +142,8 @@
       },
       "entity": 25,
       "entityName": "cold_barren_planet_26_entity",
-      "ringTexture": null
+      "ringTexture": null,
+      "normalScale": 2.21
     },
     {
       "id": 334,
@@ -302,7 +303,7 @@
       "moonOf": 338,
       "hasRing": false,
       "texture": "assets/planets/wp_nw_barren_39_2k_1024.webp",
-      "normalMap": "assets/planets/wp_nw_barren_39_2k_normal_1024.webp",
+      "normalMap": "assets/planets/wp_nw_barren_39_2k_normal_1024_lossless.webp",
       "normalHasEmissive": false,
       "specularMap": null,
       "nightLights": null,
@@ -314,7 +315,8 @@
       },
       "entity": 37,
       "entityName": "barren_planet_38_entity",
-      "ringTexture": null
+      "ringTexture": null,
+      "normalScale": 2.93
     },
     {
       "id": 340,
@@ -331,7 +333,7 @@
       "moonOf": 338,
       "hasRing": false,
       "texture": "assets/planets/wp_nw_sanguine_1_1024.webp",
-      "normalMap": "assets/planets/wp_nw_sanguine_1_normal_1024.webp",
+      "normalMap": "assets/planets/wp_nw_sanguine_1_normal_1024_lossless.webp",
       "normalHasEmissive": false,
       "specularMap": "assets/planets/wp_nw_sanguine_1_spec_1024.webp",
       "nightLights": "assets/planets/night_lights_2048.webp",
@@ -339,8 +341,9 @@
       "buildings": 4,
       "clouds": {
         "map": "assets/clouds/wp_nw_clouds_thin_05_4k_diffuse_1024.webp",
-        "normalMap": "assets/clouds/wp_nw_clouds_thin_05_4k_normal_1024.webp",
+        "normalMap": "assets/clouds/wp_nw_clouds_thin_05_4k_normal_1024_lossless.webp",
         "shadowMap": "assets/clouds/wp_nw_clouds_thin_05_2k_shadow_diffuse_1024.webp",
+        "normalScale": 4.0,
         "opacity": 0.65,
         "speed": 0.042
       },
@@ -351,7 +354,8 @@
       },
       "entity": 1,
       "entityName": "wp_nw_ocean_11_01_entity",
-      "ringTexture": null
+      "ringTexture": null,
+      "normalScale": 3.9
     },
     {
       "id": 341,
@@ -368,6 +372,7 @@
       "moonOf": null,
       "hasRing": true,
       "texture": "assets/planets/wp_nw_gasgiant_30_2k_2048.webp",
+      "bandRelief": 2.4,
       "normalMap": null,
       "normalHasEmissive": false,
       "specularMap": null,
@@ -431,7 +436,7 @@
       "moonOf": null,
       "hasRing": false,
       "texture": "assets/planets/wp_nw_frozen_25_2k_2048.webp",
-      "normalMap": "assets/planets/wp_nw_frozen_25_2k_normal_2048.webp",
+      "normalMap": "assets/planets/wp_nw_frozen_25_2k_normal_2048_lossless.webp",
       "normalHasEmissive": false,
       "specularMap": "assets/planets/wp_nw_frozen_25_2k_spec_2048.webp",
       "nightLights": null,
@@ -443,7 +448,8 @@
       },
       "entity": 24,
       "entityName": "frozen_planet_25_entity",
-      "ringTexture": null
+      "ringTexture": null,
+      "normalScale": 3.33
     },
     {
       "id": 344,
@@ -460,6 +466,7 @@
       "moonOf": null,
       "hasRing": true,
       "texture": "assets/planets/wp_nw_gasgiant_46_2k_2048.webp",
+      "bandRelief": 2.4,
       "normalMap": null,
       "normalHasEmissive": false,
       "specularMap": null,
@@ -497,8 +504,9 @@
       "nightLights": null,
       "clouds": {
         "map": "assets/clouds/clouds_thin_diffuse_1024.webp",
-        "normalMap": "assets/clouds/clouds_thin_normal_1024.webp",
+        "normalMap": "assets/clouds/clouds_thin_normal_1024_lossless.webp",
         "shadowMap": "assets/clouds/clouds_thin_shadow_diffuse_1024.webp",
+        "normalScale": 3.96,
         "opacity": 0.65,
         "speed": 0.042
       },
@@ -526,6 +534,7 @@
       "moonOf": null,
       "hasRing": true,
       "texture": "assets/planets/wp_nw_gasgiant_52_2k_2048.webp",
+      "bandRelief": 2.4,
       "normalMap": null,
       "normalHasEmissive": false,
       "specularMap": null,

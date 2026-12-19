@@ -96,7 +96,8 @@
           "height": -16.8,
           "billboard": true
         }
-      ]
+      ],
+      "style": "globule"
     },
     {
       "kind": "dark_blue_globule_object_small",
@@ -135,7 +136,8 @@
           "height": -5.376,
           "billboard": true
         }
-      ]
+      ],
+      "style": "globule"
     },
     {
       "kind": "dark_blue_globule_object_small",
@@ -174,7 +176,8 @@
           "height": -5.376,
           "billboard": true
         }
-      ]
+      ],
+      "style": "globule"
     },
     {
       "kind": "dark_blue_globule_object_small",
@@ -213,7 +216,8 @@
           "height": -5.376,
           "billboard": true
         }
-      ]
+      ],
+      "style": "globule"
     },
     {
       "kind": "dark_blue_globule_object_medium",
@@ -252,7 +256,8 @@
           "height": -16.8,
           "billboard": true
         }
-      ]
+      ],
+      "style": "globule"
     },
     {
       "kind": "dark_blue_globule_object_small",
@@ -291,7 +296,8 @@
           "height": -5.376,
           "billboard": true
         }
-      ]
+      ],
+      "style": "globule"
     },
     {
       "kind": "dark_blue_globule_object_small",
@@ -330,7 +336,8 @@
           "height": -5.376,
           "billboard": true
         }
-      ]
+      ],
+      "style": "globule"
     },
     {
       "kind": "dark_blue_globule_object_small",
@@ -369,7 +376,8 @@
           "height": -5.376,
           "billboard": true
         }
-      ]
+      ],
+      "style": "globule"
     },
     {
       "kind": "dark_blue_globule_object_medium",
@@ -408,7 +416,8 @@
           "height": -16.8,
           "billboard": true
         }
-      ]
+      ],
+      "style": "globule"
     },
     {
       "kind": "dark_blue_globule_object_small",
@@ -447,7 +456,8 @@
           "height": -5.376,
           "billboard": true
         }
-      ]
+      ],
+      "style": "globule"
     },
     {
       "kind": "dark_blue_globule_object_small",
@@ -486,7 +496,8 @@
           "height": -5.376,
           "billboard": true
         }
-      ]
+      ],
+      "style": "globule"
     },
     {
       "kind": "dark_blue_globule_object_small",
@@ -525,7 +536,8 @@
           "height": -5.376,
           "billboard": true
         }
-      ]
+      ],
+      "style": "globule"
     },
     {
       "kind": "dark_blue_globule_object_medium",
@@ -564,7 +576,8 @@
           "height": -16.8,
           "billboard": true
         }
-      ]
+      ],
+      "style": "globule"
     },
     {
       "kind": "dark_blue_globule_object_small",
@@ -603,7 +616,8 @@
           "height": -5.376,
           "billboard": true
         }
-      ]
+      ],
+      "style": "globule"
     },
     {
       "kind": "dark_blue_globule_object_small",
@@ -642,7 +656,8 @@
           "height": -5.376,
           "billboard": true
         }
-      ]
+      ],
+      "style": "globule"
     },
     {
       "kind": "dark_blue_globule_object_small",
@@ -681,7 +696,8 @@
           "height": -5.376,
           "billboard": true
         }
-      ]
+      ],
+      "style": "globule"
     },
     {
       "kind": "dark_blue_globule_object_medium",
@@ -720,7 +736,8 @@
           "height": -16.8,
           "billboard": true
         }
-      ]
+      ],
+      "style": "globule"
     },
     {
       "kind": "dark_blue_globule_object_small",
@@ -759,7 +776,8 @@
           "height": -5.376,
           "billboard": true
         }
-      ]
+      ],
+      "style": "globule"
     },
     {
       "kind": "dark_blue_globule_object_small",
@@ -798,7 +816,8 @@
           "height": -5.376,
           "billboard": true
         }
-      ]
+      ],
+      "style": "globule"
     },
     {
       "kind": "dark_blue_globule_object_small",
@@ -837,7 +856,8 @@
           "height": -5.376,
           "billboard": true
         }
-      ]
+      ],
+      "style": "globule"
     },
     {
       "kind": "dark_blue_globule_object_medium",
@@ -876,7 +896,8 @@
           "height": -16.8,
           "billboard": true
         }
-      ]
+      ],
+      "style": "globule"
     },
     {
       "kind": "dark_blue_globule_object_small",
@@ -915,7 +936,8 @@
           "height": -5.376,
           "billboard": true
         }
-      ]
+      ],
+      "style": "globule"
     },
     {
       "kind": "dark_blue_globule_object_small",
@@ -954,7 +976,8 @@
           "height": -5.376,
           "billboard": true
         }
-      ]
+      ],
+      "style": "globule"
     },
     {
       "kind": "dark_blue_globule_object_small",
@@ -993,7 +1016,8 @@
           "height": -5.376,
           "billboard": true
         }
-      ]
+      ],
+      "style": "globule"
     },
     {
       "kind": "dark_blue_globule_object_medium",
@@ -1032,7 +1056,8 @@
           "height": -16.8,
           "billboard": true
         }
-      ]
+      ],
+      "style": "globule"
     },
     {
       "kind": "dark_blue_globule_object_small",
@@ -1071,7 +1096,8 @@
           "height": -5.376,
           "billboard": true
         }
-      ]
+      ],
+      "style": "globule"
     },
     {
       "kind": "dark_blue_globule_object_small",
@@ -1110,7 +1136,8 @@
           "height": -5.376,
           "billboard": true
         }
-      ]
+      ],
+      "style": "globule"
     },
     {
       "kind": "dark_blue_globule_object_small",
@@ -1149,7 +1176,8 @@
           "height": -5.376,
           "billboard": true
         }
-      ]
+      ],
+      "style": "globule"
     },
     {
       "kind": "dark_blue_globule_object_medium",
@@ -1188,7 +1216,8 @@
           "height": -16.8,
           "billboard": true
         }
-      ]
+      ],
+      "style": "globule"
     },
     {
       "kind": "dark_blue_globule_object_small",
@@ -1227,7 +1256,8 @@
           "height": -5.376,
           "billboard": true
         }
-      ]
+      ],
+      "style": "globule"
     },
     {
       "kind": "dark_blue_globule_object_small",
@@ -1266,7 +1296,8 @@
           "height": -5.376,
           "billboard": true
         }
-      ]
+      ],
+      "style": "globule"
     },
     {
       "kind": "dark_blue_globule_object_small",
@@ -1305,7 +1336,8 @@
           "height": -5.376,
           "billboard": true
         }
-      ]
+      ],
+      "style": "globule"
     },
     {
       "kind": "dark_blue_globule_object_medium",
@@ -1344,7 +1376,8 @@
           "height": -16.8,
           "billboard": true
         }
-      ]
+      ],
+      "style": "globule"
     },
     {
       "kind": "dark_blue_globule_object_small",
@@ -1383,7 +1416,8 @@
           "height": -5.376,
           "billboard": true
         }
-      ]
+      ],
+      "style": "globule"
     },
     {
       "kind": "dark_blue_globule_object_small",
@@ -1422,7 +1456,8 @@
           "height": -5.376,
           "billboard": true
         }
-      ]
+      ],
+      "style": "globule"
     },
     {
       "kind": "dark_blue_globule_object_small",
@@ -1461,7 +1496,8 @@
           "height": -5.376,
           "billboard": true
         }
-      ]
+      ],
+      "style": "globule"
     }
   ],
   "belts": [],
@@ -1684,7 +1720,7 @@
         "map": "assets/clouds/wp_nw_clouds_medium_05_4k_diffuse_2048.webp",
         "normalMap": "assets/clouds/wp_nw_clouds_medium_05_4k_normal_2048_lossless.webp",
         "shadowMap": "assets/clouds/wp_nw_clouds_medium_05_2k_shadow_diffuse_2048.webp",
-        "normalScale": 3.0,
+        "normalScale": 2.98,
         "opacity": 0.65,
         "speed": 0.042
       },
@@ -1696,7 +1732,7 @@
       "entity": 2,
       "entityName": "gaia_planet_03_entity",
       "ringTexture": null,
-      "normalScale": 3.2
+      "normalScale": 3.21
     },
     {
       "id": 8508,
@@ -1713,6 +1749,7 @@
       "moonOf": null,
       "hasRing": true,
       "texture": "assets/planets/wp_nw_gasgiant_55_2k_2048.webp",
+      "bandRelief": 2.4,
       "normalMap": null,
       "normalHasEmissive": false,
       "specularMap": null,
@@ -1745,14 +1782,15 @@
       "moonOf": 8508,
       "hasRing": false,
       "texture": "assets/planets/wp_nw_toxic_05_2k_1024.webp",
-      "normalMap": "assets/planets/wp_nw_toxic_05_2k_normal_1024.webp",
+      "normalMap": "assets/planets/wp_nw_toxic_05_2k_normal_1024_lossless.webp",
       "normalHasEmissive": false,
       "specularMap": "assets/planets/wp_nw_toxic_05_2k_spec_1024.webp",
       "nightLights": null,
       "clouds": {
         "map": "assets/clouds/wp_nw_clouds_toxic_01_4k_diffuse_1024.webp",
-        "normalMap": "assets/clouds/wp_nw_clouds_toxic_01_2k_normal_1024.webp",
+        "normalMap": "assets/clouds/wp_nw_clouds_toxic_01_2k_normal_1024_lossless.webp",
         "shadowMap": "assets/clouds/wp_nw_clouds_toxic_01_2k_shadow_diffuse_1024.webp",
+        "normalScale": 5.0,
         "opacity": 0.65,
         "speed": 0.042,
         "albedoGain": [
@@ -1760,7 +1798,6 @@
           0.93,
           1.55
         ],
-        "normalScale": 5.0,
         "whiteMix": 0.12
       },
       "atmosphere": {
@@ -1771,12 +1808,12 @@
       "entity": 4,
       "entityName": "toxic_planet_05_entity",
       "ringTexture": null,
+      "normalScale": 5.0,
       "albedoGain": [
         0.65,
         0.7,
         3.6
       ],
-      "normalScale": 5.0,
       "hazeReflection": 1.35
     },
     {
@@ -1807,7 +1844,7 @@
       "entity": 11,
       "entityName": "cold_barren_planet_12_entity",
       "ringTexture": null,
-      "normalScale": 5.0
+      "normalScale": 4.48
     }
   ]
 }

@@ -138,8 +138,9 @@
       "buildings": 2,
       "clouds": {
         "map": "assets/clouds/clouds_thin_diffuse_2048.webp",
-        "normalMap": "assets/clouds/clouds_thin_normal_2048.webp",
+        "normalMap": "assets/clouds/clouds_thin_normal_2048_lossless.webp",
         "shadowMap": "assets/clouds/clouds_thin_shadow_diffuse_2048.webp",
+        "normalScale": 2.92,
         "opacity": 0.65,
         "speed": 0.042
       },
@@ -284,7 +285,7 @@
       "moonOf": null,
       "hasRing": false,
       "texture": "assets/planets/wp_nw_barren_14_2k_2048.webp",
-      "normalMap": "assets/planets/wp_nw_barren_14_2k_normal_2048.webp",
+      "normalMap": "assets/planets/wp_nw_barren_14_2k_normal_2048_lossless.webp",
       "normalHasEmissive": false,
       "specularMap": null,
       "nightLights": null,
@@ -296,7 +297,8 @@
       },
       "entity": 12,
       "entityName": "barren_planet_13_entity",
-      "ringTexture": null
+      "ringTexture": null,
+      "normalScale": 2.83
     },
     {
       "id": 1828,
@@ -345,6 +347,7 @@
       "moonOf": null,
       "hasRing": false,
       "texture": "assets/planets/wp_nw_gasgiant_52_2k_2048.webp",
+      "bandRelief": 2.4,
       "normalMap": null,
       "normalHasEmissive": false,
       "specularMap": null,
@@ -403,14 +406,15 @@
       "moonOf": 1829,
       "hasRing": false,
       "texture": "assets/planets/wp_nw_frozen_29_2k_1024.webp",
-      "normalMap": "assets/planets/wp_nw_frozen_29_2k_normal_1024.webp",
+      "normalMap": "assets/planets/wp_nw_frozen_29_2k_normal_1024_lossless.webp",
       "normalHasEmissive": false,
       "specularMap": "assets/planets/wp_nw_frozen_29_2k_spec_1024.webp",
       "nightLights": null,
       "clouds": {
         "map": "assets/clouds/wp_nw_clouds_thin_05_4k_diffuse_1024.webp",
-        "normalMap": "assets/clouds/wp_nw_clouds_thin_05_4k_normal_1024.webp",
+        "normalMap": "assets/clouds/wp_nw_clouds_thin_05_4k_normal_1024_lossless.webp",
         "shadowMap": "assets/clouds/wp_nw_clouds_thin_05_2k_shadow_diffuse_1024.webp",
+        "normalScale": 4.0,
         "opacity": 0.65,
         "speed": 0.042
       },
@@ -421,7 +425,8 @@
       },
       "entity": 28,
       "entityName": "frozen_planet_29_entity",
-      "ringTexture": null
+      "ringTexture": null,
+      "normalScale": 3.84
     },
     {
       "id": 1832,
@@ -438,14 +443,15 @@
       "moonOf": 1829,
       "hasRing": false,
       "texture": "assets/planets/wp_nw_frozen_20_2k_1024.webp",
-      "normalMap": "assets/planets/wp_nw_frozen_20_2k_normal_1024.webp",
+      "normalMap": "assets/planets/wp_nw_frozen_20_2k_normal_1024_lossless.webp",
       "normalHasEmissive": false,
       "specularMap": "assets/planets/wp_nw_frozen_20_2k_spec_1024.webp",
       "nightLights": null,
       "clouds": {
         "map": "assets/clouds/wp_nw_clouds_thin_04_4k_diffuse_1024.webp",
-        "normalMap": "assets/clouds/wp_nw_clouds_thin_04_4k_normal_1024.webp",
+        "normalMap": "assets/clouds/wp_nw_clouds_thin_04_4k_normal_1024_lossless.webp",
         "shadowMap": "assets/clouds/wp_nw_clouds_thin_04_2k_shadow_diffuse_1024.webp",
+        "normalScale": 4.0,
         "opacity": 0.65,
         "speed": 0.042
       },
@@ -456,7 +462,8 @@
       },
       "entity": 19,
       "entityName": "frozen_planet_20_entity",
-      "ringTexture": null
+      "ringTexture": null,
+      "normalScale": 4.8
     },
     {
       "id": 1833,
@@ -473,6 +480,7 @@
       "moonOf": null,
       "hasRing": true,
       "texture": "assets/planets/wp_nw_gasgiant_13_2k_2048.webp",
+      "bandRelief": 2.4,
       "normalMap": null,
       "normalHasEmissive": false,
       "specularMap": null,
@@ -504,14 +512,15 @@
       "moonOf": 1833,
       "hasRing": false,
       "texture": "assets/planets/wp_nw_frozen_16_2k_1024.webp",
-      "normalMap": "assets/planets/wp_nw_frozen_16_2k_normal_1024.webp",
+      "normalMap": "assets/planets/wp_nw_frozen_16_2k_normal_1024_lossless.webp",
       "normalHasEmissive": false,
       "specularMap": "assets/planets/wp_nw_frozen_16_2k_spec_1024.webp",
       "nightLights": null,
       "clouds": {
         "map": "assets/clouds/wp_nw_clouds_thin_01_4k_diffuse_1024.webp",
-        "normalMap": "assets/clouds/wp_nw_clouds_thin_01_4k_normal_1024.webp",
+        "normalMap": "assets/clouds/wp_nw_clouds_thin_01_4k_normal_1024_lossless.webp",
         "shadowMap": "assets/clouds/wp_nw_clouds_thin_01_2k_shadow_diffuse_1024.webp",
+        "normalScale": 4.0,
         "opacity": 0.65,
         "speed": 0.042
       },
@@ -522,7 +531,8 @@
       },
       "entity": 15,
       "entityName": "frozen_planet_16_entity",
-      "ringTexture": null
+      "ringTexture": null,
+      "normalScale": 5.0
     },
     {
       "id": 1835,
@@ -545,8 +555,9 @@
       "nightLights": null,
       "clouds": {
         "map": "assets/clouds/clouds_thin_diffuse_1024.webp",
-        "normalMap": "assets/clouds/clouds_thin_normal_1024.webp",
+        "normalMap": "assets/clouds/clouds_thin_normal_1024_lossless.webp",
         "shadowMap": "assets/clouds/clouds_thin_shadow_diffuse_1024.webp",
+        "normalScale": 3.96,
         "opacity": 0.65,
         "speed": 0.042
       },
@@ -574,14 +585,15 @@
       "moonOf": 1833,
       "hasRing": false,
       "texture": "assets/planets/wp_nw_frozen_28_2k_1024.webp",
-      "normalMap": "assets/planets/wp_nw_frozen_28_2k_normal_1024.webp",
+      "normalMap": "assets/planets/wp_nw_frozen_28_2k_normal_1024_lossless.webp",
       "normalHasEmissive": false,
       "specularMap": "assets/planets/wp_nw_frozen_28_2k_spec_1024.webp",
       "nightLights": null,
       "clouds": {
         "map": "assets/clouds/wp_nw_clouds_thin_04_4k_diffuse_1024.webp",
-        "normalMap": "assets/clouds/wp_nw_clouds_thin_04_4k_normal_1024.webp",
+        "normalMap": "assets/clouds/wp_nw_clouds_thin_04_4k_normal_1024_lossless.webp",
         "shadowMap": "assets/clouds/wp_nw_clouds_thin_04_2k_shadow_diffuse_1024.webp",
+        "normalScale": 4.0,
         "opacity": 0.65,
         "speed": 0.042
       },
@@ -592,7 +604,8 @@
       },
       "entity": 27,
       "entityName": "frozen_planet_28_entity",
-      "ringTexture": null
+      "ringTexture": null,
+      "normalScale": 3.49
     },
     {
       "id": 1837,
@@ -609,6 +622,7 @@
       "moonOf": null,
       "hasRing": true,
       "texture": "assets/planets/wp_nw_gasgiant_32_2k_2048.webp",
+      "bandRelief": 2.4,
       "normalMap": null,
       "normalHasEmissive": false,
       "specularMap": null,

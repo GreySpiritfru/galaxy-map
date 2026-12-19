@@ -1,6 +1,6 @@
 import * as THREE from '../js/vendor/three/three.module.min.js?v=1';
 import { OrbitControls } from '../js/vendor/three/OrbitControls.js?v=1';
-import { createMarkers, phenomMarker } from './markers.js?v=32';
+import { createMarkers, phenomMarker } from './markers.js?v=33';
 
 const SYSTEM_FOV = 30;
 const ORBIT_SEGMENTS = 128;
@@ -1027,13 +1027,18 @@ function createGlobules(dust, loadTexture) {
     { layerIndex: 2, count: 3, scale: 0.39, color: 0x08071b, opacity: 1.36 },
     { layerIndex: 3, count: 4, scale: 0.59, color: 0x030311, opacity: 0.92 },
   ];
-  return passes.map(({ layerIndex, count, scale, color, opacity }, pass) => {
-    const positions = [], uvs = [], colors = [], indices = [];
+  const meshes = [];
+  for (let pass = 0; pass < passes.length; ++pass) {
+    const { layerIndex, count, scale, color, opacity } = passes[pass];
+    const groups = new Map();
     const vertex = new THREE.Vector3();
     const rotation = new THREE.Euler(0, 0, 0, 'YXZ');
     for (const { x, y, layers } of dust) {
-      const { size, height = 0, density } = layers[layerIndex];
-      const spread = layers[0].size;
+      if (!layers || layerIndex >= layers.length) continue;
+      const { size, height = 0, density, texture } = layers[layerIndex];
+      const spread = (layers[0] || layers[layerIndex]).size;
+      if (!groups.has(texture)) groups.set(texture, { positions: [], uvs: [], colors: [], indices: [] });
+      const batch = groups.get(texture);
       for (let i = 0; i < count; ++i) {
         const az = TAU * random();
         const r = spread * 0.35 * Math.sqrt(random());
@@ -1044,80 +1049,84 @@ function createGlobules(dust, loadTexture) {
         const tint = new THREE.Color(color);
         tint.multiplyScalar(0.55 + random() * 0.65);
         const alpha = density * opacity;
-        const start = positions.length / 3;
+        const start = batch.positions.length / 3;
         for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 1]]) {
           vertex.set(u - 0.5, v - 0.5, 0).multiplyScalar(width).applyEuler(rotation);
-          positions.push(cx + vertex.x, cy + vertex.y, cz + vertex.z);
-          uvs.push(u, v);
-          colors.push(tint.r, tint.g, tint.b, alpha);
+          batch.positions.push(cx + vertex.x, cy + vertex.y, cz + vertex.z);
+          batch.uvs.push(u, v);
+          batch.colors.push(tint.r, tint.g, tint.b, alpha);
         }
-        indices.push(start, start+1, start+2, start, start+2, start+3);
+        batch.indices.push(start, start + 1, start + 2, start, start + 2, start + 3);
       }
     }
-    const geo = new THREE.BufferGeometry();
-    geo.setIndex(indices);
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-    geo.setAttribute('tint', new THREE.Float32BufferAttribute(colors, 4));
-    const map = loadTexture(dust[0].layers[layerIndex].texture, false, false, null, 1);
-    map.anisotropy = 1;
-    const mat = new THREE.ShaderMaterial({
-      uniforms: { uMap: { value: map } },
-      vertexShader: `
-        attribute vec4 tint;
-        varying vec4 vTint;
-        varying vec2 vUv;
-        varying vec3 vPos;
-        void main() {
-          vTint = tint;
-          vUv = uv;
-          vPos = (modelViewMatrix * vec4(position, 1.0)).xyz;
-          gl_Position = projectionMatrix * vec4(vPos, 1.0);
-          // Keep perspective and parallax, but never paint dust on opaque discs.
-          gl_Position.z = gl_Position.w;
-        }
-      `,
-      fragmentShader: `
-        varying vec4 vTint;
-        varying vec2 vUv;
-        varying vec3 vPos;
-        uniform sampler2D uMap;
-        void main() {
-          vec2 du = dFdx(vUv), dv = dFdy(vUv);
-          vec3 n = normalize(cross(dFdx(vPos), dFdy(vPos)));
-          float facing = abs(dot(n, normalize(vPos)));
-          float fade = smoothstep(0.08, 0.48, facing) * smoothstep(2.0, 16.0, -vPos.z);
-          float rim = 1.0 - smoothstep(0.35, 0.5, length(vUv - 0.5));
-          if (fade * rim < 0.001) discard;
-          float mask = textureGrad(uMap, vUv, du, dv).a;
-          gl_FragColor = vec4(vTint.rgb, mask * vTint.a * fade * rim);
-        }
-      `,
-      side: THREE.DoubleSide, transparent: true, depthWrite: false, forceSinglePass: true,
-    });
-    const mesh = new THREE.Mesh(geo, mat);
-    mesh.renderOrder = -2 + pass * 0.1;
-    return mesh;
-  });
+    for (const [texture, batch] of groups.entries()) {
+      const geo = new THREE.BufferGeometry();
+      geo.setIndex(batch.indices);
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(batch.positions, 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute(batch.uvs, 2));
+      geo.setAttribute('tint', new THREE.Float32BufferAttribute(batch.colors, 4));
+      const map = loadTexture(texture, false, false, null, 1);
+      map.anisotropy = 1;
+      const mat = new THREE.ShaderMaterial({
+        uniforms: { uMap: { value: map } },
+        vertexShader: `
+          attribute vec4 tint;
+          varying vec4 vTint;
+          varying vec2 vUv;
+          varying vec3 vPos;
+          void main() {
+            vTint = tint;
+            vUv = uv;
+            vPos = (modelViewMatrix * vec4(position, 1.0)).xyz;
+            gl_Position = projectionMatrix * vec4(vPos, 1.0);
+            // Keep perspective and parallax, but never paint dust on opaque discs.
+            gl_Position.z = gl_Position.w;
+          }
+        `,
+        fragmentShader: `
+          varying vec4 vTint;
+          varying vec2 vUv;
+          varying vec3 vPos;
+          uniform sampler2D uMap;
+          void main() {
+            vec2 du = dFdx(vUv), dv = dFdy(vUv);
+            vec3 n = normalize(cross(dFdx(vPos), dFdy(vPos)));
+            float facing = abs(dot(n, normalize(vPos)));
+            float fade = smoothstep(0.08, 0.48, facing) * smoothstep(2.0, 16.0, -vPos.z);
+            float rim = 1.0 - smoothstep(0.35, 0.5, length(vUv - 0.5));
+            if (fade * rim < 0.001) discard;
+            float mask = textureGrad(uMap, vUv, du, dv).a;
+            gl_FragColor = vec4(vTint.rgb, mask * vTint.a * fade * rim);
+          }
+        `,
+        side: THREE.DoubleSide, transparent: true, depthWrite: false, forceSinglePass: true,
+      });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.renderOrder = -2 + pass * 0.1;
+      meshes.push(mesh);
+    }
+  }
+  return meshes;
 }
 
-function createSystemDust(dust, loadTexture, talzeur) {
+function createSystemDust(dust, loadTexture) {
   if (!dust.length) return [];
-  if (talzeur && dust.every(d => d.kind.startsWith('dark_blue_globule_') && d.layers.length === 4)) {
-    return createGlobules(dust, loadTexture);
-  }
+  const isGlobule = d => d.style === 'globule' || (!d.style && d.kind?.startsWith('dark_blue_globule_'));
+  const globules = dust.filter(isGlobule);
+  const others = dust.filter(d => !isGlobule(d));
+  const out = globules.length ? createGlobules(globules, loadTexture) : [];
+  if (!others.length) return out;
   const plane = new THREE.PlaneGeometry(1, 1);
   const materials = new Map();
-  return dust.flatMap(({ kind, x, y: z, layers }, index) => layers.map((layer, layerIndex) => {
+  const otherMeshes = others.flatMap(({ x, y: z, layers }, index) => layers.map((layer, layerIndex) => {
     const { texture, size, density, height = 0, billboard = true } = layer;
-    const globule = kind.startsWith('dark_blue_globule_');
-    const key = JSON.stringify([texture, size, density, layer.color, globule]);
+    const key = JSON.stringify([texture, size, density, layer.color]);
     if (!materials.has(key)) {
       materials.set(key, new THREE.ShaderMaterial({
         uniforms: {
           uMap: { value: loadTexture(texture, true, false, null, 1) },
-          uColor: { value: new THREE.Color(globule ? '#53457f' : layer.color) },
-          uOpacity: { value: density * (globule ? 0.26 : 0.12) },
+          uColor: { value: new THREE.Color(layer.color) },
+          uOpacity: { value: density * 0.12 },
           uSize: { value: size },
         },
         vertexShader: `
@@ -1171,6 +1180,7 @@ function createSystemDust(dust, loadTexture, talzeur) {
     mesh.renderOrder = -2;
     return mesh;
   }));
+  return out.concat(otherMeshes);
 }
 
 // g_class_star.asset / Surface_fire. One instanced quad per billboard.
@@ -2252,7 +2262,7 @@ export function createSystem3DView(container, systemData, options = {}) {
   }
   const lightOffset = new THREE.Vector3(...(lightingCfg.sourceOffset ?? [0, 0, 0]));
   const lightPosition = new THREE.Vector3();
-  for (const mesh of createSystemDust(systemData.dust ?? [], loadCachedTexture, systemData.slug === 'тальзеур')) scene.add(mesh);
+  for (const mesh of createSystemDust(systemData.dust ?? [], loadCachedTexture)) scene.add(mesh);
 
   // Загружаем текстуры звезды из Stellaris
   let starMatBundle = null;
@@ -2614,7 +2624,7 @@ export function createSystem3DView(container, systemData, options = {}) {
         diffuse: diffTex,
         normal: normTex,
         isGasGiant: useFlow,
-        bandRelief: systemData.slug === 'тальзеур' && b.planetClass === 'pc_gas_giant' && !normTex ? 2.4 : 0,
+        bandRelief: b.bandRelief ?? 0,
         normalHasEmissive: !!b.normalHasEmissive,
         nightEmission: b.normalHasEmissive && b.planetClass !== 'pc_molten' &&
           (!b.surfaceShader || b.surfaceShader === 'PdxMeshPlanet'),

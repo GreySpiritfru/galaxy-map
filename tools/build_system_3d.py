@@ -695,11 +695,21 @@ class SystemAssets:
             layers = self.dust_layers(entity)
             if layers:
                 x, y = coords(entry)
-                dust.append({"kind": name, "x": x, "y": y, "layers": layers})
+                item = {"kind": name, "x": x, "y": y, "layers": layers}
+                if self._is_globule_effect(name, entity):
+                    item["style"] = "globule"
+                dust.append(item)
         center = field(world, "center_entity")
         if layers := self.dust_layers(center):
-            dust.append({"kind": center, "x": 0, "y": 0, "layers": layers})
+            item = {"kind": center, "x": 0, "y": 0, "layers": layers}
+            if self._is_globule_effect(center, center):
+                item["style"] = "globule"
+            dust.append(item)
         return dust
+
+    def _is_globule_effect(self, name, entity):
+        particle_name, _ = self.effects.get(entity, ("", 1))
+        return name.startswith("dark_blue_globule_") or particle_name.startswith("dark_blue_globule_")
 
 
 def save_records(source, depth):
@@ -721,19 +731,70 @@ class SaveSnapshot:
         self.ambient = save_records(extract_block(self.gs, r"^ambient_object=\s*\{"), 1)
 
 
+# Художественная цветокоррекция отдельных сущностей по референсам (отдельно от общих правил).
+MANUAL_PLANET_GRADES = {
+    ("b_star", "shroud_planet_01_entity"): {
+        "atmosphere": {"color": "#8644bb", "width": 0.85},
+        "body": {"albedoGain": [1.32, 1.55, 1.8], "hazeReflection": 0.42},
+        "clouds": {"albedoGain": [1.6, 1.9, 2.0], "opacity": 0.78},
+    },
+    ("b_star", "toxic_planet_05_entity"): {
+        "atmosphere": {"color": "#9e92e8"},
+        "body": {"albedoGain": [0.65, 0.7, 3.6], "normalScale": 5.0, "hazeReflection": 1.35},
+        "clouds": {"albedoGain": [0.86, 0.93, 1.55], "normalScale": 5.0, "whiteMix": 0.12},
+    },
+}
+
+
 def grade_planet(body, world):
-    """Linear RGB gains matched to the B-star references, not DDS metadata."""
+    """Apply reference-matched linear RGB overrides when present."""
     clouds = body.get("clouds")
-    if world != "b_star" or not clouds or not body.get("atmosphere"):
+    if not clouds or not body.get("atmosphere"):
         return
-    if body["entityName"] == "shroud_planet_01_entity":
-        body["atmosphere"].update(color="#8644bb", width=0.85)
-        body.update(albedoGain=[1.32, 1.55, 1.8], hazeReflection=0.42)
-        clouds.update(albedoGain=[1.6, 1.9, 2.0], opacity=0.78)
-    elif body["entityName"] == "toxic_planet_05_entity":
-        body["atmosphere"]["color"] = "#9e92e8"
-        body.update(albedoGain=[0.65, 0.7, 3.6], normalScale=5.0, hazeReflection=1.35)
-        clouds.update(albedoGain=[0.86, 0.93, 1.55], normalScale=5.0, whiteMix=0.12)
+    override = MANUAL_PLANET_GRADES.get((world, body.get("entityName")))
+    if not override:
+        return
+    if "atmosphere" in override:
+        body["atmosphere"].update(override["atmosphere"])
+    if "body" in override:
+        body.update(override["body"])
+    if "clouds" in override:
+        clouds.update(override["clouds"])
+
+
+def normal_amplitude_std(src: Path, max_w: int, max_h: int) -> float:
+    """Estimate tangent-space XY std (0..255) from a source DDS normal map at target size."""
+    with Image.open(src) as im:
+        im = im.convert("RGBA")
+        if im.width > max_w or im.height > max_h:
+            im = im.resize((max_w, max_h), Image.Resampling.LANCZOS)
+        arr = np.asarray(im, dtype=np.uint8)
+    r_ch, g_ch, a_ch = arr[:, :, 0], arr[:, :, 1], arr[:, :, 3]
+    a_mean = float(a_ch.mean())
+    a_span = int(a_ch.max()) - int(a_ch.min())
+    is_dxt5nm = (a_mean < 220.0) and (a_span > 12)
+    x_ch, y_ch = (g_ch, a_ch) if is_dxt5nm else (r_ch, g_ch)
+    return float(max(x_ch.std(), y_ch.std()))
+
+
+def normal_relief_profile(src: Path | None, max_w: int, max_h: int, *, is_asteroid: bool, pclass: str,
+                          surface_shader: str = "", is_cloud: bool = False) -> tuple[float | None, bool]:
+    """Choose (normalScale, lossless) from source normal amplitude, independent of system slug."""
+    if not src or is_asteroid or surface_shader == "PdxMeshGasGiant" or pclass == "pc_gas_giant":
+        return None, False
+    if "nonormal" in src.stem.lower():
+        return None, False
+    std = normal_amplitude_std(src, max_w, max_h)
+    if is_cloud:
+        if std < 8.0:
+            scale = round(min(4.0, max(1.0, 19.0 / max(std, 0.5))), 2)
+            return scale, True
+        return None, False
+    # Low-amplitude DDS normals lose fine relief in lossy WebP chroma.
+    if std < 4.5:
+        scale = round(min(5.0, max(0.85, 7.7 / max(std, 0.5))), 2)
+        return scale, True
+    return None, False
 
 
 def export_clouds(sources, dest, width, rebuild, *, lossless=False):
@@ -900,6 +961,8 @@ def build_system(slug_ru: str, save_path: Path, mod_dir: Path, game_dir: Path, r
         is_asteroid = "asteroid" in pclass
 
         clouds = None
+        relief = None
+        band_relief = None
         star = visuals.star(b, catalog, out_slug == "sol", world_key) if b["isStar"] else {}
         if b["isStar"] and star["starKind"] != "brownDwarf":
             tex_rel = None
@@ -937,16 +1000,25 @@ def build_system(slug_ru: str, save_path: Path, mod_dir: Path, game_dir: Path, r
 
             normal_rel = None
             normal_emissive = False
+            surf_shader = b.get("surfaceShader") or ""
             # Low-amplitude DDS normals lose fine relief in lossy WebP chroma.
-            relief = {"gaia_planet_03_entity": 3.2, "cold_barren_planet_12_entity": 5.0}.get(
-                b["entityName"]) if out_slug == "тальзеур" else None
-            if norm_src:
+            relief, use_lossless_norm = normal_relief_profile(
+                norm_src, max_w, max_h, is_asteroid=is_asteroid, pclass=pclass, surface_shader=surf_shader
+            )
+            if norm_src and "nonormal" not in norm_src.stem.lower():
                 norm_slug = norm_src.stem.replace("_normals", "").replace("_normal", "").lower()
-                suffix = "_lossless" if relief else ""
+                # Сохраняем lossless-нормали лун в пределах 1024px, чтобы не раздувать вес.
+                norm_w, norm_h = (max_w, max_h)
+                if use_lossless_norm and b["isMoon"]:
+                    norm_w, norm_h = min(max_w, 1024), min(max_h, 512)
+                suffix = "_lossless" if use_lossless_norm else ""
                 normal_rel, normal_emissive = convert_normal_dds_webp(
-                    norm_src, assets_dir / "planets" / f"{norm_slug}_normal_{max_w}{suffix}.webp", max_w, max_h,
-                    quality=88, rebuild=rebuild, lossless=bool(relief)
+                    norm_src, assets_dir / "planets" / f"{norm_slug}_normal_{norm_w}{suffix}.webp", norm_w, norm_h,
+                    quality=88, rebuild=rebuild, lossless=use_lossless_norm
                 )
+            # Газовые гиганты без карты нормалей (или с nonormal.dds) получают мягкое затенение полос по diffuse (приближение).
+            if pclass == "pc_gas_giant" and not normal_rel and surf_shader != "PdxMeshGasGiant":
+                band_relief = 2.4
 
             spec_rel = None
             if spec_src:
@@ -967,10 +1039,14 @@ def build_system(slug_ru: str, save_path: Path, mod_dir: Path, game_dir: Path, r
                     night_src, assets_dir / "planets/night_lights_2048.webp", 2048, 1024, rgba=True, quality=88, check_equirect=True, rebuild=rebuild
                 )
 
-            clouds = export_clouds(cloud_maps, assets_dir / "clouds", max_w, rebuild, lossless=bool(relief))
+            cloud_relief, use_lossless_cloud_norm = normal_relief_profile(
+                cloud_maps[1] if cloud_maps and len(cloud_maps) > 1 else None, max_w, max_h,
+                is_asteroid=False, pclass=pclass, is_cloud=True
+            )
+            clouds = export_clouds(cloud_maps, assets_dir / "clouds", max_w, rebuild, lossless=use_lossless_cloud_norm)
             if clouds:
-                if relief:
-                    clouds["normalScale"] = 3.0
+                if cloud_relief:
+                    clouds["normalScale"] = cloud_relief
                 clouds["opacity"] = 0.9 if pclass == "pc_continental" else 0.65
                 clouds["speed"] = 0.042
                 if "purple" in cloud_maps[0].stem.lower():
@@ -1011,6 +1087,7 @@ def build_system(slug_ru: str, save_path: Path, mod_dir: Path, game_dir: Path, r
             "hasRing": b["hasRing"],
             "texture": tex_rel,
             **({"surfaceShader": b["surfaceShader"]} if b.get("surfaceShader") else {}),
+            **({"bandRelief": band_relief} if band_relief else {}),
             "normalMap": normal_rel,
             "normalHasEmissive": normal_emissive,
             **({"emissiveChannel": "b"} if normal_emissive else {}),
@@ -1025,9 +1102,9 @@ def build_system(slug_ru: str, save_path: Path, mod_dir: Path, game_dir: Path, r
             "ringTexture": ring_rel,
             **ring_extra,
         })
-        grade_planet(bodies[-1], world_key)
         if not b["isStar"] and relief and normal_rel:
             bodies[-1]["normalScale"] = relief
+        grade_planet(bodies[-1], world_key)
 
     belt_defs = section(target_body, "asteroid_belts")
     belts = [{"radius": float(radius), "width": 18, "type": kind}
