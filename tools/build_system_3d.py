@@ -249,6 +249,7 @@ def convert_normal_dds_webp(
     quality: int = 88,
     rebuild: bool = False,
     allow_emissive: bool = True,
+    lossless: bool = False,
 ) -> tuple[str, bool]:
     """
     Распаковывает DXT5nm normal map Stellaris (standardfuncsgfx.fxh:542-549):
@@ -307,7 +308,7 @@ def convert_normal_dds_webp(
     if out_im.width > max_w or out_im.height > max_h:
         out_im = out_im.resize((max_w, max_h), Image.Resampling.LANCZOS)
 
-    out_im.save(dst, "WEBP", quality=quality, method=4, lossless=has_emissive)
+    out_im.save(dst, "WEBP", quality=quality, method=4, lossless=has_emissive or lossless)
     return str(dst.relative_to(ROOT / "sys3d")).replace("\\", "/"), has_emissive
 
 
@@ -735,7 +736,7 @@ def grade_planet(body, world):
         clouds.update(albedoGain=[0.86, 0.93, 1.55], normalScale=5.0, whiteMix=0.12)
 
 
-def export_clouds(sources, dest, width, rebuild):
+def export_clouds(sources, dest, width, rebuild, *, lossless=False):
     diffuse, normal, shadow = sources
     if not diffuse:
         return None
@@ -747,7 +748,9 @@ def export_clouds(sources, dest, width, rebuild):
             continue
         target = dest / f"{path.stem.lower()}_{width}.webp"
         if key == "normalMap":
-            result[key], _ = convert_normal_dds_webp(path, target, width, height, quality=80, rebuild=rebuild, allow_emissive=False)
+            if lossless:
+                target = target.with_stem(target.stem + "_lossless")
+            result[key], _ = convert_normal_dds_webp(path, target, width, height, quality=80, rebuild=rebuild, allow_emissive=False, lossless=lossless)
         else:
             result[key] = convert_dds_webp(path, target, width, height, rgba=True, quality=82, rebuild=rebuild)
     return result
@@ -934,10 +937,15 @@ def build_system(slug_ru: str, save_path: Path, mod_dir: Path, game_dir: Path, r
 
             normal_rel = None
             normal_emissive = False
+            # Low-amplitude DDS normals lose fine relief in lossy WebP chroma.
+            relief = {"gaia_planet_03_entity": 3.2, "cold_barren_planet_12_entity": 5.0}.get(
+                b["entityName"]) if out_slug == "тальзеур" else None
             if norm_src:
                 norm_slug = norm_src.stem.replace("_normals", "").replace("_normal", "").lower()
+                suffix = "_lossless" if relief else ""
                 normal_rel, normal_emissive = convert_normal_dds_webp(
-                    norm_src, assets_dir / "planets" / f"{norm_slug}_normal_{max_w}.webp", max_w, max_h, quality=88, rebuild=rebuild
+                    norm_src, assets_dir / "planets" / f"{norm_slug}_normal_{max_w}{suffix}.webp", max_w, max_h,
+                    quality=88, rebuild=rebuild, lossless=bool(relief)
                 )
 
             spec_rel = None
@@ -959,8 +967,10 @@ def build_system(slug_ru: str, save_path: Path, mod_dir: Path, game_dir: Path, r
                     night_src, assets_dir / "planets/night_lights_2048.webp", 2048, 1024, rgba=True, quality=88, check_equirect=True, rebuild=rebuild
                 )
 
-            clouds = export_clouds(cloud_maps, assets_dir / "clouds", max_w, rebuild)
+            clouds = export_clouds(cloud_maps, assets_dir / "clouds", max_w, rebuild, lossless=bool(relief))
             if clouds:
+                if relief:
+                    clouds["normalScale"] = 3.0
                 clouds["opacity"] = 0.9 if pclass == "pc_continental" else 0.65
                 clouds["speed"] = 0.042
                 if "purple" in cloud_maps[0].stem.lower():
@@ -1016,6 +1026,8 @@ def build_system(slug_ru: str, save_path: Path, mod_dir: Path, game_dir: Path, r
             **ring_extra,
         })
         grade_planet(bodies[-1], world_key)
+        if not b["isStar"] and relief and normal_rel:
+            bodies[-1]["normalScale"] = relief
 
     belt_defs = section(target_body, "asteroid_belts")
     belts = [{"radius": float(radius), "width": 18, "type": kind}

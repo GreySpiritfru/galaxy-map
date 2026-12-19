@@ -1,6 +1,6 @@
 import * as THREE from '../js/vendor/three/three.module.min.js?v=1';
 import { OrbitControls } from '../js/vendor/three/OrbitControls.js?v=1';
-import { createMarkers, phenomMarker } from './markers.js?v=30';
+import { createMarkers, phenomMarker } from './markers.js?v=31';
 
 const SYSTEM_FOV = 30;
 const ORBIT_SEGMENTS = 128;
@@ -163,6 +163,7 @@ function createPlanetMaterial(opts) {
       uSpecLoaded: { value: 0.0 },
       uNightLoaded: { value: 0.0 },
       uHasNormal: { value: opts.normal ? 1.0 : 0.0 },
+      uBandRelief: { value: opts.bandRelief ?? 0 },
       uIsFlowmap: { value: opts.isGasGiant && opts.normal ? 1.0 : 0.0 },
       uHasEmissive: { value: opts.normalHasEmissive ? 1.0 : 0.0 },
       uPackedEmission: { value: opts.emissiveChannel === 'b' ? 1.0 : 0.0 },
@@ -226,7 +227,7 @@ function createPlanetMaterial(opts) {
       uniform float uSpecLoaded;
       uniform float uNightLoaded;
       uniform float uHasNormal;
-      uniform float uIsFlowmap;
+      uniform float uIsFlowmap, uBandRelief;
       uniform float uHasEmissive;
       uniform float uPackedEmission;
       uniform float uHasSpec;
@@ -281,6 +282,14 @@ function createPlanetMaterial(opts) {
         } else {
           if (uDiffuseLoaded > 0.001) {
             texCol = texture2D(uDiffuse, vUv).rgb;
+          }
+          // Gas bands have no terrain normal in the source material.
+          // Shade their edges gently from the diffuse texture at its own LOD.
+          if (uBandRelief > 0.0 && uDiffuseLoaded > 0.001) {
+            vec2 dy = vec2(0.0, 1.5 / float(textureSize(uDiffuse, 0).y));
+            vec3 delta = texture2D(uDiffuse, vUv - dy).rgb - texture2D(uDiffuse, vUv + dy).rgb;
+            float slope = clamp(dot(delta, vec3(0.30, 0.59, 0.11)) * uBandRelief, -0.22, 0.22);
+            N = normalize(geomN + slope * normalize(vWorldB));
           }
           if (uHasNormal > 0.5 && uNormalLoaded > 0.5) {
             vec4 nTex = texture2D(uNormal, vUv);
@@ -1003,8 +1012,81 @@ function createAccretionDisk(radius, color, texture) {
   return disk;
 }
 
-function createSystemDust(dust, loadTexture) {
+// The dark globule DDS files contain black RGB and a detailed alpha mask.
+// Integrate three slices along the view ray inside a fixed, flattened volume.
+// Back faces keep the fog behind opaque planets even when the camera enters it.
+function createGlobules(dust, loadTexture) {
+  const shell = new THREE.SphereGeometry(1, 24, 16);
+  const materials = new Map();
+  return dust.map(({ x, y, layers }, index) => {
+    const [main, haze, outer, core] = layers;
+    const key = JSON.stringify(layers);
+    if (!materials.has(key)) {
+      materials.set(key, new THREE.ShaderMaterial({
+        uniforms: {
+          uDust: { value: loadTexture(main.texture, false, true, null, 1) },
+          uCore: { value: loadTexture(core.texture, false, true, null, 1) },
+          uHaze: { value: loadTexture(haze.texture, false, true, null, 1) },
+          uWeights: { value: new THREE.Vector4(main.density, haze.density, outer.density, core.density) },
+        },
+        vertexShader: `
+          varying vec3 vLocal, vEye, vSeed;
+          void main() {
+            vLocal = position;
+            vSeed = fract(modelMatrix[3].xzx * vec3(0.127, 0.317, 0.073)) - 0.5;
+            vEye = (inverse(modelMatrix) * vec4(cameraPosition, 1.0)).xyz;
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          }
+        `,
+        fragmentShader: `
+          varying vec3 vLocal, vEye, vSeed;
+          uniform sampler2D uDust, uCore, uHaze;
+          uniform vec4 uWeights;
+          void main() {
+            vec3 dir = normalize(vLocal - vEye);
+            float halfChord = max(dot(dir, vLocal), 0.0);
+            float path = min(2.0 * halfChord, length(vLocal - vEye));
+            vec3 mid = vLocal - dir * (0.5 * path);
+            float density = 0.0;
+            for (int i = -1; i <= 1; ++i) {
+              vec3 p = mid + dir * (float(i) * path * 0.31);
+              vec2 uv = p.xz * 0.46 + p.y * vec2(0.13, -0.22);
+              float a = texture2D(uDust, 0.5 + uv + 0.38 * vSeed.xy).a;
+              float b = texture2D(uDust, 0.5 + p.zy * 0.57 - p.x * vec2(0.24, 0.37) + 0.43 * vSeed.zx).a;
+              density += (a * uWeights.x + b * uWeights.z) * max(0.0, 1.0 - dot(p,p));
+            }
+            vec2 q = mid.xz + mid.y * vec2(-0.49, 0.32);
+            float grain = texture2D(uCore, 0.5 + q * 1.42 + vSeed.yz).a * uWeights.w;
+            float veil = texture2D(uHaze, 0.5 + q * 0.53).a * uWeights.y;
+            float depth = path * (density * 0.45 + veil + grain * 0.38) * halfChord;
+            vec3 blue = vec3(0.0016, 0.0034, 0.015);
+            vec3 violet = vec3(0.0075, 0.0052, 0.020);
+            vec3 tint = mix(blue, violet, smoothstep(0.08, 1.5, density + grain + vSeed.z));
+            tint *= 1.0 - 0.985 * smoothstep(0.24, 1.48, depth + grain * 0.33);
+            gl_FragColor = vec4(tint, 1.0 - exp(-1.65 * depth));
+          }
+        `,
+        side: THREE.BackSide, transparent: true, depthWrite: false,
+      }));
+    }
+    const mesh = new THREE.Mesh(shell, materials.get(key));
+    const seed = 433 * index;
+    const radius = outer.size * 0.55;
+    mesh.position.set(x, main.height + (bodySeed(seed + 32417) - 0.5) * radius * 0.22, y);
+    mesh.rotation.set((bodySeed(seed + 16022) - 0.5) * 0.26, TAU * bodySeed(seed + 8049), 0, 'YXZ');
+    mesh.scale.set(radius, radius * 0.39, radius * 0.86);
+    // Interpenetrating volumes have no unique depth order. Keep their blend
+    // stable when the camera crosses the plane between two centres.
+    mesh.renderOrder = -2 + index / dust.length;
+    return mesh;
+  });
+}
+
+function createSystemDust(dust, loadTexture, talzeur) {
   if (!dust.length) return [];
+  if (talzeur && dust.every(d => d.kind.startsWith('dark_blue_globule_') && d.layers.length === 4)) {
+    return createGlobules(dust, loadTexture);
+  }
   const plane = new THREE.PlaneGeometry(1, 1);
   const materials = new Map();
   return dust.flatMap(({ kind, x, y: z, layers }, index) => layers.map((layer, layerIndex) => {
@@ -2151,7 +2233,7 @@ export function createSystem3DView(container, systemData, options = {}) {
   }
   const lightOffset = new THREE.Vector3(...(lightingCfg.sourceOffset ?? [0, 0, 0]));
   const lightPosition = new THREE.Vector3();
-  for (const mesh of createSystemDust(systemData.dust ?? [], loadCachedTexture)) scene.add(mesh);
+  for (const mesh of createSystemDust(systemData.dust ?? [], loadCachedTexture, systemData.slug === 'тальзеур')) scene.add(mesh);
 
   // Загружаем текстуры звезды из Stellaris
   let starMatBundle = null;
@@ -2513,6 +2595,7 @@ export function createSystem3DView(container, systemData, options = {}) {
         diffuse: diffTex,
         normal: normTex,
         isGasGiant: useFlow,
+        bandRelief: systemData.slug === 'тальзеур' && b.planetClass === 'pc_gas_giant' && !normTex ? 2.4 : 0,
         normalHasEmissive: !!b.normalHasEmissive,
         nightEmission: b.normalHasEmissive && b.planetClass !== 'pc_molten' &&
           (!b.surfaceShader || b.surfaceShader === 'PdxMeshPlanet'),

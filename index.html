@@ -15,7 +15,7 @@
         || url.searchParams.get('startapp')
         || fragment.get('tgWebAppStartParam');
       if (startParam === 'sys3d') {
-        location.replace('sys3d/index.html?v=30' + location.hash);
+        location.replace('sys3d/index.html?v=31' + location.hash);
         return;
       }
       const entry = fragment.get('reader');
@@ -33,15 +33,15 @@
       }
     })();
   </script>
-  <script src="js/vendor/telegram-web-app.js?v=285"></script>
+  <script src="js/vendor/telegram-web-app.js?v=286"></script>
   <!-- Самый тяжёлый файл на странице (~2.7 МБ после пережатия подложки в WebP,
        см. tools/optimize-map-svg.py) — без preload браузер начинает качать его
        только после разбора HTML и выполнения JS до строки с fetch() в map.js;
        так эта загрузка стартует параллельно с остальным. -->
   <link rel="preload" href="map.svg" as="fetch" crossorigin />
   <link rel="preload" href="images/splash-logo.webp" as="image" />
-  <link rel="stylesheet" href="css/styles.css?v=285" />
-  <link rel="stylesheet" href="css/sheet-card.css?v=285" />
+  <link rel="stylesheet" href="css/styles.css?v=286" />
+  <link rel="stylesheet" href="css/sheet-card.css?v=286" />
 </head>
 <body>
 
@@ -370,6 +370,6 @@
 </section>
 <div class="flappy-overlay" id="flappyOverlay" role="dialog" aria-modal="true" aria-label="Мини-игра Flappy Phenome"></div>
 
-<script type="module" src="js/main.js?v=285" onerror="window.__bootFail && window.__bootFail()"></script>
+<script type="module" src="js/main.js?v=286" onerror="window.__bootFail && window.__bootFail()"></script>
 </body>
 </html>
