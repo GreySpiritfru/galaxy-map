@@ -1,6 +1,6 @@
 import * as THREE from '../js/vendor/three/three.module.min.js?v=1';
 import { OrbitControls } from '../js/vendor/three/OrbitControls.js?v=1';
-import { createMarkers, phenomMarker } from './markers.js?v=31';
+import { createMarkers, phenomMarker } from './markers.js?v=32';
 
 const SYSTEM_FOV = 30;
 const ORBIT_SEGMENTS = 128;
@@ -1012,72 +1012,91 @@ function createAccretionDisk(radius, color, texture) {
   return disk;
 }
 
-// The dark globule DDS files contain black RGB and a detailed alpha mask.
-// Integrate three slices along the view ray inside a fixed, flattened volume.
-// Back faces keep the fog behind opaque planets even when the camera enters it.
+// Fixed world-space wisps. Sample each DDS mask in its own UVs so the
+// pattern stays attached to the dust when the camera orbits or passes through.
 function createGlobules(dust, loadTexture) {
-  const shell = new THREE.SphereGeometry(1, 24, 16);
-  const materials = new Map();
-  return dust.map(({ x, y, layers }, index) => {
-    const [main, haze, outer, core] = layers;
-    const key = JSON.stringify(layers);
-    if (!materials.has(key)) {
-      materials.set(key, new THREE.ShaderMaterial({
-        uniforms: {
-          uDust: { value: loadTexture(main.texture, false, true, null, 1) },
-          uCore: { value: loadTexture(core.texture, false, true, null, 1) },
-          uHaze: { value: loadTexture(haze.texture, false, true, null, 1) },
-          uWeights: { value: new THREE.Vector4(main.density, haze.density, outer.density, core.density) },
-        },
-        vertexShader: `
-          varying vec3 vLocal, vEye, vSeed;
-          void main() {
-            vLocal = position;
-            vSeed = fract(modelMatrix[3].xzx * vec3(0.127, 0.317, 0.073)) - 0.5;
-            vEye = (inverse(modelMatrix) * vec4(cameraPosition, 1.0)).xyz;
-            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-          }
-        `,
-        fragmentShader: `
-          varying vec3 vLocal, vEye, vSeed;
-          uniform sampler2D uDust, uCore, uHaze;
-          uniform vec4 uWeights;
-          void main() {
-            vec3 dir = normalize(vLocal - vEye);
-            float halfChord = max(dot(dir, vLocal), 0.0);
-            float path = min(2.0 * halfChord, length(vLocal - vEye));
-            vec3 mid = vLocal - dir * (0.5 * path);
-            float density = 0.0;
-            for (int i = -1; i <= 1; ++i) {
-              vec3 p = mid + dir * (float(i) * path * 0.31);
-              vec2 uv = p.xz * 0.46 + p.y * vec2(0.13, -0.22);
-              float a = texture2D(uDust, 0.5 + uv + 0.38 * vSeed.xy).a;
-              float b = texture2D(uDust, 0.5 + p.zy * 0.57 - p.x * vec2(0.24, 0.37) + 0.43 * vSeed.zx).a;
-              density += (a * uWeights.x + b * uWeights.z) * max(0.0, 1.0 - dot(p,p));
-            }
-            vec2 q = mid.xz + mid.y * vec2(-0.49, 0.32);
-            float grain = texture2D(uCore, 0.5 + q * 1.42 + vSeed.yz).a * uWeights.w;
-            float veil = texture2D(uHaze, 0.5 + q * 0.53).a * uWeights.y;
-            float depth = path * (density * 0.45 + veil + grain * 0.38) * halfChord;
-            vec3 blue = vec3(0.0016, 0.0034, 0.015);
-            vec3 violet = vec3(0.0075, 0.0052, 0.020);
-            vec3 tint = mix(blue, violet, smoothstep(0.08, 1.5, density + grain + vSeed.z));
-            tint *= 1.0 - 0.985 * smoothstep(0.24, 1.48, depth + grain * 0.33);
-            gl_FragColor = vec4(tint, 1.0 - exp(-1.65 * depth));
-          }
-        `,
-        side: THREE.BackSide, transparent: true, depthWrite: false,
-      }));
+  let state = 790;
+  const random = () => {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+    return state / 4294967296;
+  };
+  // Combine each layer into one draw. Broad haze first, dark knots last.
+  const passes = [
+    { layerIndex: 1, count: 1, scale: 0.61, color: 0x1b2b51, opacity: 1.90 },
+    { layerIndex: 0, count: 4, scale: 0.42, color: 0x201b3b, opacity: 0.65 },
+    { layerIndex: 2, count: 3, scale: 0.39, color: 0x08071b, opacity: 1.36 },
+    { layerIndex: 3, count: 4, scale: 0.59, color: 0x030311, opacity: 0.92 },
+  ];
+  return passes.map(({ layerIndex, count, scale, color, opacity }, pass) => {
+    const positions = [], uvs = [], colors = [], indices = [];
+    const vertex = new THREE.Vector3();
+    const rotation = new THREE.Euler(0, 0, 0, 'YXZ');
+    for (const { x, y, layers } of dust) {
+      const { size, height = 0, density } = layers[layerIndex];
+      const spread = layers[0].size;
+      for (let i = 0; i < count; ++i) {
+        const az = TAU * random();
+        const r = spread * 0.35 * Math.sqrt(random());
+        const cx = x + r * Math.cos(az), cz = y + r * Math.sin(az);
+        const cy = height + (random() + random() - 1) * spread * 0.145;
+        const width = size * scale * (0.7 + random() * 0.6);
+        rotation.set(-Math.PI / 2 + (random() - 0.5) * 2.8, TAU * random(), TAU * random());
+        const tint = new THREE.Color(color);
+        tint.multiplyScalar(0.55 + random() * 0.65);
+        const alpha = density * opacity;
+        const start = positions.length / 3;
+        for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 1]]) {
+          vertex.set(u - 0.5, v - 0.5, 0).multiplyScalar(width).applyEuler(rotation);
+          positions.push(cx + vertex.x, cy + vertex.y, cz + vertex.z);
+          uvs.push(u, v);
+          colors.push(tint.r, tint.g, tint.b, alpha);
+        }
+        indices.push(start, start+1, start+2, start, start+2, start+3);
+      }
     }
-    const mesh = new THREE.Mesh(shell, materials.get(key));
-    const seed = 433 * index;
-    const radius = outer.size * 0.55;
-    mesh.position.set(x, main.height + (bodySeed(seed + 32417) - 0.5) * radius * 0.22, y);
-    mesh.rotation.set((bodySeed(seed + 16022) - 0.5) * 0.26, TAU * bodySeed(seed + 8049), 0, 'YXZ');
-    mesh.scale.set(radius, radius * 0.39, radius * 0.86);
-    // Interpenetrating volumes have no unique depth order. Keep their blend
-    // stable when the camera crosses the plane between two centres.
-    mesh.renderOrder = -2 + index / dust.length;
+    const geo = new THREE.BufferGeometry();
+    geo.setIndex(indices);
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    geo.setAttribute('tint', new THREE.Float32BufferAttribute(colors, 4));
+    const map = loadTexture(dust[0].layers[layerIndex].texture, false, false, null, 1);
+    map.anisotropy = 1;
+    const mat = new THREE.ShaderMaterial({
+      uniforms: { uMap: { value: map } },
+      vertexShader: `
+        attribute vec4 tint;
+        varying vec4 vTint;
+        varying vec2 vUv;
+        varying vec3 vPos;
+        void main() {
+          vTint = tint;
+          vUv = uv;
+          vPos = (modelViewMatrix * vec4(position, 1.0)).xyz;
+          gl_Position = projectionMatrix * vec4(vPos, 1.0);
+          // Keep perspective and parallax, but never paint dust on opaque discs.
+          gl_Position.z = gl_Position.w;
+        }
+      `,
+      fragmentShader: `
+        varying vec4 vTint;
+        varying vec2 vUv;
+        varying vec3 vPos;
+        uniform sampler2D uMap;
+        void main() {
+          vec2 du = dFdx(vUv), dv = dFdy(vUv);
+          vec3 n = normalize(cross(dFdx(vPos), dFdy(vPos)));
+          float facing = abs(dot(n, normalize(vPos)));
+          float fade = smoothstep(0.08, 0.48, facing) * smoothstep(2.0, 16.0, -vPos.z);
+          float rim = 1.0 - smoothstep(0.35, 0.5, length(vUv - 0.5));
+          if (fade * rim < 0.001) discard;
+          float mask = textureGrad(uMap, vUv, du, dv).a;
+          gl_FragColor = vec4(vTint.rgb, mask * vTint.a * fade * rim);
+        }
+      `,
+      side: THREE.DoubleSide, transparent: true, depthWrite: false, forceSinglePass: true,
+    });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.renderOrder = -2 + pass * 0.1;
     return mesh;
   });
 }

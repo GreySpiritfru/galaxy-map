@@ -1,11 +1,11 @@
 // Точка входа: подключает все модули страницы. Порядок между articles.js/
 // onboarding.js/map.js значения не имеет — каждый сам вешает свои обработчики
 // на уже существующую в HTML разметку (модули выполняются после её разбора).
-import './articles.js?v=286';
-import './onboarding.js?v=286';
-import './map.js?v=286';
-import './navigation.js?v=286';
-import { initPostsReader } from './posts-reader.js?v=286';
+import './articles.js?v=287';
+import './onboarding.js?v=287';
+import './map.js?v=287';
+import './navigation.js?v=287';
+import { initPostsReader } from './posts-reader.js?v=287';
 
 initPostsReader();
 

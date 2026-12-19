@@ -212,7 +212,7 @@
   </div>
 
   <script type="module">
-    import { createSystem3DView } from './sys3d-view.js?v=31';
+    import { createSystem3DView } from './sys3d-view.js?v=32';
     const markers = new URLSearchParams(location.search).has('markers');
     document.body.classList.toggle('marker-lab', markers);
     function toggleMarkers(enable) {
@@ -317,8 +317,8 @@
     async function boot() {
       const t0 = performance.now();
       const [sysResp, shipsResp] = await Promise.all([
-        fetch('./data/sol.json?v=31', { cache: 'no-cache' }),
-        fetch('./data/ships.json?v=31', { cache: 'no-cache' }),
+        fetch('./data/sol.json?v=32', { cache: 'no-cache' }),
+        fetch('./data/ships.json?v=32', { cache: 'no-cache' }),
       ]);
       systemData = await sysResp.json();
       if (shipsResp.ok) {
