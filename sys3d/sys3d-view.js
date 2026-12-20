@@ -1,6 +1,7 @@
 import * as THREE from '../js/vendor/three/three.module.min.js?v=1';
 import { OrbitControls } from '../js/vendor/three/OrbitControls.js?v=1';
-import { createMarkers, phenomMarker } from './markers.js?v=35';
+import { createMarkers, phenomMarker } from './markers.js?v=36';
+import { makeStructure } from './structures.js?v=36';
 
 const SYSTEM_FOV = 30;
 const ORBIT_SEGMENTS = 128;
@@ -144,6 +145,8 @@ function createPlanetMaterial(opts) {
   return new THREE.ShaderMaterial({
     defines: {
       ...opts.eclipse.defines,
+      ...(opts.noSpecular ? { NO_SPECULAR: 1 } : {}),
+      ...(opts.preserveAbyss ? { LEGACY_REFLECTION: 1 } : {}),
       ...(opts.emissiveFlow ? { EMISSIVE_FLOW: 1 } : {}),
       ...(opts.lightsAlways ? { PLANET_LIGHTS_EMISSIVE: 1 } : {}),
       ...(opts.nightEmission ? { NIGHT_EMISSION: 1 } : {}),
@@ -361,6 +364,9 @@ function createPlanetMaterial(opts) {
         float diffuseCos = mu > 0.16 ? mu : pow(max(mu + 0.16, 0.0), 2.0) / 0.64;
         vec3 directDiff = (1.0 - metal) * diffuseCos * sunLight;
         vec3 directSpec = F * pow(NdotH, nonLinGloss) * normFactor * NdotL * sunLight;
+        #ifndef LEGACY_REFLECTION
+          directSpec *= 1.0 - smoothstep(0.0, max(gloss, 0.00001), 0.05);
+        #endif
         // Broader reflection through haze, restricted to reflective terrain.
         if (uHazeReflection > 0.0 && uSpecLoaded > 0.5) {
           float mask = smoothstep(0.055, 0.18, specRemap);
@@ -372,23 +378,36 @@ function createPlanetMaterial(opts) {
         if (uNightOceanGlint > 0.5 && uSpecLoaded > 0.5) {
           directSpec += sunLight * pow(NdotH, 95.0) * smoothstep(0.35, 0.85, gloss) * NdotL * 2.4;
         }
+        #ifdef NO_SPECULAR
+          directSpec = vec3(0.0);
+        #endif
         vec3 backDiff = uBackLightColor * backLit * 0.115;
         vec3 ambDiff = uAmbientColor * 0.095;
 
+        float darkness = 1.0 - min(1.0, length(directDiff + directSpec));
         vec3 color = (directDiff + backDiff + ambDiff) * albedo + directSpec;
 
         // IBL Cubemap (cubemap_filtered_ldr) с ослаблением на тёмной стороне
         if (uHasEnv > 0.5) {
           vec3 R = reflect(-V, N);
+          #ifdef LEGACY_REFLECTION
           vec3 envCol = textureCube(uEnvMap, R).rgb;
-          float NdotV = max(dot(N, V), 0.0);
-          vec3 fresEnv = fresnelSchlick(f0, NdotV) * (0.25 + 0.75 * gloss);
-          float nightAtten = 0.16 + 0.84 * smoothstep(0.0, 0.35, NdotL) * transmission;
-          color += envCol * fresEnv * uCubemapIntensity * nightAtten;
+          vec3 fresEnv = fresnelSchlick(f0, max(dot(N, V), 0.0)) * (0.25 + 0.75 * gloss);
+          float reflection = uCubemapIntensity * (0.16 + 0.84 * smoothstep(0.0, 0.35, NdotL) * transmission);
+          #else
+          // GetEnvmapMipLevel and FresnelGlossy from standardfuncsgfx.fxh.
+          vec3 envCol = textureLod(uEnvMap, R, (1.0 - gloss) * 8.0).rgb;
+          float NdotV = clamp(dot(N, V), 0.0, 1.0);
+          vec3 fresEnv = mix(f0, max(vec3(gloss), f0), pow(1.0 - NdotV, 5.0));
+          float reflection = uCubemapIntensity;
+          #ifdef NIGHT_EMISSION
+            reflection *= 0.5 * (1.0 - darkness);
+          #endif
+          #endif
+          color += envCol * fresEnv * reflection;
         }
 
         // pdxmesh.shader: EMISSIVE, NO_PLANET_EMISSIVE and PLANET_LIGHTS_EMISSIVE.
-        float darkness = 1.0 - min(1.0, length(directDiff + directSpec));
         #ifdef PLANET_LIGHTS_EMISSIVE
           darkness = 1.0;
         #endif
@@ -397,6 +416,7 @@ function createPlanetMaterial(opts) {
           emissiveMask *= specR * night * darkness;
         #endif
         // Emissive texels feed the HDR pass before the disc is downsampled.
+        // Keep the original colour of lit windows and fissures on both hemispheres.
         color = mix(color, albedo * 2.0, emissiveMask);
         if (uHasNightLights > 0.5 && uNightLoaded > 0.5) {
           vec4 city = texture2D(uNightLights, vUv);
@@ -770,7 +790,7 @@ function createCloudMaterial(cloudTex, cloudNormTex, clouds, lighting, eclipse) 
   });
 }
 
-function createAtmosphereMaterial(atm, lighting, eclipse) {
+function createAtmosphereMaterial(atm, lighting, eclipse, molten) {
   const lt = lighting || {};
   return new THREE.ShaderMaterial({
     defines: eclipse.defines,
@@ -778,6 +798,7 @@ function createAtmosphereMaterial(atm, lighting, eclipse) {
       ...eclipse.uniforms,
       uColor: { value: new THREE.Color(atm.color || '#f2ddb2') },
       uIntensity: { value: atm.intensity ?? 0.75 },
+      uThermal: { value: molten ? new THREE.Color('#ff701e') : new THREE.Color(0) },
       uStarColor: { value: new THREE.Color(lt.starColor || '#f0e8cc') },
       uBackLightColor: { value: new THREE.Color(lt.backLightColor || '#807e73') },
     },
@@ -796,6 +817,7 @@ function createAtmosphereMaterial(atm, lighting, eclipse) {
       ${eclipseGLSL}
       uniform vec3 uColor;
       uniform float uIntensity;
+      uniform vec3 uThermal;
       uniform vec3 uStarColor;
       uniform vec3 uBackLightColor;
       varying vec3 vWorldPos;
@@ -814,7 +836,7 @@ function createAtmosphereMaterial(atm, lighting, eclipse) {
         vec3 light = vec3(0.18) + (uStarColor * (NdotL * 1.65 + spec) * sunlightAt(vWorldPos) + uBackLightColor * backLit * 0.30) * 1.45;
         float halo = pow(ndotv * 1.2, 4.0);
         float srcAlpha = 1.0 + ndotv * 2.9;
-        vec3 rgb = uColor * light * halo * srcAlpha * uIntensity * 0.68;
+        vec3 rgb = (uColor * light * uIntensity * 0.68 + uThermal * 0.22) * halo * srcAlpha;
         gl_FragColor = vec4(rgb, 1.0);
       }
     `,
@@ -943,8 +965,26 @@ function createStarMaterial(sm, palette) {
         vec2 shift = inv * toCam.xz;
         vec3 lava = texture2D(uLavaDiffuse, vStarUv * 10.0 - shift * 0.10).rgb;
         vec3 stone = texture2D(uStoneDiffuse, vStarUv * 25.0 - shift * 0.15).rgb;
-        vec3 heat = stone * (uHot * (inv + 0.1) + uCold * max(wave, 0.0));
-        vec3 color = clamp(heat + lava * uBright * pow(max(-wave, 0.0), 1.4), 0.0, 1.0);
+        // A zero hot layer leaves a black contour wherever the wave crosses zero.
+        // Blend the neighbouring phases over the footprint of a surface pixel.
+        float spread = min(0.45, 0.5 * fwidth(wave));
+        float resolved = sqrt(wave * wave + spread * spread);
+        float cold = 0.5 * (resolved + wave);
+        float bright = 0.5 * (resolved - wave);
+        vec3 heat = stone * (uHot * (inv + 0.1) + uCold * cold);
+        // The warm lava map otherwise turns blue photospheres pink.
+        if (uBright.b > max(uBright.r, uBright.g)) lava = vec3(dot(lava, vec3(0.299, 0.587, 0.114)));
+        vec3 color = heat + lava * uBright * pow(bright, 1.4);
+        if (dot(uHot, uHot) == 0.0) {
+          // A/B/K/M use only the two alternating layers. Retain the granulation
+          // and scatter a fraction of each layer into the adjacent troughs.
+          float grain = dot(stone, vec3(0.299, 0.587, 0.114));
+          vec3 diffuse = mix(uBright, uCold, 0.5) * grain;
+          vec3 peak = max(uBright, uCold);
+          float gain = max(1.0, max(peak.r, max(peak.g, peak.b)));
+          color = mix(color, diffuse, 0.36) / sqrt(gain);
+        }
+        color = clamp(color, 0.0, 1.0);
         float facing = max(dot(normalize(vWorldN), toCam), 0.0);
         float atm = clamp(uWidth - facing, 0.0, 1.0);
         color = mix(color, uAtmosphere, atm * atm * uIntensity);
@@ -981,6 +1021,73 @@ function starPalette(body, solar) {
     width: atm?.width ?? 0.5, intensity: atm?.intensity ?? 0,
     fire: solar ? new THREE.Color().setRGB(1, 0.78, 0) : new THREE.Color(glow ?? material.fireColor ?? flare),
   };
+}
+
+// Approximate the direct and bent images of a disk in the system plane.
+// Project world-space rays so the bright band narrows as the camera tilts.
+function createLensedDisk(radius, color, texture) {
+  const material = new THREE.ShaderMaterial({
+    uniforms: {
+      uColor: { value: new THREE.Color(color) },
+      uMap: { value: texture },
+      uTime: { value: 0 },
+    },
+    vertexShader: `
+      varying vec3 vRay;
+      varying vec3 vEye;
+      varying vec2 vQuad;
+      void main() {
+        vQuad = position.xy;
+        vec3 center = modelMatrix[3].xyz;
+        float r = length(modelMatrix[0].xyz);
+        vEye = (cameraPosition - center) / r;
+        vec3 forward = -vEye / max(length(vEye), 0.0001);
+        vec3 right = normalize(cross(forward, abs(forward.y) < 0.999 ? vec3(0,1,0) : vec3(0,0,1)));
+        vec3 up = cross(right, forward);
+        vec3 offset = (right * position.x + up * position.y) * 4.2;
+        vRay = offset - vEye;
+        // Put the light in front of the opaque horizon, keeping its angular size.
+        vec3 pos = cameraPosition + r * vRay * max(0.1, 1.0 - 1.05 / max(length(vEye), 0.0001));
+        gl_Position = projectionMatrix * viewMatrix * vec4(pos, 1.0);
+      }
+    `,
+    fragmentShader: `
+      uniform vec3 uColor;
+      uniform sampler2D uMap;
+      uniform float uTime;
+      varying vec3 vRay, vEye;
+      varying vec2 vQuad;
+      void main() {
+        vec3 ray = normalize(vRay);
+        vec3 p = vEye - ray * dot(ray, vEye);
+        float b = length(p);
+        float edge = max(0.012, fwidth(b));
+        if (b > 4.1) discard;
+        float tilt = abs(vEye.y) / max(length(vEye), 0.0001);
+        float h = p.y * (vEye.y < 0.0 ? -1.0 : 1.0);
+        float plane = length(vec2(length(p.xz), h / max(0.065, tilt)));
+        float fade = 1.0 - smoothstep(0.78, 1.0, length(vQuad));
+        float front = 1.0 - smoothstep(-0.02, 0.05, h);
+        float arc = exp(-max(0.0, b - 1.0) * 7.5) * smoothstep(0.97, 1.02, b);
+        float disk = smoothstep(0.90, 1.15, plane) * (1.0 - smoothstep(1.15, 4.0, plane));
+        disk *= max(front, smoothstep(0.98, 1.10, b));
+        vec2 projected = p.xz - vEye.xz * (p.y / max(abs(vEye.y), 0.05)) * sign(vEye.y);
+        float angle = atan(projected.y, projected.x + 0.00001) / 6.283185 + 0.5;
+        float u = angle + uTime * 0.013;
+        float cloud = texture2D(uMap, vec2(u, 0.23 * plane)).r;
+        float wisps = texture2D(uMap, vec2(2.0 * u, 0.20 * plane + 0.12 * cloud)).r;
+        float density = 0.06 + cloud * (0.50 + wisps);
+        float rim = 1.0 - smoothstep(0.0, edge, abs(b - 1.0));
+        float light = density * (0.78 * disk + arc * (0.75 - 0.42 * front));
+        gl_FragColor = vec4((uColor * light + vec3(1.6) * rim + uColor * 0.12 * exp(-abs(b - 1.0) * 22.0)) * fade, 1.0);
+      }
+    `,
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+  });
+  const disk = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material);
+  disk.scale.setScalar(radius);
+  disk.frustumCulled = false;
+  return disk;
 }
 
 function createAccretionDisk(radius, color, texture) {
@@ -1120,6 +1227,39 @@ function createGlobules(dust, loadTexture) {
   return meshes;
 }
 
+// Debris emitters contain solid fragments in addition to the smoke sprite.
+// Batch the static shards of all fields into one mesh.
+function createDebris(fields) {
+  const positions = [], colors = [], indices = [];
+  let seed = 8093;
+  const rand = () => ((seed = (1664525 * seed + 1013904223) >>> 0) / 4294967296);
+  const axis = new THREE.Vector3(), edge = new THREE.Vector3(), center = new THREE.Vector3();
+  for (const field of fields) {
+    const size = field.layers[0].size;
+    const count = Math.round(size * 5);
+    for (let i = 0; i < count; i++) {
+      const a = TAU * rand(), r = size * Math.sqrt(rand()) * 0.47;
+      center.set(field.x + Math.cos(a) * r, (rand() - rand()) * size * 0.16, field.y + Math.sin(a) * r);
+      const length = size * (0.0015 + 0.006 * rand() ** 3);
+      axis.set(rand() - 0.5, rand() - 0.5, rand() - 0.5).normalize().multiplyScalar(length);
+      edge.set(rand() - 0.5, rand() - 0.5, rand() - 0.5).normalize().multiplyScalar(length * (0.12 + rand() * 0.42));
+      const k = positions.length / 3;
+      const v = 0.008 + 0.8 * rand() ** 5;
+      for (const [s,t] of [[-1,-1], [1,-1], [0.65,1], [-0.8,0.5]]) {
+        positions.push(center.x + axis.x*s + edge.x*t, center.y + axis.y*s + edge.y*t, center.z + axis.z*s + edge.z*t);
+        const shade = v * (t > 0 ? 1 : 0.38);
+        colors.push(shade, shade * 0.91, shade * 0.78);
+      }
+      indices.push(k, k+1, k+2, k, k+2, k+3);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  geo.setIndex(indices);
+  return new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }));
+}
+
 function createSystemDust(dust, loadTexture) {
   if (!dust.length) return [];
   const isGlobule = d => d.style === 'globule' || (!d.style && d.kind?.startsWith('dark_blue_globule_'));
@@ -1127,6 +1267,8 @@ function createSystemDust(dust, loadTexture) {
   const others = dust.filter(d => !isGlobule(d));
   const out = globules.length ? createGlobules(globules, loadTexture) : [];
   if (!others.length) return out;
+  const debris = others.filter(d => d.kind?.includes('_debris_') && d.layers?.[0]?.size > 0);
+  if (debris.length) out.push(createDebris(debris));
   const plane = new THREE.PlaneGeometry(1, 1);
   const materials = new Map();
   const otherMeshes = others.flatMap(({ x, y: z, layers }, index) => layers.map((layer, layerIndex) => {
@@ -1467,14 +1609,15 @@ function asteroidGeometry(seed, ice, detail) {
   return geo;
 }
 
-function createAsteroidBeltMesh(radius, width, count, isOuterIce, rockTex, dustTex) {
+function createAsteroidBeltMesh(radius, width, count, isOuterIce, rockTex, dustTex, lighting, lightPosition) {
   const geo = asteroidGeometry(radius, isOuterIce, 2);
   const mat = new THREE.ShaderMaterial({
     uniforms: {
       uRock: { value: rockTex },
       uBaseColor: { value: new THREE.Color(isOuterIce ? '#accfff' : '#f1dab0') },
-      uStarColor: { value: new THREE.Color('#f0e8cc') },
-      uAmbientColor: { value: new THREE.Color('#7a9099') },
+      uStarPos: { value: lightPosition },
+      uStarColor: { value: new THREE.Color(lighting.starColor ?? '#f0e8cc').multiplyScalar(lighting.starIntensity ?? 2.5) },
+      uAmbientColor: { value: new THREE.Color(lighting.ambientColor ?? '#7a9099') },
     },
     vertexShader: `
       varying vec3 vWorldPos;
@@ -1499,6 +1642,7 @@ function createAsteroidBeltMesh(radius, width, count, isOuterIce, rockTex, dustT
       precision highp float;
       uniform vec3 uBaseColor;
       uniform sampler2D uRock;
+      uniform vec3 uStarPos;
       varying vec2 vRockUv;
       uniform vec3 uStarColor;
       uniform vec3 uAmbientColor;
@@ -1506,12 +1650,10 @@ function createAsteroidBeltMesh(radius, width, count, isOuterIce, rockTex, dustT
       varying vec3 vWorldN;
       void main() {
         vec3 N = normalize(vWorldN);
-        vec3 L = normalize(-vWorldPos);
-        vec3 V = normalize(cameraPosition - vWorldPos);
+        vec3 L = normalize(uStarPos - vWorldPos);
         float ndotl = max(dot(N, L), 0.0);
-        float rim = pow(1.0 - max(dot(N, V), 0.0), 3.0);
-        vec3 light = uStarColor * (ndotl * 1.65) + uAmbientColor * 0.48 + vec3(0.27) * rim;
-        gl_FragColor = vec4(uBaseColor * light * (0.055 + 2.7 * texture2D(uRock, vRockUv).rgb), 1.0);
+        vec3 light = uStarColor * (0.72 * ndotl) + uAmbientColor * 0.095 + vec3(0.035);
+        gl_FragColor = vec4(uBaseColor * light * texture2D(uRock, vRockUv).rgb, 1.0);
       }
     `,
   });
@@ -1519,7 +1661,7 @@ function createAsteroidBeltMesh(radius, width, count, isOuterIce, rockTex, dustT
   const mesh = new THREE.InstancedMesh(geo, mat, count);
   mesh.frustumCulled = false;
 
-  const positions = new Float32Array(count * 18 * 3);
+  const positions = new Float32Array(count * 3 * 3);
   const dustGeo = new THREE.BufferGeometry();
   dustGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
   // Limit particle size in screen pixels when flying through the belt.
@@ -1544,7 +1686,7 @@ function createAsteroidBeltMesh(radius, width, count, isOuterIce, rockTex, dustT
       uniform vec3 uTint;
       varying float vLight;
       void main() {
-        gl_FragColor = vec4(uTint, texture2D(uDust, gl_PointCoord).a * vLight * 0.72);
+        gl_FragColor = vec4(uTint, texture2D(uDust, gl_PointCoord).a * vLight * 0.24);
       }
     `,
     transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
@@ -1661,7 +1803,8 @@ function createBloomPipeline(renderer, opts = {}) {
         float mx = max(c.r, max(c.g, c.b));
         float br = max(0.0, mx - uThreshold);
         br /= (0.5 + br);
-        return c * (br + 0.6 * clamp(1.0 - scene.a, 0.0, 1.0));
+        float emission = clamp(1.0 - scene.a, 0.0, 1.0);
+        return c * (br + emission * 1.2);
       }
       void main() {
         vec2 o = uTexel * 0.5;
@@ -1767,6 +1910,8 @@ function createBloomPipeline(renderer, opts = {}) {
       tBloomHalf: { value: null },
       tBloomQuarter: { value: null },
       tLens: { value: null },
+      tColorLut: { value: null },
+      uUseLut: { value: false },
       uExposure: { value: 1.95 },
     },
     vertexShader: quadVert,
@@ -1776,6 +1921,17 @@ function createBloomPipeline(renderer, opts = {}) {
       uniform sampler2D tBloomHalf;
       uniform sampler2D tBloomQuarter;
       uniform sampler2D tLens;
+      uniform sampler2D tColorLut;
+      uniform bool uUseLut;
+
+      // RestoreScene: two adjacent blue slices, bilinear filtering in red and green.
+      vec3 gradeScene(vec3 rgb) {
+        vec3 cell = clamp(rgb, 0.0, 1.0) * 31.0;
+        float slice = floor(cell.b);
+        vec2 uv = (cell.rg + 0.5 + vec2(32.0 * slice, 0.0)) / vec2(1024.0, 32.0);
+        vec2 nextUV = uv + vec2(min(1.0, 31.0 - slice) / 32.0, 0.0);
+        return mix(texture2D(tColorLut, uv).rgb, texture2D(tColorLut, nextUV).rgb, fract(cell.b));
+      }
       uniform float uExposure;
       varying vec2 vUv;
 
@@ -1800,9 +1956,13 @@ function createBloomPipeline(renderer, opts = {}) {
         hdr *= uExposure;
         vec3 mapped = uncharted2(hdr) / uncharted2(vec3(11.2));
         mapped = pow(max(mapped, vec3(0.0)), vec3(1.0 / 2.2));
-        mapped = clamp((mapped - vec3(0.015)) / (0.90 - 0.015), vec3(0.0), vec3(1.0));
-        vec3 midW = mapped * (1.0 - mapped) * 4.0;
-        mapped = clamp(mapped + vec3(0.026, 0.006, -0.016) * midW, 0.0, 1.0);
+        if (uUseLut) {
+          mapped = clamp((gradeScene(mapped) - 0.04) / (0.8 - 0.04), 0.0, 1.0);
+        } else {
+          mapped = clamp((mapped - 0.015) / (0.90 - 0.015), 0.0, 1.0);
+          vec3 midW = mapped * (1.0 - mapped) * 4.0;
+          mapped = clamp(mapped + vec3(0.026, 0.006, -0.016) * midW, 0.0, 1.0);
+        }
         gl_FragColor = vec4(mapped, 1.0);
       }
     `,
@@ -2061,7 +2221,12 @@ function createBloomPipeline(renderer, opts = {}) {
     depthOnlyMat.dispose();
   }
 
-  return { resize, render, dispose };
+  function setColorLut(texture) {
+    compositeMat.uniforms.tColorLut.value = texture;
+    compositeMat.uniforms.uUseLut.value = true;
+    compositeMat.uniforms.uExposure.value = 1.55;
+  }
+  return { resize, render, dispose, setColorLut };
 }
 
 /**
@@ -2070,6 +2235,7 @@ function createBloomPipeline(renderer, opts = {}) {
 export function createSystem3DView(container, systemData, options = {}) {
   const assetBase = options.assetBase || './';
   const isSol = systemData.slug === 'sol';
+  const preserveAbyss = systemData.slug === 'бездна';
   let dprCap = options.dprCap || 1.5;
   const onSelect = typeof options.onSelect === 'function' ? options.onSelect : () => {};
   const onContextLost = typeof options.onContextLost === 'function' ? options.onContextLost : () => {};
@@ -2264,11 +2430,19 @@ export function createSystem3DView(container, systemData, options = {}) {
 
   const envMapTex = systemData.envMap ? loadCubemap(systemData.envMap, true, 2) : null;
   const lightingCfg = { ...systemData.lighting };
+  if (useBloom && lightingCfg.colorLut) {
+    const lut = loadCachedTexture(lightingCfg.colorLut, false, false, tex => bloom.setColorLut(tex), 0);
+    lut.flipY = false;
+    lut.generateMipmaps = false;
+    lut.minFilter = THREE.LinearFilter;
+    lut.wrapS = THREE.ClampToEdgeWrapping;
+    lut.anisotropy = 1;
+  }
   if (isSol) {
     // Уже откалиброванные цвета стенда Солнца в его рендерере иные, чем в игре.
     lightingCfg.starColor = '#fff0da';
     lightingCfg.ambientColor = '#576272';
-  } else if (lightingCfg.starColor && lightingCfg.colorGrade) {
+  } else if (!(useBloom && lightingCfg.colorLut) && lightingCfg.starColor && lightingCfg.colorGrade) {
     lightingCfg.starColor = new THREE.Color(lightingCfg.starColor)
       .multiply(new THREE.Color(lightingCfg.colorGrade));
   }
@@ -2541,8 +2715,10 @@ export function createSystem3DView(container, systemData, options = {}) {
       const isOuterIce = belt.type ? belt.type === 'icy_asteroid_belt' : belt.radius > 300;
       const type = isOuterIce ? 'pc_ice_asteroid' : 'pc_asteroid';
       const rock = systemData.bodies.find(b => b.planetClass === type && isAsteroid(b) && b.texture);
-      const rockTex = rock ? loadCachedTexture(rock.texture, true, false, null, 1) : fallbackTex;
-      const ab = createAsteroidBeltMesh(belt.radius, belt.width || 18, 210, isOuterIce, rockTex, dustTex);
+      // A belt can exist without any individually named asteroids of its type.
+      const atlas = isOuterIce ? 'ice_asteroids' : 'asteroid';
+      const rockTex = loadCachedTexture(rock?.texture ?? `assets/planets/${atlas}_512.webp`, true, false, null, 1);
+      const ab = createAsteroidBeltMesh(belt.radius, belt.width || 18, 420, isOuterIce, rockTex, dustTex, lightingCfg, lightPosition);
       geometries.add(ab.geo);
       materials.add(ab.mat);
       instancedBelts.push(ab.mesh);
@@ -2597,6 +2773,29 @@ export function createSystem3DView(container, systemData, options = {}) {
 
     const eclipse = eclipseSetup(state, bodies);
     state.eclipse = eclipse;
+
+    const el = document.createElement('div');
+    el.className = 'sys3d-label' + (b.isMoon ? ' is-moon' : '') + (b.isStar ? ' is-star' : '');
+    el.textContent = b.name;
+    labelsLayer.appendChild(el);
+    labelItems.push({ body: b, group, state, el, lastVis: null, lastX: -9999, lastY: -9999 });
+
+    if (b.planetClass === 'pc_habitat' || b.structure) {
+      const station = makeStructure(b.structure || b.planetClass, lightPosition);
+      tiltGroup.rotation.set(0, 0, 0);
+      station.scale.setScalar(r);
+      station.userData.body = b;
+      tiltGroup.add(station);
+      pickables.push(station);
+      if (b.planetClass === 'pc_habitat') continue;
+      if (b.structure === 'macro_test_site_ruined') {
+        // The save has matching planar coordinates but no height.
+        station.position.y = 1.85 * r;
+        station.scale.setScalar(0.82 * r);
+      } else {
+        station.rotation.x = -0.55;
+      }
+    }
     const palette = b.isStar ? starPalette(b, isSol) : null;
     const isBlackHole = b.starKind === 'blackHole';
     const isBrownDwarf = b.starKind === 'brownDwarf';
@@ -2652,7 +2851,9 @@ export function createSystem3DView(container, systemData, options = {}) {
         nightLevel,
         solarEarth,
         selfGlow: isBrownDwarf ? 0.72 : 0,
-        envMap: envMapTex,
+        noSpecular: b.noSpecular,
+        preserveAbyss,
+        envMap: b.noSpecular ? null : envMapTex,
         atmosphere: b.atmosphere,
         lighting: lightingCfg,
         fallbackTex,
@@ -2673,7 +2874,22 @@ export function createSystem3DView(container, systemData, options = {}) {
     const bodyGeo = isAst ? asteroidGeometry(b.id, b.planetClass === 'pc_ice_asteroid', 4)
       : (b.isMoon ? medSphere : highSphere);
     if (isAst) geometries.add(bodyGeo);
-    const mesh = new THREE.Mesh(bodyGeo, mat);
+    const fractured = b.planetClass === 'pc_broken' && !preserveAbyss;
+    const mesh = new THREE.Mesh(fractured ? bodyGeo.clone() : bodyGeo, mat);
+    if (fractured) {
+      const geo = mesh.geometry;
+      const pos = geo.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        const y = pos.getY(i), z = pos.getZ(i);
+        const edge = 0.67 + 0.085 * Math.sin(17*y + 8*z) * Math.cos(11*z);
+        if (pos.getX(i) > edge) pos.setX(i, edge);
+      }
+      geo.computeVertexNormals();
+      const shards = makeStructure('pc_broken', lightPosition);
+      mesh.add(shards);
+      shards.userData.body = b;
+      pickables.push(shards);
+    }
     mesh.scale.setScalar(r);
     mesh.userData.body = b;
     tiltGroup.add(mesh);
@@ -2682,7 +2898,8 @@ export function createSystem3DView(container, systemData, options = {}) {
     animated.push({ mesh, speed: spin });
 
     if (isBlackHole) {
-      const disk = createAccretionDisk(r, palette.corona, b.starMaterial?.diskTexture
+      const makeDisk = preserveAbyss ? createAccretionDisk : createLensedDisk;
+      const disk = makeDisk(r, palette.corona, b.starMaterial?.diskTexture
         ? loadCachedTexture(b.starMaterial.diskTexture, true) : fallbackTex);
       tiltGroup.add(disk);
       starShaders.push(disk.material);
@@ -2787,9 +3004,9 @@ export function createSystem3DView(container, systemData, options = {}) {
     // Внешняя атмосфера (BackSide r * 1.167, PixelPdxMeshAtmosphere)
     if ((!b.isStar || isBrownDwarf) && b.atmosphere?.color) {
       const halo = { ...b.atmosphere };
-      if (b.planetClass === 'pc_gas_giant') halo.intensity *= 1.35;
       if (b.entityName === 'sulfur_planet_01_entity') halo.intensity = Math.max(0.85, halo.intensity);
-      const atmMat = createAtmosphereMaterial(halo, lightingCfg, eclipse);
+      const molten = b.planetClass === 'pc_molten' && (b.normalHasEmissive || b.surfaceShader === 'PdxMeshMoltenPlanet');
+      const atmMat = createAtmosphereMaterial(halo, lightingCfg, eclipse, molten);
       materials.add(atmMat);
       const atmMesh = new THREE.Mesh(medSphere, atmMat);
       atmMesh.scale.setScalar(r * 1.167);
@@ -2829,12 +3046,6 @@ export function createSystem3DView(container, systemData, options = {}) {
       }
     }
 
-    // HTML-подпись
-    const el = document.createElement('div');
-    el.className = 'sys3d-label' + (b.isMoon ? ' is-moon' : '') + (b.isStar ? ' is-star' : '');
-    el.textContent = b.name;
-    labelsLayer.appendChild(el);
-    labelItems.push({ body: b, group, state, el, lastVis: null, lastX: -9999, lastY: -9999 });
   }
 
   if (markers?.phenom && !markerLab) {
@@ -3185,8 +3396,9 @@ export function createSystem3DView(container, systemData, options = {}) {
     prioritize(paths);
     const minHalf = halfFrameAngle();
     const r = state.radius;
-    const visualR = b.hasRing ? r * (b.ringOuter || 2.68) : r;
-    const fill = b.hasRing ? 0.72 : (b.isStar ? 0.48 : 0.54);
+    const extent = b.structure === 'macro_test_site_ruined' ? 2.85 : b.structure ? 2.05 : 1;
+    const visualR = b.hasRing ? r * (b.ringOuter || 2.68) : r * extent;
+    const fill = b.hasRing || b.structure ? 0.72 : (b.isStar ? 0.48 : 0.54);
     const dist = Math.max(4, visualR / (Math.sin(minHalf) * fill));
     const lightX = b.isStar ? orbitCenter.x : primary?.group.position.x ?? orbitCenter.x;
     const lightZ = b.isStar ? orbitCenter.z : primary?.group.position.z ?? orbitCenter.z;
@@ -3206,6 +3418,10 @@ export function createSystem3DView(container, systemData, options = {}) {
         [x, y + lift, z],
         560
       );
+      return;
+    }
+    if (b.starKind === 'blackHole' && !preserveAbyss) {
+      flyTo([x + dist, y + dist * 0.12, z], [x, y, z], 560);
       return;
     }
     flyTo([0, dist * 0.46, dist * 0.88], [0, 0, 0], 560);
@@ -3389,7 +3605,8 @@ export function createSystem3DView(container, systemData, options = {}) {
         continue;
       }
       v.copy(item.group.position);
-      v.y += item.state.radius * 1.18 + 1.5;
+      const labelBelow = item.body.structure === 'macro_test_site_ruined';
+      v.y += (labelBelow ? -1 : 1) * (item.state.radius * 1.18 + 1.5);
       v.project(camera);
       if (v.z > 1 || v.z < -1) {
         if (item.lastVis !== false) {

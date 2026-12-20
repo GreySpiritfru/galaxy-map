@@ -39,7 +39,8 @@
     "backLightColor": "#807e73",
     "ambientColor": "#7a9099",
     "cubemapIntensity": 0.4,
-    "colorGrade": "#ffe5c8"
+    "colorGrade": "#ffe5c8",
+    "colorLut": "assets/lut/colorcorrection_g_class.png"
   },
   "starMaterial": {
     "lensColor": "assets/star/lenscolor.webp",

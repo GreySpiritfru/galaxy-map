@@ -521,7 +521,9 @@ class PlanetAssets:
         b["surfaceShader"] = field(surface, "shader")
         diffuse = self.texture(field(surface, "texture_diffuse"))
         normal = self.texture(field(surface, "texture_normal"))
-        spec = self.texture(field(surface, "texture_specular"))
+        spec_name = field(surface, "texture_specular")
+        b["noSpecular"] = Path(spec_name or "").name.lower() == "nospec.dds"
+        spec = self.texture(spec_name)
         # У астероидов материалы находятся в asteroid_01.mesh и _ice_asteroids.gfx.
         if not diffuse and b["planetClass"] in ("pc_asteroid", "pc_ice_asteroid"):
             stem = "ice_asteroids" if b["planetClass"] == "pc_ice_asteroid" else "asteroid"
@@ -612,6 +614,20 @@ class SystemAssets:
         if world not in self.worlds:
             raise ValueError(f"Нет worldgfx для {star_class} ({world})")
         return world, self.worlds[world]
+
+    def scene_lut(self, world):
+        # RestoreScene samples a 32³ RGB cube laid out as 32 horizontal tiles.
+        src = self.asset(field(world, "color_lut"))
+        if not src:
+            return None
+        dest = self.dest / "lut" / (src.stem.lower() + ".png")
+        if not dest.exists() or self.rebuild or src.stat().st_mtime > dest.stat().st_mtime:
+            with Image.open(src) as lut:
+                if lut.size != (1024, 32):
+                    raise ValueError(f"Unexpected color LUT dimensions: {src} {lut.size}")
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                lut.convert("RGB").save(dest, optimize=True)
+        return dest.relative_to(self.dest.parent).as_posix()
 
     def lighting(self, world_key, world, stars):
         light_name = field(world, "system_light", "system_light")
@@ -776,6 +792,8 @@ class SaveSnapshot:
         self.systems = save_records(extract_block(self.gs, r"^galactic_object=\s*\{"), 1)
         self.planets = save_records(extract_block(self.gs, r"^planets=\s*\{\s*\n\tplanet=\s*\{"), 2)
         self.ambient = save_records(extract_block(self.gs, r"^ambient_object=\s*\{"), 1)
+        pattern = r"^megastructures=\s*\{"
+        self.structures = save_records(extract_block(self.gs, pattern), 1) if re.search(pattern, self.gs, re.M) else {}
 
 
 # Художественная цветокоррекция отдельных сущностей по референсам (отдельно от общих правил).
@@ -993,6 +1011,9 @@ def build_system(slug_ru: str, save_path: Path, mod_dir: Path, game_dir: Path, r
     env_name = "env_ldr" if Path(env_rel).stem == "cubemap_filtered_ldr" else None
     env_faces = visuals.cube(env_rel, "skybox", 256, env_name)
     lighting = visuals.lighting(world_key, world, stars)
+    # The Abyss retains its separate art direction.
+    if out_slug != "бездна" and (lut := visuals.scene_lut(world)):
+        lighting["colorLut"] = lut
     ru_loc = load_ru_localisation(game_dir, mod_dir, name_keys)
 
     bodies = []
@@ -1138,6 +1159,7 @@ def build_system(slug_ru: str, save_path: Path, mod_dir: Path, game_dir: Path, r
             "normalHasEmissive": normal_emissive,
             **({"emissiveChannel": "b"} if normal_emissive else {}),
             "specularMap": spec_rel,
+            **({"noSpecular": True} if b.get("noSpecular") and not spec_rel else {}),
             "nightLights": night_rel,
             **({"colonized": True, "buildings": b["buildings"]} if b["colonized"] else {}),
             **star,
@@ -1151,6 +1173,22 @@ def build_system(slug_ru: str, save_path: Path, mod_dir: Path, game_dir: Path, r
         if not b["isStar"] and relief and normal_rel:
             bodies[-1]["normalScale"] = relief
         grade_planet(bodies[-1], world_key)
+
+    # The ruined test site has no planet ID. Only anchor it when the save
+    # places it exactly at a broken world. Never guess a host by proximity.
+    for sid in section(target_body, "megastructures").split():
+        record = snapshot.structures.get(sid, "")
+        kind = field(record, "type")
+        if kind not in ("macro_test_site_ruined", "yggdrasil_orchid_3"):
+            continue
+        host = field(record, "planet")
+        for body in bodies:
+            if str(body["id"]) == host or (
+                kind == "macro_test_site_ruined" and host == "4294967295"
+                and body["planetClass"] == "pc_broken" and (body["x"], body["y"]) == coords(record)
+            ):
+                body["structure"] = kind
+                break
 
     belt_defs = section(target_body, "asteroid_belts")
     belts = [{"radius": float(radius), "width": 18, "type": kind}

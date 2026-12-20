@@ -39,7 +39,8 @@
     "backLightColor": "#998a8a",
     "ambientColor": "#000000",
     "cubemapIntensity": 0.4,
-    "colorGrade": "#ffb9b9"
+    "colorGrade": "#ffb9b9",
+    "colorLut": "assets/lut/colorcorrection_m_class.png"
   },
   "starMaterial": {
     "lensColor": "assets/star/lenscolor.webp",
@@ -138,6 +139,7 @@
       "normalMap": "assets/planets/wp_nw_barren_35_2k_normal_2048_lossless.webp",
       "normalHasEmissive": false,
       "specularMap": null,
+      "noSpecular": true,
       "nightLights": null,
       "clouds": null,
       "atmosphere": {
@@ -234,6 +236,7 @@
       "normalMap": "assets/planets/wp_nw_barren_51_2k_normal_2048.webp",
       "normalHasEmissive": false,
       "specularMap": null,
+      "noSpecular": true,
       "nightLights": null,
       "clouds": null,
       "atmosphere": {

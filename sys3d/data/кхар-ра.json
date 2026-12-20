@@ -39,7 +39,8 @@
     "backLightColor": "#99938a",
     "ambientColor": "#000000",
     "cubemapIntensity": 0.4,
-    "colorGrade": "#ffc2a8"
+    "colorGrade": "#ffc2a8",
+    "colorLut": "assets/lut/colorcorrection_k_class.png"
   },
   "starMaterial": {
     "lensColor": "assets/star/lenscolor.webp",
@@ -133,6 +134,7 @@
       "normalMap": "assets/planets/wp_nw_cold_barren_27_2k_normal_2048_lossless.webp",
       "normalHasEmissive": false,
       "specularMap": null,
+      "noSpecular": true,
       "nightLights": null,
       "clouds": null,
       "atmosphere": {
@@ -213,6 +215,7 @@
       "normalMap": "assets/planets/wp_nw_barren_60_2k_normal_2048.webp",
       "normalHasEmissive": false,
       "specularMap": null,
+      "noSpecular": true,
       "nightLights": null,
       "clouds": null,
       "atmosphere": {
@@ -245,6 +248,7 @@
       "normalMap": "assets/planets/wp_nw_barren_29_2k_normal_1024.webp",
       "normalHasEmissive": false,
       "specularMap": null,
+      "noSpecular": true,
       "nightLights": null,
       "clouds": null,
       "atmosphere": {
@@ -306,6 +310,7 @@
       "normalMap": "assets/planets/wp_nw_barren_39_2k_normal_1024_lossless.webp",
       "normalHasEmissive": false,
       "specularMap": null,
+      "noSpecular": true,
       "nightLights": null,
       "clouds": null,
       "atmosphere": {
@@ -376,6 +381,7 @@
       "normalMap": null,
       "normalHasEmissive": false,
       "specularMap": null,
+      "noSpecular": true,
       "nightLights": null,
       "clouds": null,
       "atmosphere": {
@@ -408,6 +414,7 @@
       "normalMap": "assets/planets/wp_nw_barren_13_2k_normal_2048.webp",
       "normalHasEmissive": false,
       "specularMap": null,
+      "noSpecular": true,
       "nightLights": null,
       "clouds": null,
       "atmosphere": {
@@ -470,6 +477,7 @@
       "normalMap": null,
       "normalHasEmissive": false,
       "specularMap": null,
+      "noSpecular": true,
       "nightLights": null,
       "clouds": null,
       "atmosphere": {
@@ -538,6 +546,7 @@
       "normalMap": null,
       "normalHasEmissive": false,
       "specularMap": null,
+      "noSpecular": true,
       "nightLights": null,
       "clouds": null,
       "atmosphere": {

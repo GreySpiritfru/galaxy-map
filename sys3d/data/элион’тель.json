@@ -39,7 +39,8 @@
     "backLightColor": "#808080",
     "ambientColor": "#000000",
     "cubemapIntensity": 0.4,
-    "colorGrade": "#ffffff"
+    "colorGrade": "#ffffff",
+    "colorLut": "assets/lut/colorcorrection_f_class.png"
   },
   "starMaterial": {
     "lensColor": "assets/star/lenscolor.webp",
@@ -127,6 +128,7 @@
       "normalMap": "assets/planets/wp_nw_cold_barren_48_2k_normal_2048.webp",
       "normalHasEmissive": false,
       "specularMap": null,
+      "noSpecular": true,
       "nightLights": null,
       "clouds": null,
       "atmosphere": {
@@ -157,6 +159,7 @@
       "normalMap": null,
       "normalHasEmissive": false,
       "specularMap": null,
+      "noSpecular": true,
       "nightLights": null,
       "clouds": null,
       "atmosphere": {
@@ -228,6 +231,7 @@
       "normalMap": null,
       "normalHasEmissive": false,
       "specularMap": null,
+      "noSpecular": true,
       "nightLights": null,
       "clouds": null,
       "atmosphere": {
@@ -257,6 +261,7 @@
       "normalMap": "assets/planets/wp_nw_barren_57_2k_normal_1024.webp",
       "normalHasEmissive": false,
       "specularMap": null,
+      "noSpecular": true,
       "nightLights": null,
       "clouds": null,
       "atmosphere": {
@@ -286,6 +291,7 @@
       "normalMap": "assets/planets/wp_nw_barren_13_2k_normal_1024.webp",
       "normalHasEmissive": false,
       "specularMap": null,
+      "noSpecular": true,
       "nightLights": null,
       "clouds": null,
       "atmosphere": {
@@ -316,6 +322,7 @@
       "normalMap": null,
       "normalHasEmissive": false,
       "specularMap": null,
+      "noSpecular": true,
       "nightLights": null,
       "clouds": null,
       "atmosphere": {
@@ -500,6 +507,7 @@
       "normalMap": "assets/planets/wp_nw_barren_40_2k_normal_2048_lossless.webp",
       "normalHasEmissive": false,
       "specularMap": null,
+      "noSpecular": true,
       "nightLights": null,
       "clouds": null,
       "atmosphere": {

@@ -39,7 +39,8 @@
     "backLightColor": "#808080",
     "ambientColor": "#000000",
     "cubemapIntensity": 0.4,
-    "colorGrade": "#ffffff"
+    "colorGrade": "#ffffff",
+    "colorLut": "assets/lut/colorcorrection_f_class.png"
   },
   "starMaterial": {
     "lensColor": "assets/star/lenscolor.webp",
@@ -218,7 +219,8 @@
       },
       "entity": 0,
       "entityName": "food_giant_planet_01_entity",
-      "ringTexture": null
+      "ringTexture": null,
+      "structure": "yggdrasil_orchid_3"
     },
     {
       "id": 1825,
@@ -288,6 +290,7 @@
       "normalMap": "assets/planets/wp_nw_barren_14_2k_normal_2048_lossless.webp",
       "normalHasEmissive": false,
       "specularMap": null,
+      "noSpecular": true,
       "nightLights": null,
       "clouds": null,
       "atmosphere": {
@@ -318,6 +321,7 @@
       "normalMap": "assets/planets/wp_nw_barren_21_2k_normal_2048.webp",
       "normalHasEmissive": false,
       "specularMap": null,
+      "noSpecular": true,
       "nightLights": null,
       "clouds": null,
       "atmosphere": {
@@ -351,6 +355,7 @@
       "normalMap": null,
       "normalHasEmissive": false,
       "specularMap": null,
+      "noSpecular": true,
       "nightLights": null,
       "clouds": null,
       "atmosphere": {
@@ -380,6 +385,7 @@
       "normalMap": "assets/planets/wp_nw_barren_57_2k_normal_1024.webp",
       "normalHasEmissive": false,
       "specularMap": null,
+      "noSpecular": true,
       "nightLights": null,
       "clouds": null,
       "atmosphere": {
@@ -484,6 +490,7 @@
       "normalMap": null,
       "normalHasEmissive": false,
       "specularMap": null,
+      "noSpecular": true,
       "nightLights": null,
       "clouds": null,
       "atmosphere": {
@@ -626,6 +633,7 @@
       "normalMap": null,
       "normalHasEmissive": false,
       "specularMap": null,
+      "noSpecular": true,
       "nightLights": null,
       "clouds": null,
       "atmosphere": {
