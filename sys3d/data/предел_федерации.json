@@ -157,9 +157,9 @@
       "moonOf": null,
       "hasRing": false,
       "texture": "assets/planets/barren_01_2048.webp",
-      "normalMap": "assets/planets/barren_01_normal_2048.webp",
+      "normalMap": "assets/planets/barren_01_normal_2048_lossless.webp",
       "normalHasEmissive": false,
-      "specularMap": "assets/planets/barren_01_spec_2048.webp",
+      "specularMap": "assets/planets/barren_01_spec_2048_lossless.webp",
       "nightLights": null,
       "clouds": null,
       "atmosphere": {
@@ -169,7 +169,8 @@
       },
       "entity": 0,
       "entityName": "broken_planet_01_entity",
-      "ringTexture": null
+      "ringTexture": null,
+      "normalScale": 1.4
     },
     {
       "id": 3057,
@@ -217,9 +218,9 @@
       "moonOf": null,
       "hasRing": false,
       "texture": "assets/planets/barren_01_2048.webp",
-      "normalMap": "assets/planets/barren_01_normal_2048.webp",
+      "normalMap": "assets/planets/barren_01_normal_2048_lossless.webp",
       "normalHasEmissive": false,
-      "specularMap": "assets/planets/barren_01_spec_2048.webp",
+      "specularMap": "assets/planets/barren_01_spec_2048_lossless.webp",
       "nightLights": null,
       "clouds": null,
       "atmosphere": {
@@ -229,7 +230,8 @@
       },
       "entity": 0,
       "entityName": "broken_planet_01_entity",
-      "ringTexture": null
+      "ringTexture": null,
+      "normalScale": 1.4
     },
     {
       "id": 3059,

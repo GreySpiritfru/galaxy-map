@@ -148,7 +148,8 @@
       },
       "entity": 10,
       "entityName": "molten_planet_mercury_entity",
-      "ringTexture": null
+      "ringTexture": null,
+      "normalScale": 1.28
     },
     {
       "id": 2,
@@ -205,6 +206,7 @@
         "map": "assets/clouds/clouds_medium_diffuse_2048.webp",
         "normalMap": "assets/clouds/clouds_medium_normal_2048.webp",
         "shadowMap": "assets/clouds/clouds_medium_shadow_diffuse_2048.webp",
+        "normalScale": 2.15,
         "opacity": 0.9,
         "speed": 0.042
       },
@@ -215,7 +217,8 @@
       },
       "entity": 3,
       "entityName": "continental_planet_earth_entity",
-      "ringTexture": null
+      "ringTexture": null,
+      "normalScale": 1.56
     },
     {
       "id": 4,
@@ -244,7 +247,8 @@
       },
       "entity": 18,
       "entityName": "cold_barren_planet_luna_entity",
-      "ringTexture": null
+      "ringTexture": null,
+      "normalScale": 1.36
     },
     {
       "id": 5,
@@ -271,6 +275,7 @@
         "map": "assets/clouds/clouds_medium_diffuse_2048.webp",
         "normalMap": "assets/clouds/clouds_medium_normal_2048.webp",
         "shadowMap": "assets/clouds/clouds_medium_shadow_diffuse_2048.webp",
+        "normalScale": 2.15,
         "opacity": 0.65,
         "speed": 0.042
       },
@@ -429,12 +434,12 @@
       "isMoon": true,
       "moonOf": 10,
       "hasRing": false,
-      "texture": "assets/planets/sulfur_01_1024.webp",
+      "texture": "assets/planets/sulfur_01_2048.webp",
       "surfaceShader": "PdxMeshPlanetEmissive",
-      "normalMap": "assets/planets/sulfur_01_normal_1024.webp",
+      "normalMap": "assets/planets/sulfur_01_normal_2048.webp",
       "normalHasEmissive": true,
       "emissiveChannel": "b",
-      "specularMap": "assets/planets/barren_03_spec_1024.webp",
+      "specularMap": "assets/planets/barren_03_spec_2048.webp",
       "nightLights": null,
       "clouds": null,
       "atmosphere": {
@@ -444,7 +449,8 @@
       },
       "entity": 8,
       "entityName": "sulfur_planet_01_entity",
-      "ringTexture": null
+      "ringTexture": null,
+      "normalScale": 1.27
     },
     {
       "id": 12,
@@ -518,7 +524,7 @@
       "entity": 26,
       "entityName": "frozen_planet_27_entity",
       "ringTexture": null,
-      "normalScale": 2.64
+      "normalScale": 2.73
     },
     {
       "id": 14,
@@ -555,7 +561,7 @@
       "entity": 3,
       "entityName": "frozen_planet_04_entity",
       "ringTexture": null,
-      "normalScale": 3.0
+      "normalScale": 3.1
     },
     {
       "id": 15,
@@ -623,7 +629,8 @@
       },
       "entity": 11,
       "entityName": "methane_planet_01_entity",
-      "ringTexture": null
+      "ringTexture": null,
+      "normalScale": 1.31
     },
     {
       "id": 17,
@@ -719,7 +726,7 @@
       "entity": 21,
       "entityName": "frozen_planet_22_entity",
       "ringTexture": null,
-      "normalScale": 4.05
+      "normalScale": 4.38
     },
     {
       "id": 20,

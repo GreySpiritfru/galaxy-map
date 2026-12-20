@@ -145,7 +145,7 @@
       "entity": 25,
       "entityName": "cold_barren_planet_26_entity",
       "ringTexture": null,
-      "normalScale": 2.21
+      "normalScale": 2.26
     },
     {
       "id": 334,
@@ -258,7 +258,8 @@
       },
       "entity": 27,
       "entityName": "barren_planet_28_entity",
-      "ringTexture": null
+      "ringTexture": null,
+      "normalScale": 1.31
     },
     {
       "id": 338,
@@ -321,7 +322,7 @@
       "entity": 37,
       "entityName": "barren_planet_38_entity",
       "ringTexture": null,
-      "normalScale": 2.93
+      "normalScale": 3.07
     },
     {
       "id": 340,
@@ -360,7 +361,7 @@
       "entity": 1,
       "entityName": "wp_nw_ocean_11_01_entity",
       "ringTexture": null,
-      "normalScale": 3.9
+      "normalScale": 3.93
     },
     {
       "id": 341,
@@ -426,7 +427,8 @@
       "entityName": "barren_planet_12_entity",
       "ringTexture": "assets/rings/ring_01_rare.webp",
       "ringInner": 1.42,
-      "ringOuter": 2.15
+      "ringOuter": 2.15,
+      "normalScale": 1.33
     },
     {
       "id": 343,
@@ -456,7 +458,7 @@
       "entity": 24,
       "entityName": "frozen_planet_25_entity",
       "ringTexture": null,
-      "normalScale": 3.33
+      "normalScale": 3.34
     },
     {
       "id": 344,
@@ -514,7 +516,7 @@
         "map": "assets/clouds/clouds_thin_diffuse_1024.webp",
         "normalMap": "assets/clouds/clouds_thin_normal_1024_lossless.webp",
         "shadowMap": "assets/clouds/clouds_thin_shadow_diffuse_1024.webp",
-        "normalScale": 3.96,
+        "normalScale": 3.99,
         "opacity": 0.65,
         "speed": 0.042
       },
@@ -525,7 +527,8 @@
       },
       "entity": 1,
       "entityName": "frozen_planet_02_entity",
-      "ringTexture": null
+      "ringTexture": null,
+      "normalScale": 1.26
     },
     {
       "id": 346,

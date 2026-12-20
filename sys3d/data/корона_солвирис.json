@@ -141,7 +141,7 @@
         "map": "assets/clouds/clouds_thin_diffuse_2048.webp",
         "normalMap": "assets/clouds/clouds_thin_normal_2048_lossless.webp",
         "shadowMap": "assets/clouds/clouds_thin_shadow_diffuse_2048.webp",
-        "normalScale": 2.92,
+        "normalScale": 2.99,
         "opacity": 0.65,
         "speed": 0.042
       },
@@ -152,7 +152,8 @@
       },
       "entity": 0,
       "entityName": "mineral_planet_01_entity",
-      "ringTexture": null
+      "ringTexture": null,
+      "normalScale": 1.26
     },
     {
       "id": 1823,
@@ -183,7 +184,8 @@
       },
       "entity": 8,
       "entityName": "molten_planet_09_entity",
-      "ringTexture": null
+      "ringTexture": null,
+      "normalScale": 1.27
     },
     {
       "id": 1824,
@@ -209,6 +211,7 @@
         "map": "assets/clouds/clouds_islands_diffuse_2048.webp",
         "normalMap": "assets/clouds/clouds_islands_normal_2048.webp",
         "shadowMap": "assets/clouds/clouds_islands_shadows_2048.webp",
+        "normalScale": 1.76,
         "opacity": 0.65,
         "speed": 0.042
       },
@@ -301,7 +304,7 @@
       "entity": 12,
       "entityName": "barren_planet_13_entity",
       "ringTexture": null,
-      "normalScale": 2.83
+      "normalScale": 2.86
     },
     {
       "id": 1828,
@@ -334,7 +337,8 @@
       "ringTexture": "assets/rings/ring_02_rare.webp",
       "ringInner": 1.42,
       "ringOuter": 2.15,
-      "ringTint": "#c8eeff"
+      "ringTint": "#c8eeff",
+      "normalScale": 1.63
     },
     {
       "id": 1829,
@@ -432,7 +436,7 @@
       "entity": 28,
       "entityName": "frozen_planet_29_entity",
       "ringTexture": null,
-      "normalScale": 3.84
+      "normalScale": 4.13
     },
     {
       "id": 1832,
@@ -469,7 +473,7 @@
       "entity": 19,
       "entityName": "frozen_planet_20_entity",
       "ringTexture": null,
-      "normalScale": 4.8
+      "normalScale": 5.0
     },
     {
       "id": 1833,
@@ -564,7 +568,7 @@
         "map": "assets/clouds/clouds_thin_diffuse_1024.webp",
         "normalMap": "assets/clouds/clouds_thin_normal_1024_lossless.webp",
         "shadowMap": "assets/clouds/clouds_thin_shadow_diffuse_1024.webp",
-        "normalScale": 3.96,
+        "normalScale": 3.99,
         "opacity": 0.65,
         "speed": 0.042
       },
@@ -575,7 +579,8 @@
       },
       "entity": 2,
       "entityName": "frozen_planet_03_entity",
-      "ringTexture": null
+      "ringTexture": null,
+      "normalScale": 1.28
     },
     {
       "id": 1836,
@@ -612,7 +617,7 @@
       "entity": 27,
       "entityName": "frozen_planet_28_entity",
       "ringTexture": null,
-      "normalScale": 3.49
+      "normalScale": 3.69
     },
     {
       "id": 1837,

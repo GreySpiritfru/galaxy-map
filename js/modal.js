@@ -5,9 +5,9 @@
    поверх статьи. Используется отовсюду: map.js (маркеры), system-view.js
    (лор системы), articles.js (статьи-справочники), onboarding.js.
    ============================================================ */
-import { renderMirror, scrollToAnchor, anchorOf } from './reader.js?v=291';
-import { frameHtml } from './net.js?v=291';
-import { wakePanel } from './panel-idle.js?v=291';
+import { renderMirror, scrollToAnchor, anchorOf } from './reader.js?v=292';
+import { frameHtml } from './net.js?v=292';
+import { wakePanel } from './panel-idle.js?v=292';
 
 /* ⚠️ Кавычки экранируются тоже: результат подставляется не только в текст, но и
    в атрибуты (src="…" анкеты, title="…" с именем, value="…" в редакторе), а

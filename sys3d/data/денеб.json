@@ -280,7 +280,7 @@
       "entity": 24,
       "entityName": "frozen_planet_25_entity",
       "ringTexture": null,
-      "normalScale": 4.84
+      "normalScale": 5.0
     },
     {
       "id": 2279,
@@ -307,7 +307,7 @@
         "map": "assets/clouds/clouds_medium_diffuse_1024.webp",
         "normalMap": "assets/clouds/clouds_medium_normal_1024_lossless.webp",
         "shadowMap": "assets/clouds/clouds_medium_shadow_diffuse_1024.webp",
-        "normalScale": 2.73,
+        "normalScale": 2.81,
         "opacity": 0.9,
         "speed": 0.042
       },
@@ -318,7 +318,8 @@
       },
       "entity": 1,
       "entityName": "continental_planet_01_entity",
-      "ringTexture": null
+      "ringTexture": null,
+      "normalScale": 1.58
     },
     {
       "id": 2280,
@@ -349,7 +350,7 @@
       "entity": 24,
       "entityName": "cold_barren_planet_25_entity",
       "ringTexture": null,
-      "normalScale": 2.97
+      "normalScale": 2.99
     },
     {
       "id": 2281,
@@ -410,7 +411,7 @@
       "entity": 10,
       "entityName": "frozen_planet_11_entity",
       "ringTexture": null,
-      "normalScale": 2.76
+      "normalScale": 2.79
     },
     {
       "id": 2283,
@@ -440,7 +441,8 @@
       },
       "entity": 3,
       "entityName": "barren_planet_04_entity",
-      "ringTexture": null
+      "ringTexture": null,
+      "normalScale": 1.82
     },
     {
       "id": 2284,
@@ -470,7 +472,7 @@
       "entity": 22,
       "entityName": "frozen_planet_23_entity",
       "ringTexture": null,
-      "normalScale": 4.04
+      "normalScale": 4.05
     }
   ]
 }

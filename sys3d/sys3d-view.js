@@ -1,7 +1,7 @@
 import * as THREE from '../js/vendor/three/three.module.min.js?v=1';
 import { OrbitControls } from '../js/vendor/three/OrbitControls.js?v=1';
-import { createMarkers, phenomMarker } from './markers.js?v=36';
-import { makeStructure } from './structures.js?v=36';
+import { createMarkers, phenomMarker } from './markers.js?v=37';
+import { makeStructure } from './structures.js?v=37';
 
 const SYSTEM_FOV = 30;
 const ORBIT_SEGMENTS = 128;
@@ -148,6 +148,10 @@ function createPlanetMaterial(opts) {
       ...(opts.noSpecular ? { NO_SPECULAR: 1 } : {}),
       ...(opts.preserveAbyss ? { LEGACY_REFLECTION: 1 } : {}),
       ...(opts.emissiveFlow ? { EMISSIVE_FLOW: 1 } : {}),
+      ...(opts.planetClass === 'pc_city' ? { CITY_SURFACE: 1 } : {}),
+      ...(['pc_barren', 'pc_barren_cold', 'pc_frozen'].includes(opts.planetClass) ? { ROCK_SURFACE: 1 } : {}),
+      ...(['pc_ocean', 'pc_continental', 'pc_gaia'].includes(opts.planetClass) ? { WATER_SURFACE: 1 } : {}),
+      ...(opts.planetClass === 'pc_molten' ? { MOLTEN_SURFACE: 1 } : {}),
       ...(opts.lightsAlways ? { PLANET_LIGHTS_EMISSIVE: 1 } : {}),
       ...(opts.nightEmission ? { NIGHT_EMISSION: 1 } : {}),
     },
@@ -303,6 +307,12 @@ function createPlanetMaterial(opts) {
           }
           if (uHasNormal > 0.5 && uNormalLoaded > 0.5) {
             vec4 nTex = texture2D(uNormal, vUv);
+            #ifdef CITY_SURFACE
+              // Filter the steepest city normals without blurring the light mask in B.
+              vec2 footprint = fwidth(vUv) * vec2(textureSize(uNormal, 0));
+              float closeUp = 1.0 - smoothstep(0.7, 2.0, max(footprint.x, footprint.y));
+              nTex.rg = mix(nTex.rg, textureLod(uNormal, vUv, 1.0).rg, 0.58 * closeUp);
+            #endif
             vec2 xy = nTex.rg * 2.0 - 1.0;
             float z = uPackedEmission > 0.5 ? sqrt(max(0.0, 1.0 - dot(xy, xy))) : nTex.b * 2.0 - 1.0;
             vec3 nLocal = vec3(xy * uNormalScale, max(0.05, z));
@@ -326,6 +336,12 @@ function createPlanetMaterial(opts) {
           metal = (1.0 - (1.0 - s.b) * (1.0 - s.b)) * 0.30;
           gloss = s.a;
         }
+        #ifdef WATER_SURFACE
+          // R is near zero over water, one over land. Interpolating gloss
+          // before exp2 widens the water highlight on mixed shoreline texels.
+          float mixedShore = smoothstep(0.035, 0.32, specR) * (1.0 - smoothstep(0.74, 0.99, specR));
+          float shoreResponse = 1.0 - 0.85 * mixedShore * (1.0 - smoothstep(0.35, 0.55, gloss));
+        #endif
         // standardfuncsgfx.fxh:249,384–410 (ImprovedBlinnPhong).
         float nonLinGloss = exp2(11.0 * gloss);
 
@@ -375,17 +391,37 @@ function createPlanetMaterial(opts) {
 
         // Контровой свет звезды на ночной стороне (SystemBackLightDiffuse) + глобальный Ambient
         float backLit = max(dot(geomN, -L), 0.0);
+        #ifndef LEGACY_REFLECTION
+          // The back light also sees the terrain. Fade perturbations at the limb.
+          float relief = 0.8 * smoothstep(0.0, 0.28, dot(geomN, V));
+          backLit = max(dot(normalize(mix(geomN, N, relief)), -L), 0.0);
+        #endif
         if (uNightOceanGlint > 0.5 && uSpecLoaded > 0.5) {
           directSpec += sunLight * pow(NdotH, 95.0) * smoothstep(0.35, 0.85, gloss) * NdotL * 2.4;
         }
+        #ifdef WATER_SURFACE
+          directSpec *= shoreResponse;
+        #endif
         #ifdef NO_SPECULAR
           directSpec = vec3(0.0);
         #endif
         vec3 backDiff = uBackLightColor * backLit * 0.115;
+        #ifdef CITY_SURFACE
+          // Keep the unlit blocks readable beside the emissive transport lines.
+          backDiff *= 1.65;
+        #endif
         vec3 ambDiff = uAmbientColor * 0.095;
 
         float darkness = 1.0 - min(1.0, length(directDiff + directSpec));
-        vec3 color = (directDiff + backDiff + ambDiff) * albedo + directSpec;
+        vec3 color = (directDiff + backDiff + ambDiff) * albedo;
+        #if defined(ROCK_SURFACE) && !defined(LEGACY_REFLECTION)
+          // Compress only the brightest diffuse terrain before the scene LUT.
+          // White ice and chalk can otherwise clip to a flat patch even at noon.
+          float peak = max(color.r, max(color.g, color.b));
+          float excess = max(peak - 0.42, 0.0);
+          color *= 1.0 - (excess * excess) / ((0.52 + excess) * max(peak, 0.001));
+        #endif
+        color += directSpec;
 
         // IBL Cubemap (cubemap_filtered_ldr) с ослаблением на тёмной стороне
         if (uHasEnv > 0.5) {
@@ -396,13 +432,20 @@ function createPlanetMaterial(opts) {
           float reflection = uCubemapIntensity * (0.16 + 0.84 * smoothstep(0.0, 0.35, NdotL) * transmission);
           #else
           // GetEnvmapMipLevel and FresnelGlossy from standardfuncsgfx.fxh.
-          vec3 envCol = textureLod(uEnvMap, R, (1.0 - gloss) * 8.0).rgb;
+          float envLod = (1.0 - gloss) * 8.0;
+          #ifdef CITY_SURFACE
+            envLod = max(envLod, 1.5 + min(2.0, length(fwidth(N))));
+          #endif
+          vec3 envCol = textureLod(uEnvMap, R, envLod).rgb;
           float NdotV = clamp(dot(N, V), 0.0, 1.0);
           vec3 fresEnv = mix(f0, max(vec3(gloss), f0), pow(1.0 - NdotV, 5.0));
           float reflection = uCubemapIntensity;
           #ifdef NIGHT_EMISSION
             reflection *= 0.5 * (1.0 - darkness);
           #endif
+          #endif
+          #ifdef WATER_SURFACE
+            reflection *= shoreResponse;
           #endif
           color += envCol * fresEnv * reflection;
         }
@@ -417,7 +460,13 @@ function createPlanetMaterial(opts) {
         #endif
         // Emissive texels feed the HDR pass before the disc is downsampled.
         // Keep the original colour of lit windows and fissures on both hemispheres.
-        color = mix(color, albedo * 2.0, emissiveMask);
+        #ifdef MOLTEN_SURFACE
+          // Keep the original fissure colour before bloom. In particular the
+          // saturation boost used for reflected light must not double hot texels.
+          color = mix(color, texCol, emissiveMask);
+        #else
+          color = mix(color, albedo * 2.0, emissiveMask);
+        #endif
         if (uHasNightLights > 0.5 && uNightLoaded > 0.5) {
           vec4 city = texture2D(uNightLights, vUv);
           float coverage = uNightLevel < 0.0 ? 1.0 : clamp((uNightLevel - (1.0 - city.a)) * 4.0, 0.0, 1.0);
@@ -1023,18 +1072,60 @@ function starPalette(body, solar) {
   };
 }
 
-// Approximate the direct and bent images of a disk in the system plane.
-// Project world-space rays so the bright band narrows as the camera tilts.
+// The annulus owns the orbital plane and gets normal depth testing. The
+// second pass integrates the near-side haze and the bent image of the far rim.
 function createLensedDisk(radius, color, texture) {
-  const material = new THREE.ShaderMaterial({
-    uniforms: {
-      uColor: { value: new THREE.Color(color) },
-      uMap: { value: texture },
-      uTime: { value: 0 },
-    },
+  const inclination = 0.045;
+  const uniforms = {
+    uMap: { value: texture },
+    uTime: { value: 0 },
+    uColor: { value: new THREE.Color(color) },
+    uAxis: { value: new THREE.Vector3(0, Math.cos(inclination), Math.sin(inclination)) },
+  };
+  const flow = `
+    uniform sampler2D uMap;
+    uniform float uTime;
+    uniform vec3 uColor, uAxis;
+    // Whole turns and whole texture tiles over the renderer's time cycle.
+    const float cycle = 628.3185;
+    // Rotate Cartesian coordinates by a radius-dependent phase. Both
+    // coordinates and their derivatives stay continuous on the negative X axis.
+    float gas(vec2 q, float r) {
+      float a = 0.09 * uTime + 2.8 * r;
+      vec2 uv = mat2(cos(a), sin(a), -sin(a), cos(a)) * q;
+      float cloud = texture2D(uMap, uv * 0.41).r;
+      float bands = texture2D(uMap, uv * 0.65 + vec2(19.0 * uTime / cycle, 2.7 * r + 0.28 * cloud)).r;
+      return 0.09 + 0.65 * cloud + bands * (0.32 + cloud);
+    }
+    float falloff(float r) {
+      return smoothstep(1.02, 1.26, r) * (1.0 - smoothstep(1.22, 3.95, r));
+    }
+  `;
+  const blend = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending };
+  const plane = new THREE.ShaderMaterial({
+    ...blend, uniforms, side: THREE.DoubleSide,
     vertexShader: `
-      varying vec3 vRay;
-      varying vec3 vEye;
+      varying vec2 vPlane;
+      void main() {
+        vPlane = position.xy;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: `
+      ${flow}
+      varying vec2 vPlane;
+      void main() {
+        float r = length(vPlane);
+        float density = gas(vPlane, r) * falloff(r);
+        gl_FragColor = vec4(uColor * density * 0.64, 1.0);
+      }
+    `,
+  });
+  plane.forceSinglePass = true;
+  const material = new THREE.ShaderMaterial({
+    ...blend, uniforms,
+    vertexShader: `
+      varying vec3 vRay, vEye;
       varying vec2 vQuad;
       void main() {
         vQuad = position.xy;
@@ -1044,49 +1135,57 @@ function createLensedDisk(radius, color, texture) {
         vec3 forward = -vEye / max(length(vEye), 0.0001);
         vec3 right = normalize(cross(forward, abs(forward.y) < 0.999 ? vec3(0,1,0) : vec3(0,0,1)));
         vec3 up = cross(right, forward);
-        vec3 offset = (right * position.x + up * position.y) * 4.2;
-        vRay = offset - vEye;
-        // Put the light in front of the opaque horizon, keeping its angular size.
+        vRay = (right * position.x + up * position.y) * 4.2 - vEye;
         vec3 pos = cameraPosition + r * vRay * max(0.1, 1.0 - 1.05 / max(length(vEye), 0.0001));
         gl_Position = projectionMatrix * viewMatrix * vec4(pos, 1.0);
       }
     `,
     fragmentShader: `
-      uniform vec3 uColor;
-      uniform sampler2D uMap;
-      uniform float uTime;
+      ${flow}
       varying vec3 vRay, vEye;
       varying vec2 vQuad;
       void main() {
         vec3 ray = normalize(vRay);
         vec3 p = vEye - ray * dot(ray, vEye);
         float b = length(p);
-        float edge = max(0.012, fwidth(b));
-        if (b > 4.1) discard;
-        float tilt = abs(vEye.y) / max(length(vEye), 0.0001);
-        float h = p.y * (vEye.y < 0.0 ? -1.0 : 1.0);
-        float plane = length(vec2(length(p.xz), h / max(0.065, tilt)));
-        float fade = 1.0 - smoothstep(0.78, 1.0, length(vQuad));
-        float front = 1.0 - smoothstep(-0.02, 0.05, h);
-        float arc = exp(-max(0.0, b - 1.0) * 7.5) * smoothstep(0.97, 1.02, b);
-        float disk = smoothstep(0.90, 1.15, plane) * (1.0 - smoothstep(1.15, 4.0, plane));
-        disk *= max(front, smoothstep(0.98, 1.10, b));
-        vec2 projected = p.xz - vEye.xz * (p.y / max(abs(vEye.y), 0.05)) * sign(vEye.y);
-        float angle = atan(projected.y, projected.x + 0.00001) / 6.283185 + 0.5;
-        float u = angle + uTime * 0.013;
-        float cloud = texture2D(uMap, vec2(u, 0.23 * plane)).r;
-        float wisps = texture2D(uMap, vec2(2.0 * u, 0.20 * plane + 0.12 * cloud)).r;
-        float density = 0.06 + cloud * (0.50 + wisps);
-        float rim = 1.0 - smoothstep(0.0, edge, abs(b - 1.0));
-        float light = density * (0.78 * disk + arc * (0.75 - 0.42 * front));
-        gl_FragColor = vec4((uColor * light + vec3(1.6) * rim + uColor * 0.12 * exp(-abs(b - 1.0) * 22.0)) * fade, 1.0);
+        float width = max(0.014, fwidth(b) * 0.86);
+        float fade = 1.0 - smoothstep(0.80, 1.0, length(vQuad));
+        float view = dot(normalize(vEye), uAxis);
+        float edgeOn = 1.0 - smoothstep(0.06, 0.50, abs(view));
+        // Integrate in front of the horizon. In particular there is no
+        // division by the eye height when crossing the orbital plane.
+        float dust = 0.0;
+        for (int i = 0; i < 6; i++) {
+          float t = 0.23 + float(i) * 0.48;
+          vec3 q = p - ray * t;
+          float h = dot(q, uAxis);
+          float r = length(q - h * uAxis);
+          float z = h / (0.079 + 0.021 * r);
+          float column = exp(-z * z) * falloff(r);
+          // A broad turbulent layer over the narrow spiral arms. Sample
+          // height as well as radius so an edge-on view has no vertical stripes.
+          float mist = texture2D(uMap, vec2(q.x - q.z + 13.0 * uTime / cycle, 6.0 * h + 0.25 * r)).r;
+          dust += column * (0.14 + 0.44 * mist);
+        }
+        float radial = b - 1.0;
+        float height = dot(p, uAxis);
+        float top = smoothstep(-0.09, 0.09, height * view);
+        float bend = exp(-max(0.0, radial) * 7.6) * smoothstep(-0.055, 0.03, radial);
+        float arc = bend * (0.36 + 0.65 * top) * (0.45 + gas(vec2(p.x, p.z + height), b));
+        float core = exp(-abs(radial) / width);
+        float aureole = exp(-abs(radial) * 14.0);
+        vec3 light = uColor * (dust * (0.1 + 0.42 * edgeOn) + arc * 0.71 + aureole * 0.16);
+        light += vec3(0.96, 0.94, 0.92) * core;
+        gl_FragColor = vec4(light * fade, 1.0);
       }
     `,
-    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
   });
   const disk = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material);
   disk.scale.setScalar(radius);
   disk.frustumCulled = false;
+  const annulus = new THREE.Mesh(new THREE.RingGeometry(1.02, 4, 160), plane);
+  annulus.rotation.x = inclination - Math.PI / 2;
+  disk.add(annulus);
   return disk;
 }
 
@@ -2838,7 +2937,7 @@ export function createSystem3DView(container, systemData, options = {}) {
         eclipse,
         diffuse: diffTex,
         normal: normTex,
-        useFlow, emissiveFlow, lightsAlways,
+        useFlow, emissiveFlow, lightsAlways, planetClass: b.planetClass,
         bandRelief: b.bandRelief ?? 0,
         normalHasEmissive: !!b.normalHasEmissive,
         nightEmission: !noPlanetEmission && !lightsAlways,
@@ -2900,7 +2999,7 @@ export function createSystem3DView(container, systemData, options = {}) {
     if (isBlackHole) {
       const makeDisk = preserveAbyss ? createAccretionDisk : createLensedDisk;
       const disk = makeDisk(r, palette.corona, b.starMaterial?.diskTexture
-        ? loadCachedTexture(b.starMaterial.diskTexture, true) : fallbackTex);
+        ? loadCachedTexture(b.starMaterial.diskTexture, true, makeDisk === createLensedDisk) : fallbackTex);
       tiltGroup.add(disk);
       starShaders.push(disk.material);
     } else if (b.isStar && !isBrownDwarf) {

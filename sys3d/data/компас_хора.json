@@ -167,9 +167,9 @@
       "moonOf": null,
       "hasRing": false,
       "texture": "assets/planets/barren_01_2048.webp",
-      "normalMap": "assets/planets/barren_01_normal_2048.webp",
+      "normalMap": "assets/planets/barren_01_normal_2048_lossless.webp",
       "normalHasEmissive": false,
-      "specularMap": "assets/planets/barren_01_spec_2048.webp",
+      "specularMap": "assets/planets/barren_01_spec_2048_lossless.webp",
       "nightLights": null,
       "clouds": null,
       "atmosphere": {
@@ -179,7 +179,8 @@
       },
       "entity": 0,
       "entityName": "barren_planet_01_entity",
-      "ringTexture": null
+      "ringTexture": null,
+      "normalScale": 1.4
     },
     {
       "id": 2969,
@@ -204,7 +205,7 @@
         "map": "assets/clouds/wp_nw_clouds_medium_09_4k_diffuse_2048.webp",
         "normalMap": "assets/clouds/wp_nw_clouds_medium_09_4k_normal_2048_lossless.webp",
         "shadowMap": "assets/clouds/wp_nw_clouds_medium_09_2k_shadow_diffuse_2048.webp",
-        "normalScale": 2.87,
+        "normalScale": 2.96,
         "opacity": 0.65,
         "speed": 0.042
       },
@@ -216,7 +217,7 @@
       "entity": 4,
       "entityName": "frozen_planet_05_entity",
       "ringTexture": null,
-      "normalScale": 2.4
+      "normalScale": 2.45
     },
     {
       "id": 2970,
@@ -248,7 +249,8 @@
       "entityName": "barren_planet_50_entity",
       "ringTexture": "assets/rings/ring_01_rare.webp",
       "ringInner": 1.42,
-      "ringOuter": 2.15
+      "ringOuter": 2.15,
+      "normalScale": 1.27
     }
   ]
 }

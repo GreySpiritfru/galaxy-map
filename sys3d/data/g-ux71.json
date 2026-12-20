@@ -441,7 +441,7 @@
       "entity": 13,
       "entityName": "molten_planet_14_entity",
       "ringTexture": null,
-      "normalScale": 2.0
+      "normalScale": 2.08
     },
     {
       "id": 2318,
@@ -458,9 +458,9 @@
       "moonOf": null,
       "hasRing": false,
       "texture": "assets/planets/barren_01_2048.webp",
-      "normalMap": "assets/planets/barren_01_normal_2048.webp",
+      "normalMap": "assets/planets/barren_01_normal_2048_lossless.webp",
       "normalHasEmissive": false,
-      "specularMap": "assets/planets/barren_01_spec_2048.webp",
+      "specularMap": "assets/planets/barren_01_spec_2048_lossless.webp",
       "nightLights": null,
       "clouds": null,
       "atmosphere": {
@@ -471,6 +471,7 @@
       "entity": 0,
       "entityName": "broken_planet_01_entity",
       "ringTexture": null,
+      "normalScale": 1.4,
       "structure": "macro_test_site_ruined"
     },
     {
@@ -502,7 +503,8 @@
       },
       "entity": 14,
       "entityName": "molten_planet_15_entity",
-      "ringTexture": null
+      "ringTexture": null,
+      "normalScale": 1.62
     },
     {
       "id": 2320,
@@ -527,7 +529,7 @@
         "map": "assets/clouds/wp_nw_clouds_thin_04_4k_diffuse_2048.webp",
         "normalMap": "assets/clouds/wp_nw_clouds_thin_04_4k_normal_2048_lossless.webp",
         "shadowMap": "assets/clouds/wp_nw_clouds_thin_04_2k_shadow_diffuse_2048.webp",
-        "normalScale": 2.8,
+        "normalScale": 2.89,
         "opacity": 0.65,
         "speed": 0.042
       },
@@ -594,7 +596,7 @@
         "map": "assets/clouds/wp_nw_clouds_thin_04_4k_diffuse_2048.webp",
         "normalMap": "assets/clouds/wp_nw_clouds_thin_04_4k_normal_2048_lossless.webp",
         "shadowMap": "assets/clouds/wp_nw_clouds_thin_04_2k_shadow_diffuse_2048.webp",
-        "normalScale": 2.8,
+        "normalScale": 2.89,
         "opacity": 0.65,
         "speed": 0.042
       },
@@ -606,7 +608,7 @@
       "entity": 19,
       "entityName": "frozen_planet_20_entity",
       "ringTexture": null,
-      "normalScale": 3.94
+      "normalScale": 3.95
     },
     {
       "id": 2323,
@@ -677,7 +679,8 @@
       "entityName": "methane_planet_01_entity",
       "ringTexture": "assets/rings/ring_01_small.webp",
       "ringInner": 1.42,
-      "ringOuter": 2.1
+      "ringOuter": 2.1,
+      "normalScale": 1.28
     }
   ]
 }

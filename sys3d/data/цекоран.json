@@ -187,7 +187,7 @@
       "entity": 15,
       "entityName": "barren_planet_16_entity",
       "ringTexture": null,
-      "normalScale": 2.69
+      "normalScale": 2.72
     },
     {
       "id": 8437,
@@ -242,12 +242,12 @@
       "isMoon": true,
       "moonOf": 8437,
       "hasRing": false,
-      "texture": "assets/planets/wp_nw_molten_07_2k_1024.webp",
+      "texture": "assets/planets/wp_nw_molten_07_2k_2048.webp",
       "surfaceShader": "PdxMeshPlanetEmissive",
-      "normalMap": "assets/planets/wp_nw_molten_07_2k_normal_1024.webp",
+      "normalMap": "assets/planets/wp_nw_molten_07_2k_normal_2048.webp",
       "normalHasEmissive": true,
       "emissiveChannel": "b",
-      "specularMap": "assets/planets/wp_nw_molten_07_2k_spec_1024.webp",
+      "specularMap": "assets/planets/wp_nw_molten_07_2k_spec_2048.webp",
       "nightLights": null,
       "clouds": null,
       "atmosphere": {
@@ -257,7 +257,8 @@
       },
       "entity": 6,
       "entityName": "molten_planet_07_entity",
-      "ringTexture": null
+      "ringTexture": null,
+      "normalScale": 1.26
     },
     {
       "id": 8439,
@@ -287,7 +288,8 @@
       },
       "entity": 28,
       "entityName": "barren_planet_29_entity",
-      "ringTexture": null
+      "ringTexture": null,
+      "normalScale": 1.74
     },
     {
       "id": 8440,
@@ -318,7 +320,7 @@
       "entity": 29,
       "entityName": "barren_planet_30_entity",
       "ringTexture": null,
-      "normalScale": 2.28
+      "normalScale": 2.33
     },
     {
       "id": 8441,
@@ -386,7 +388,7 @@
       "entity": 19,
       "entityName": "frozen_planet_20_entity",
       "ringTexture": null,
-      "normalScale": 4.8
+      "normalScale": 5.0
     },
     {
       "id": 8443,
@@ -411,7 +413,7 @@
         "map": "assets/clouds/clouds_thin_diffuse_1024.webp",
         "normalMap": "assets/clouds/clouds_thin_normal_1024_lossless.webp",
         "shadowMap": "assets/clouds/clouds_thin_shadow_diffuse_1024.webp",
-        "normalScale": 3.96,
+        "normalScale": 3.99,
         "opacity": 0.65,
         "speed": 0.042
       },
@@ -422,7 +424,8 @@
       },
       "entity": 1,
       "entityName": "frozen_planet_02_entity",
-      "ringTexture": null
+      "ringTexture": null,
+      "normalScale": 1.26
     },
     {
       "id": 8444,
@@ -447,7 +450,7 @@
         "map": "assets/clouds/wp_nw_clouds_thin_01_4k_diffuse_2048.webp",
         "normalMap": "assets/clouds/wp_nw_clouds_thin_01_4k_normal_2048_lossless.webp",
         "shadowMap": "assets/clouds/wp_nw_clouds_thin_01_2k_shadow_diffuse_2048.webp",
-        "normalScale": 2.91,
+        "normalScale": 3.0,
         "opacity": 0.65,
         "speed": 0.042
       },
@@ -459,7 +462,7 @@
       "entity": 29,
       "entityName": "frozen_planet_30_entity",
       "ringTexture": null,
-      "normalScale": 2.55
+      "normalScale": 2.59
     },
     {
       "id": 8445,
@@ -538,7 +541,8 @@
       },
       "entity": 4,
       "entityName": "molten_planet_05_entity",
-      "ringTexture": null
+      "ringTexture": null,
+      "normalScale": 1.34
     },
     {
       "id": 8447,
@@ -554,12 +558,12 @@
       "isMoon": true,
       "moonOf": 8446,
       "hasRing": false,
-      "texture": "assets/planets/wp_nw_molten_13_2k_1024.webp",
+      "texture": "assets/planets/wp_nw_molten_13_2k_2048.webp",
       "surfaceShader": "PdxMeshPlanetEmissive",
-      "normalMap": "assets/planets/wp_nw_molten_13_2k_normal_1024_lossless.webp",
+      "normalMap": "assets/planets/wp_nw_molten_13_2k_normal_2048.webp",
       "normalHasEmissive": true,
       "emissiveChannel": "b",
-      "specularMap": "assets/planets/wp_nw_molten_13_2k_spec_1024.webp",
+      "specularMap": "assets/planets/wp_nw_molten_13_2k_spec_2048.webp",
       "nightLights": null,
       "clouds": null,
       "atmosphere": {
@@ -570,7 +574,7 @@
       "entity": 12,
       "entityName": "molten_planet_13_entity",
       "ringTexture": null,
-      "normalScale": 2.31
+      "normalScale": 1.95
     },
     {
       "id": 8448,
@@ -600,7 +604,8 @@
       },
       "entity": 26,
       "entityName": "barren_planet_27_entity",
-      "ringTexture": null
+      "ringTexture": null,
+      "normalScale": 1.44
     },
     {
       "id": 8449,
@@ -630,7 +635,8 @@
       },
       "entity": 13,
       "entityName": "barren_planet_14_entity",
-      "ringTexture": null
+      "ringTexture": null,
+      "normalScale": 1.38
     },
     {
       "id": 8450,
@@ -660,7 +666,8 @@
       },
       "entity": 5,
       "entityName": "cold_barren_planet_06_entity",
-      "ringTexture": null
+      "ringTexture": null,
+      "normalScale": 1.36
     }
   ]
 }

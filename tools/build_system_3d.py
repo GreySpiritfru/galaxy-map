@@ -224,6 +224,22 @@ def export_cubemap_webp(dds_path: Path, out_dir: Path, size: int = 1024, quality
     return result
 
 
+def data_map_path(path: Path) -> Path:
+    # Preserve the URLs of existing lossless maps. Two v311 maps also belong
+    # to the frozen Abyss scene, so give their replacements separate URLs.
+    alt = path.with_stem(path.stem + "_lossless")
+    if path.stem in {"barren_01_normal_2048", "barren_01_spec_2048"} or alt.exists():
+        return alt
+    return path
+
+
+def is_lossless_webp(path: Path) -> bool:
+    if not path.is_file():
+        return False
+    with path.open("rb") as stream:
+        return stream.read(16)[12:16] == b"VP8L"
+
+
 def convert_dds_webp(
     src: Path,
     dst: Path,
@@ -233,15 +249,22 @@ def convert_dds_webp(
     quality: int = 88,
     check_equirect: bool = True,
     rebuild: bool = False,
+    data_map: bool = False,
 ) -> str:
     dst.parent.mkdir(parents=True, exist_ok=True)
-    if rebuild or not dst.exists():
+    if rebuild or not dst.exists() or (data_map and not is_lossless_webp(dst)):
         im = Image.open(src).convert("RGBA" if rgba else "RGB")
         if check_equirect and abs((im.width / max(1, im.height)) - 2.0) > 0.1:
             print(f"[WARN] Не-equirectangular текстура {src.name}: {im.size}")
         if im.width > max_w or im.height > max_h:
-            im = im.resize((max_w, max_h), Image.Resampling.LANCZOS)
-        im.save(dst, "WEBP", quality=quality, method=4)
+            if data_map:
+                # A stores gloss, not opacity. Premultiplication would bleed
+                # gloss into the other three independent material channels.
+                im = Image.merge("RGBA", [band.resize((max_w, max_h), Image.Resampling.LANCZOS)
+                                          for band in im.split()])
+            else:
+                im = im.resize((max_w, max_h), Image.Resampling.LANCZOS)
+        im.save(dst, "WEBP", quality=quality, method=4, lossless=data_map, exact=data_map)
     return str(dst.relative_to(ROOT / "sys3d")).replace("\\", "/")
 
 
@@ -253,7 +276,6 @@ def convert_normal_dds_webp(
     quality: int = 88,
     rebuild: bool = False,
     allow_emissive: bool = True,
-    lossless: bool = False,
 ) -> tuple[str, bool]:
     """
     Распаковывает DXT5nm normal map Stellaris (standardfuncsgfx.fxh:542-549):
@@ -282,7 +304,7 @@ def convert_normal_dds_webp(
     is_dxt5nm = (a_mean < 220.0) and ((a_max - a_min) > 12)
     has_emissive = bool(allow_emissive and is_dxt5nm and b_max > 25 and (b_ch > 20).mean() > 0.002)
 
-    if not rebuild and dst.exists():
+    if not rebuild and is_lossless_webp(dst):
         with Image.open(dst) as cached:
             if not has_emissive or cached.mode == "RGB":
                 return str(dst.relative_to(ROOT / "sys3d")).replace("\\", "/"), has_emissive
@@ -312,7 +334,7 @@ def convert_normal_dds_webp(
     if out_im.width > max_w or out_im.height > max_h:
         out_im = out_im.resize((max_w, max_h), Image.Resampling.LANCZOS)
 
-    out_im.save(dst, "WEBP", quality=quality, method=4, lossless=has_emissive or lossless)
+    out_im.save(dst, "WEBP", quality=quality, method=4, lossless=True)
     return str(dst.relative_to(ROOT / "sys3d")).replace("\\", "/"), has_emissive
 
 
@@ -832,7 +854,8 @@ def normal_amplitude_std(src: Path, max_w: int, max_h: int) -> float:
     with Image.open(src) as im:
         im = im.convert("RGBA")
         if im.width > max_w or im.height > max_h:
-            im = im.resize((max_w, max_h), Image.Resampling.LANCZOS)
+            im = Image.merge("RGBA", [band.resize((max_w, max_h), Image.Resampling.LANCZOS)
+                                      for band in im.split()])
         arr = np.asarray(im, dtype=np.uint8)
     r_ch, g_ch, a_ch = arr[:, :, 0], arr[:, :, 1], arr[:, :, 3]
     a_mean = float(a_ch.mean())
@@ -843,26 +866,19 @@ def normal_amplitude_std(src: Path, max_w: int, max_h: int) -> float:
 
 
 def normal_relief_profile(src: Path | None, max_w: int, max_h: int, *, is_asteroid: bool, pclass: str,
-                          surface_shader: str = "", is_cloud: bool = False) -> tuple[float | None, bool]:
-    """Choose (normalScale, lossless) from source normal amplitude, independent of system slug."""
-    if not src or is_asteroid or surface_shader == "PdxMeshGasGiant" or pclass == "pc_gas_giant":
-        return None, False
-    if "nonormal" in src.stem.lower():
-        return None, False
+                          surface_shader: str = "", is_cloud: bool = False) -> float | None:
+    """Continuous gain for quiet maps. Leave high-contrast normals at the shader default."""
+    if (not src or is_asteroid or surface_shader == "PdxMeshGasGiant"
+            or pclass == "pc_gas_giant" or "nonormal" in src.stem.lower()):
+        return None
     std = normal_amplitude_std(src, max_w, max_h)
-    if is_cloud:
-        if std < 8.0:
-            scale = round(min(4.0, max(1.0, 19.0 / max(std, 0.5))), 2)
-            return scale, True
-        return None, False
-    # Low-amplitude DDS normals lose fine relief in lossy WebP chroma.
-    if std < 4.5:
-        scale = round(min(5.0, max(0.85, 7.7 / max(std, 0.5))), 2)
-        return scale, True
-    return None, False
+    base, target, ceiling = (1.65, 19.0, 4.0) if is_cloud else (1.25, 7.7, 5.0)
+    # Smooth max of the base gain and the gain required for the target RMS.
+    scale = min(ceiling, (base**4 + (target / max(std, 0.5))**4)**0.25)
+    return round(scale, 2) if round(scale, 2) > base else None
 
 
-def export_clouds(sources, dest, width, rebuild, *, lossless=False):
+def export_clouds(sources, dest, width, rebuild):
     diffuse, normal, shadow = sources
     if not diffuse:
         return None
@@ -874,9 +890,9 @@ def export_clouds(sources, dest, width, rebuild, *, lossless=False):
             continue
         target = dest / f"{path.stem.lower()}_{width}.webp"
         if key == "normalMap":
-            if lossless:
-                target = target.with_stem(target.stem + "_lossless")
-            result[key], _ = convert_normal_dds_webp(path, target, width, height, quality=80, rebuild=rebuild, allow_emissive=False, lossless=lossless)
+            result[key], _ = convert_normal_dds_webp(
+                path, data_map_path(target), width, height, quality=80, rebuild=rebuild, allow_emissive=False
+            )
         else:
             result[key] = convert_dds_webp(path, target, width, height, rgba=True, quality=82, rebuild=rebuild)
     return result
@@ -1057,7 +1073,7 @@ def build_system(slug_ru: str, save_path: Path, mod_dir: Path, game_dir: Path, r
                 tex_slug = diff_src.stem.lower().removesuffix("_diffuse")
             if is_asteroid and not dwarf_surface:
                 max_w, max_h = 512, 512
-            elif b["isMoon"] or dwarf_surface:
+            elif dwarf_surface or (b["isMoon"] and pclass != "pc_molten"):
                 max_w, max_h = 1024, 512
             else:
                 max_w, max_h = 2048, 1024
@@ -1068,20 +1084,14 @@ def build_system(slug_ru: str, save_path: Path, mod_dir: Path, game_dir: Path, r
             normal_rel = None
             normal_emissive = False
             surf_shader = b.get("surfaceShader") or ""
-            # Low-amplitude DDS normals lose fine relief in lossy WebP chroma.
-            relief, use_lossless_norm = normal_relief_profile(
+            relief = normal_relief_profile(
                 norm_src, max_w, max_h, is_asteroid=is_asteroid, pclass=pclass, surface_shader=surf_shader
             )
             if norm_src and "nonormal" not in norm_src.stem.lower():
                 norm_slug = norm_src.stem.replace("_normals", "").replace("_normal", "").lower()
-                # Сохраняем lossless-нормали лун в пределах 1024px, чтобы не раздувать вес.
-                norm_w, norm_h = (max_w, max_h)
-                if use_lossless_norm and b["isMoon"]:
-                    norm_w, norm_h = min(max_w, 1024), min(max_h, 512)
-                suffix = "_lossless" if use_lossless_norm else ""
                 normal_rel, normal_emissive = convert_normal_dds_webp(
-                    norm_src, assets_dir / "planets" / f"{norm_slug}_normal_{norm_w}{suffix}.webp", norm_w, norm_h,
-                    quality=88, rebuild=rebuild, lossless=use_lossless_norm
+                    norm_src, data_map_path(assets_dir / "planets" / f"{norm_slug}_normal_{max_w}.webp"),
+                    max_w, max_h, rebuild=rebuild
                 )
             # Газовые гиганты без карты нормалей (или с nonormal.dds) получают мягкое затенение полос по diffuse (приближение).
             if pclass == "pc_gas_giant" and not normal_rel and surf_shader != "PdxMeshGasGiant":
@@ -1091,7 +1101,8 @@ def build_system(slug_ru: str, save_path: Path, mod_dir: Path, game_dir: Path, r
             if spec_src:
                 spec_slug = spec_src.stem.replace("_specular", "").replace("_spec", "").lower()
                 spec_rel = convert_dds_webp(
-                    spec_src, assets_dir / "planets" / f"{spec_slug}_spec_{max_w}.webp", max_w, max_h, rgba=True, quality=76, check_equirect=True, rebuild=rebuild
+                    spec_src, data_map_path(assets_dir / "planets" / f"{spec_slug}_spec_{max_w}.webp"),
+                    max_w, max_h, rgba=True, data_map=True, rebuild=rebuild
                 )
 
             if dwarf_surface:
@@ -1106,11 +1117,11 @@ def build_system(slug_ru: str, save_path: Path, mod_dir: Path, game_dir: Path, r
                     night_src, assets_dir / "planets/night_lights_2048.webp", 2048, 1024, rgba=True, quality=88, check_equirect=True, rebuild=rebuild
                 )
 
-            cloud_relief, use_lossless_cloud_norm = normal_relief_profile(
+            cloud_relief = normal_relief_profile(
                 cloud_maps[1] if cloud_maps and len(cloud_maps) > 1 else None, max_w, max_h,
                 is_asteroid=False, pclass=pclass, is_cloud=True
             )
-            clouds = export_clouds(cloud_maps, assets_dir / "clouds", max_w, rebuild, lossless=use_lossless_cloud_norm)
+            clouds = export_clouds(cloud_maps, assets_dir / "clouds", max_w, rebuild)
             if clouds:
                 if cloud_relief:
                     clouds["normalScale"] = cloud_relief
@@ -1234,6 +1245,8 @@ def main():
         planets = PlanetAssets(args.mod, args.game)
         visuals = SystemAssets(args.mod, args.game, ROOT / "sys3d/assets", args.rebuild)
         for slug, filename in manifest.items():
+            if slug == "бездна":  # frozen scene, only rebuild it explicitly
+                continue
             path = build_system(slug, args.save, args.mod, args.game, args.rebuild,
                                 snapshot=snapshot, catalog=planets, visuals=visuals)
             if path.name != filename:
