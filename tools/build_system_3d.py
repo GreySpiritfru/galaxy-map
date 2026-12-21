@@ -855,7 +855,7 @@ class SaveSnapshot:
 MANUAL_PLANET_GRADES = {
     ("b_star", "shroud_planet_01_entity"): {
         "atmosphere": {"color": "#8644bb", "width": 0.85},
-        "body": {"albedoGain": [1.32, 1.55, 1.8], "hazeReflection": 0.42},
+        "body": {"albedoGain": [1.32, 1.55, 1.8], "hazeReflection": 0.17},
         "clouds": {"albedoGain": [1.6, 1.9, 2.0], "opacity": 0.78},
     },
     ("b_star", "toxic_planet_05_entity"): {

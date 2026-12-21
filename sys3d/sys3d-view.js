@@ -1,7 +1,7 @@
 import * as THREE from '../js/vendor/three/three.module.min.js?v=1';
 import { OrbitControls } from '../js/vendor/three/OrbitControls.js?v=1';
-import { createMarkers, phenomMarker } from './markers.js?v=41';
-import { makeStructureFallback } from './structures.js?v=41';
+import { createMarkers, phenomMarker } from './markers.js?v=42';
+import { makeStructureFallback } from './structures.js?v=42';
 
 const SYSTEM_FOV = 30;
 const ORBIT_SEGMENTS = 128;
@@ -161,6 +161,7 @@ function createPlanetMaterial(opts) {
       ...(opts.preserveAbyss ? { LEGACY_REFLECTION: 1 } : {}),
       ...(opts.emissiveFlow ? { EMISSIVE_FLOW: 1 } : {}),
       ...(opts.planetClass === 'pc_city' ? { CITY_SURFACE: 1 } : {}),
+      ...(!opts.preserveAbyss && opts.planetClass === 'pc_gas_giant' ? { GAS_GIANT: 1 } : {}),
       ...(['pc_barren', 'pc_barren_cold', 'pc_frozen'].includes(opts.planetClass) ? { ROCK_SURFACE: 1 } : {}),
       ...(!opts.preserveAbyss && (opts.hasWaterMask || isWaterClass) ? { WATER_SURFACE: 1 } : {}),
       ...(opts.preserveAbyss && isWaterClass ? { LEGACY_WATER_SHORE: 1 } : {}),
@@ -296,7 +297,9 @@ function createPlanetMaterial(opts) {
         #ifdef WATER_SURFACE
           float waterMask = 1.0 - smoothstep(0.02, 0.35, specR);
           float landMask = 1.0 - waterMask;
-          float waterGloss = max(gloss, 0.62);
+          // Small gloss spikes become holes in the highlight after exp2(11 * gloss).
+          // Keep the sea nearly smooth without filtering the shoreline or land.
+          float waterGloss = 0.62 + (gloss - 0.55) * 0.018;
           float landGloss = min(gloss, 0.14);
         #endif
 
@@ -485,6 +488,12 @@ function createPlanetMaterial(opts) {
           color *= 1.0 - (excess * excess) / ((0.52 + excess) * max(peak, 0.001));
         #endif
         color += directSpec;
+        #ifdef GAS_GIANT
+          // Roll off sunlit bands before bloom, preserving their hue and the night side.
+          float bandPeak = max(color.r, max(color.g, color.b));
+          float hot = max(bandPeak - 0.52, 0.0);
+          color *= 1.0 - hot * hot / ((0.52 + hot) * max(bandPeak, 0.001));
+        #endif
 
         // IBL Cubemap (cubemap_filtered_ldr) с ослаблением на тёмной стороне
         if (uHasEnv > 0.5) {
@@ -540,6 +549,9 @@ function createPlanetMaterial(opts) {
           // Keep the original fissure colour before bloom. In particular the
           // saturation boost used for reflected light must not double hot texels.
           color = mix(color, texCol, emissiveMask);
+        #elif defined(CITY_SURFACE) && !defined(LEGACY_REFLECTION)
+          // Keep the window mask for bloom while easing the bright cores of the city grid.
+          color = mix(color, albedo * 1.32, emissiveMask);
         #else
           color = mix(color, albedo * 2.0, emissiveMask);
         #endif
@@ -975,7 +987,8 @@ function createCloudMaterial(cloudTex, cloudNormTex, clouds, lighting, eclipse) 
 
         vec3 L = normalize(uStarPos - vWorldPos);
         vec3 N = normalize(mix(geomN, L, 0.01 + 0.10 * tex.a));
-        if (uHasNormal > 0.5 && uNormalLoaded > 0.5) {
+        float relief = uHasNormal * uNormalLoaded;
+        if (relief > 0.5) {
           vec3 nTex = texture2D(uNormal, vUv).rgb * 2.0 - 1.0;
           nTex.xy *= uNormalScale;
           N = normalize(normalize(vWorldT) * nTex.x + normalize(vWorldB) * nTex.y + N * nTex.z);
@@ -984,16 +997,18 @@ function createCloudMaterial(cloudTex, cloudNormTex, clouds, lighting, eclipse) 
         float day = smoothstep(-0.09, 0.12, mu) * sunlightAt(vWorldPos);
         float diffuse = max(dot(N, L), 0.0);
         vec3 sun = uStarColor * uStarIntensity * 0.72 * day;
-        vec3 fill = uBackLightColor * max(-mu, 0.0) * 0.22 + max(uAmbientColor, vec3(0.055, 0.070, 0.095)) * 0.14;
+        // A soft back light picks up cloud relief across the terminator.
+        // Leave the night surface and lights visible through the cloud layer.
+        float back = max(-dot(N, L), 0.0);
+        vec3 ambient = max(uAmbientColor, vec3(0.055, 0.070, 0.095));
         vec3 base = mix(tex.rgb, vec3(1.0), uWhiteMix) * uTint;
-        vec3 hRaw = L + V;
-        float hLen = length(hRaw);
-        vec3 H = hRaw / max(hLen, 0.0001);
-        float hValid = smoothstep(0.001, 0.02, hLen);
-        float spec = pow(max(dot(N, H), 0.0), 32.0) * diffuse * hValid;
-        // Let emissive terrain and city lights show through unlit clouds.
-        gl_FragColor = vec4(base * (sun * diffuse + fill) + sun * spec * 0.18,
-                            alpha * mix(0.08, 1.0, day));
+        // A little scattered light keeps dark, tinted clouds distinct from the ground.
+        float night = (1.0 - day) * relief;
+        vec3 scatter = mix(base, sqrt(max(base, vec3(0.0))), 0.5 * night);
+        vec3 fill = uBackLightColor * back * (0.22 + 0.16 * night) + ambient * 0.14;
+        float nightOpacity = mix(0.16, 0.32, relief);
+        gl_FragColor = vec4(base * sun * diffuse + scatter * fill,
+                            alpha * mix(nightOpacity, 1.0, day));
       }
     `,
     transparent: true,
@@ -3231,7 +3246,7 @@ export function createSystem3DView(container, systemData, options = {}) {
       const rock = systemData.bodies.find(b => b.planetClass === type && isAsteroid(b) && b.texture);
       // A belt can exist without any individually named asteroids of its type.
       const atlas = isOuterIce ? 'ice_asteroids' : 'asteroid';
-      const rockTex = loadCachedTexture(rock?.texture ?? `assets/planets/${atlas}_512.webp`, true, false, null, 1);
+      const rockTex = loadCachedTexture(rock?.texture ?? `assets/planets/${atlas}_2048.webp`, true, false, null, 1);
       const ab = createAsteroidBeltMesh(belt.radius, belt.width || 18, 420, isOuterIce, rockTex, dustTex, lightingCfg, lightPosition);
       geometries.add(ab.geo);
       materials.add(ab.mat);
@@ -3515,6 +3530,10 @@ export function createSystem3DView(container, systemData, options = {}) {
       const halo = { ...b.atmosphere };
       if (b.entityName === 'sulfur_planet_01_entity') halo.intensity = Math.max(0.85, halo.intensity);
       const molten = b.planetClass === 'pc_molten' && (b.normalHasEmissive || b.surfaceShader === 'PdxMeshMoltenPlanet');
+      // Only the outer shell needs softening. Preserve surface haze and volcanic glow.
+      if (!preserveAbyss && !molten && !isBrownDwarf) {
+        halo.intensity = (halo.intensity ?? 0.75) * (b.planetClass === 'pc_city' ? 0.48 : 0.80);
+      }
       const atmMat = createAtmosphereMaterial(halo, lightingCfg, eclipse, molten, preserveAbyss);
       materials.add(atmMat);
       const atmMesh = new THREE.Mesh(medSphere, atmMat);
