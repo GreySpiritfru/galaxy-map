@@ -1,7 +1,7 @@
 import * as THREE from '../js/vendor/three/three.module.min.js?v=1';
 import { OrbitControls } from '../js/vendor/three/OrbitControls.js?v=1';
-import { createMarkers, phenomMarker } from './markers.js?v=40';
-import { makeStructureFallback } from './structures.js?v=40';
+import { createMarkers, phenomMarker } from './markers.js?v=41';
+import { makeStructureFallback } from './structures.js?v=41';
 
 const SYSTEM_FOV = 30;
 const ORBIT_SEGMENTS = 128;
@@ -1016,7 +1016,9 @@ function createAtmosphereMaterial(atm, lighting, eclipse, molten, preserveAbyss)
     vertexShader: `
       varying vec3 vWorldPos;
       varying vec3 vWorldN;
+      varying vec3 vLocalPos;
       void main() {
+        vLocalPos = position;
         vec4 wPos = modelMatrix * vec4(position, 1.0);
         vWorldPos = wPos.xyz;
         vWorldN = normalize(mat3(modelMatrix) * normal);
@@ -1033,7 +1035,10 @@ function createAtmosphereMaterial(atm, lighting, eclipse, molten, preserveAbyss)
       uniform vec3 uBackLightColor;
       varying vec3 vWorldPos;
       varying vec3 vWorldN;
+      varying vec3 vLocalPos;
       void main() {
+        // Reject MSAA-extrapolated pixel centers outside the unit sphere silhouette.
+        if (dot(vLocalPos, vLocalPos) > 1.001) discard;
         // Порт PixelPdxMeshAtmosphere (pdxmesh.shader:941-967) на BackSide сфере (r * 1.167)
         vec3 N = normalize(vWorldN);
         vec3 V = normalize(cameraPosition - vWorldPos);
@@ -1048,14 +1053,17 @@ function createAtmosphereMaterial(atm, lighting, eclipse, molten, preserveAbyss)
           vec3 H = hRaw / max(hLen, 0.0001);
           float hValid = smoothstep(0.001, 0.02, hLen);
         #endif
-        float spec = pow(max(dot(N, H), 0.0), 256.0) * 0.5 * NdotL;
+        float ndoth = max(dot(N, H), 0.0);
+        float spec = (ndoth > 0.001 ? pow(ndoth, 256.0) : 0.0) * 0.5 * NdotL;
         #ifndef LEGACY_REFLECTION
           spec *= hValid;
         #endif
         float backLit = max(dot(N, -L), 0.0);
 
         vec3 light = vec3(0.18) + (uStarColor * (NdotL * 1.65 + spec) * sunlightAt(vWorldPos) + uBackLightColor * backLit * 0.30) * 1.45;
-        float halo = pow(ndotv * 1.2, 4.0);
+        float hBase = ndotv * 1.2;
+        float hSq = hBase * hBase;
+        float halo = hSq * hSq;
         float srcAlpha = 1.0 + ndotv * 2.9;
         vec3 rgb = (uColor * light * uIntensity * 0.68 + uThermal * 0.22) * halo * srcAlpha;
         gl_FragColor = vec4(rgb, 0.0);
@@ -1736,7 +1744,9 @@ function createStarAtmosphereMaterial(colorHex) {
     vertexShader: `
       varying vec3 vWorldPos;
       varying vec3 vWorldN;
+      varying vec3 vLocalPos;
       void main() {
+        vLocalPos = position;
         vec4 wPos = modelMatrix * vec4(position, 1.0);
         vWorldPos = wPos.xyz;
         vWorldN = normalize(mat3(modelMatrix) * normal);
@@ -1749,7 +1759,9 @@ function createStarAtmosphereMaterial(colorHex) {
       uniform float uShellScale;
       varying vec3 vWorldPos;
       varying vec3 vWorldN;
+      varying vec3 vLocalPos;
       void main() {
+        if (dot(vLocalPos, vLocalPos) > 1.001) discard;
         vec3 N = normalize(vWorldN);
         vec3 V = normalize(cameraPosition - vWorldPos);
         float facing = clamp(dot(N, -V), 0.0, 1.0);
@@ -1779,7 +1791,9 @@ function createStarFlaresMaterial(lavaNoiseTex, colorHex = '#ffaa38') {
       varying vec3 vObjPos;
       varying vec3 vWorldPos;
       varying vec3 vWorldN;
+      varying vec3 vLocalPos;
       void main() {
+        vLocalPos = position;
         vObjPos = normalize(position);
         vec4 wPos = modelMatrix * vec4(position, 1.0);
         vWorldPos = wPos.xyz;
@@ -1795,6 +1809,7 @@ function createStarFlaresMaterial(lavaNoiseTex, colorHex = '#ffaa38') {
       varying vec3 vObjPos;
       varying vec3 vWorldPos;
       varying vec3 vWorldN;
+      varying vec3 vLocalPos;
 
       vec3 rotY(vec3 v, float a) {
         float c = cos(a);
@@ -1803,6 +1818,7 @@ function createStarFlaresMaterial(lavaNoiseTex, colorHex = '#ffaa38') {
       }
 
       void main() {
+        if (dot(vLocalPos, vLocalPos) > 1.001) discard;
         vec3 n = normalize(vObjPos);
         float s1 = textureCube(uLavaNoise, rotY(n, uTime * 0.14)).r;
         float s2 = textureCube(uLavaNoise, rotY(n.yzx, -uTime * 0.10)).r;
@@ -2057,6 +2073,7 @@ function createAsteroidBeltMesh(radius, width, count, isOuterIce, rockTex, dustT
       uBaseColor: { value: new THREE.Color(isOuterIce ? '#c6daef' : '#f1dab0') },
       uStarPos: { value: lightPosition },
       uStarColor: { value: new THREE.Color(lighting.starColor ?? '#f0e8cc').multiplyScalar(lighting.starIntensity ?? 2.5) },
+      uBackLightColor: { value: new THREE.Color(lighting.backLightColor ?? '#807e73') },
       uAmbientColor: { value: new THREE.Color(lighting.ambientColor ?? '#7a9099') },
     },
     vertexShader: `
@@ -2085,6 +2102,7 @@ function createAsteroidBeltMesh(radius, width, count, isOuterIce, rockTex, dustT
       uniform vec3 uStarPos;
       varying vec2 vRockUv;
       uniform vec3 uStarColor;
+      uniform vec3 uBackLightColor;
       uniform vec3 uAmbientColor;
       varying vec3 vWorldPos;
       varying vec3 vWorldN;
@@ -2098,7 +2116,14 @@ function createAsteroidBeltMesh(radius, width, count, isOuterIce, rockTex, dustT
         #else
           float diffuse = ndotl;
         #endif
-        vec3 light = uStarColor * (0.72 * diffuse) + uAmbientColor * 0.095 + vec3(0.035);
+        float backLit = max(dot(N, -L), 0.0);
+        vec3 ambBase = max(uAmbientColor, vec3(0.08, 0.09, 0.11));
+        #ifdef ICE_BELT
+          vec3 backFill = uBackLightColor * backLit * 0.42;
+        #else
+          vec3 backFill = uBackLightColor * backLit * 0.34;
+        #endif
+        vec3 light = uStarColor * (0.72 * diffuse) + backFill + ambBase * 0.36 + vec3(0.045);
         vec3 rock = texture2D(uRock, vRockUv).rgb;
         vec3 color = uBaseColor * light * rock;
         #ifdef ICE_BELT
@@ -2108,8 +2133,8 @@ function createAsteroidBeltMesh(radius, width, count, isOuterIce, rockTex, dustT
           vec3 H = hRaw / max(hLen, 0.0001);
           float hValid = smoothstep(0.001, 0.02, hLen);
           float NdotV = clamp(dot(N, V), 0.0, 1.0);
-          float iceRim = pow(max(1.0 - NdotV, 0.0), 2.8);
-          vec3 scatter = pow(clamp(dot(-L, V), 0.0, 1.0), 3.0) * iceRim * 0.24 * (0.3 + 0.7 * rock);
+          float iceRim = pow(max(1.0 - NdotV, 0.0), 2.5);
+          vec3 scatter = pow(clamp(dot(-L, V), 0.0, 1.0), 3.0) * iceRim * 0.26 * (0.3 + 0.7 * rock);
           float rim = pow(max(1.0 - NdotV, 0.0), 3.5) * 0.16 * (0.35 + 0.65 * ndotl);
           float spec = pow(max(dot(N, H), 0.0), 32.0) * 0.30 * ndotl * hValid;
           color += uBaseColor * (scatter + rim) + uStarColor * spec;
