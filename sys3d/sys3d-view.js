@@ -1,11 +1,22 @@
 import * as THREE from '../js/vendor/three/three.module.min.js?v=1';
 import { OrbitControls } from '../js/vendor/three/OrbitControls.js?v=1';
-import { createMarkers, phenomMarker } from './markers.js?v=37';
-import { makeStructure } from './structures.js?v=37';
+import { createMarkers, phenomMarker } from './markers.js?v=38';
+import { makeStructureFallback } from './structures.js?v=38';
 
 const SYSTEM_FOV = 30;
 const ORBIT_SEGMENTS = 128;
 const TAU = 2 * Math.PI;
+// Transparent overlays change scene colour without writing the inverse emission mask.
+const preserveSceneAlpha = {
+  blending: THREE.CustomBlending,
+  blendEquation: THREE.AddEquation,
+  blendEquationAlpha: THREE.AddEquation,
+  blendSrcAlpha: THREE.ZeroFactor,
+  blendDstAlpha: THREE.OneFactor,
+};
+const addRGB = { ...preserveSceneAlpha, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor };
+const addByOpacity = { ...addRGB, blendSrc: THREE.SrcAlphaFactor };
+const blendByOpacity = { ...addByOpacity, blendDst: THREE.OneMinusSrcAlphaFactor };
 const SOL_ORBITS = new Map([
   [25, [75, 64]], [40, [145, 82]], [60, [210, 102]], [85, [320, 126]],
   [115, [470, 168]], [160, [760, 235]], [215, [1150, 325]],
@@ -277,7 +288,7 @@ function createPlanetMaterial(opts) {
           if (uDiffuseLoaded > 0.001) {
             if (uNormalLoaded > 0.5) {
               vec2 flow = (texture2D(uNormal, vUv).rg - 0.5) * 2.0 * 0.05;
-              float phase = uTime * 0.06;
+              float phase = uTime * (38.0 / 628.3185);
               float f0 = fract(phase);
               float f1 = fract(phase + 0.5);
               float blend = abs(f0 * 2.0 - 1.0);
@@ -340,7 +351,10 @@ function createPlanetMaterial(opts) {
           // R is near zero over water, one over land. Interpolating gloss
           // before exp2 widens the water highlight on mixed shoreline texels.
           float mixedShore = smoothstep(0.035, 0.32, specR) * (1.0 - smoothstep(0.74, 0.99, specR));
-          float shoreResponse = 1.0 - 0.85 * mixedShore * (1.0 - smoothstep(0.35, 0.55, gloss));
+          float shoreGradient = smoothstep(0.012, 0.09, fwidth(specR));
+          float shoreRange = smoothstep(0.035, 0.16, specR) * (1.0 - smoothstep(0.96, 0.995, specR));
+          mixedShore *= 1.0 - smoothstep(0.35, 0.55, gloss);
+          float shoreResponse = 1.0 - 0.9 * max(mixedShore, shoreGradient * shoreRange);
         #endif
         // standardfuncsgfx.fxh:249,384–410 (ImprovedBlinnPhong).
         float nonLinGloss = exp2(11.0 * gloss);
@@ -454,8 +468,8 @@ function createPlanetMaterial(opts) {
         #ifdef PLANET_LIGHTS_EMISSIVE
           darkness = 1.0;
         #endif
+        float night = clamp((-dot(geomN, L) - 0.05) * 5.0, 0.0, 1.0);
         #ifdef NIGHT_EMISSION
-          float night = clamp((-dot(geomN, L) - 0.05) * 5.0, 0.0, 1.0);
           emissiveMask *= specR * night * darkness;
         #endif
         // Emissive texels feed the HDR pass before the disc is downsampled.
@@ -470,8 +484,8 @@ function createPlanetMaterial(opts) {
         if (uHasNightLights > 0.5 && uNightLoaded > 0.5) {
           vec4 city = texture2D(uNightLights, vUv);
           float coverage = uNightLevel < 0.0 ? 1.0 : clamp((uNightLevel - (1.0 - city.a)) * 4.0, 0.0, 1.0);
-          float brightness = darkness * specR * dot(city.rgb, vec3(0.5)) * coverage;
-          color = min(vec3(1.0), color + city.rgb * brightness);
+          float brightness = darkness * night * specR * dot(city.rgb, vec3(0.5)) * coverage;
+          color += city.rgb * brightness;
           emissiveMask = max(emissiveMask, brightness);
         }
         color += albedo * uSelfGlow;
@@ -500,6 +514,16 @@ function createShipMaterial(opts) {
   const lighting = opts.lighting || {};
   const fallbackTex = opts.fallbackTex;
   return new THREE.ShaderMaterial({
+    ...(opts.alphaBlend ? {
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.CustomBlending,
+      blendSrc: THREE.SrcAlphaFactor,
+      blendDst: THREE.OneMinusSrcAlphaFactor,
+      blendSrcAlpha: THREE.ZeroFactor,
+      blendDstAlpha: THREE.OneFactor,
+    } : {}),
+    side: opts.doubleSided ? THREE.DoubleSide : THREE.FrontSide,
     uniforms: {
       uDiffuse: { value: opts.diffuse || fallbackTex },
       uNormal: { value: opts.normal || fallbackTex },
@@ -509,6 +533,12 @@ function createShipMaterial(opts) {
       uEmpireColor: { value: new THREE.Color(opts.empireColor || '#4da8ff') },
       uEmissiveColor: { value: new THREE.Color(opts.emissiveColor || '#78d4ff') },
       uEmissiveBoost: { value: opts.emissiveBoost ?? 2.2 },
+      uEmissiveFloor: { value: opts.emissiveFloor ?? 0.08 },
+      uNormalHasEmissive: { value: opts.normalHasEmissive ?? true },
+      uEmissiveOnly: { value: opts.emissiveOnly === true },
+      uAlphaBlend: { value: opts.alphaBlend === true },
+      uOpacityScale: { value: opts.opacityScale ?? 1 },
+      uStructure: { value: opts.structure === true },
       uDiffuseLoaded: { value: opts.diffuse ? 0.0 : 1.0 },
       uNormalLoaded: { value: 0.0 },
       uSpecLoaded: { value: 0.0 },
@@ -517,7 +547,7 @@ function createShipMaterial(opts) {
       uHasEnv: { value: opts.envMap ? 1.0 : 0.0 },
       uSprite: { value: false },
       uSpore: { value: opts.spore },
-      uStarPos: { value: new THREE.Vector3(0, 0, 0) },
+      uStarPos: { value: opts.lightPosition ?? new THREE.Vector3() },
       uStarColor: { value: new THREE.Color(lighting.starColor || '#fff0da') },
       uStarIntensity: { value: lighting.starIntensity ?? 2.5 },
       uBackLightColor: { value: new THREE.Color(lighting.backLightColor || '#807e73') },
@@ -534,10 +564,20 @@ function createShipMaterial(opts) {
       void main() {
         vUv = uv;
         mat3 m3 = mat3(modelMatrix);
-        vWorldN = normalize(m3 * normalize(normal));
-        vWorldT = normalize(m3 * normalize(tangent.xyz));
+        vec4 localPos = vec4(position, 1.0);
+        vec3 localN = normal;
+        vec3 localT = tangent.xyz;
+        #ifdef USE_INSTANCING
+          mat3 instanceBasis = mat3(instanceMatrix);
+          // Instance scales are uniform, so normalization handles both directions.
+          localN = instanceBasis * localN;
+          localT = instanceBasis * localT;
+          localPos = instanceMatrix * localPos;
+        #endif
+        vWorldN = normalize(m3 * normalize(localN));
+        vWorldT = normalize(m3 * normalize(localT));
         vWorldB = normalize(cross(vWorldN, vWorldT)) * (tangent.w < 0.0 ? -1.0 : 1.0);
-        vec4 wPos = modelMatrix * vec4(position, 1.0);
+        vec4 wPos = modelMatrix * localPos;
         vWorldPos = wPos.xyz;
         gl_Position = projectionMatrix * viewMatrix * wPos;
       }
@@ -552,6 +592,12 @@ function createShipMaterial(opts) {
       uniform vec3 uEmpireColor;
       uniform vec3 uEmissiveColor;
       uniform float uEmissiveBoost;
+      uniform float uEmissiveFloor;
+      uniform bool uNormalHasEmissive;
+      uniform bool uEmissiveOnly;
+      uniform bool uAlphaBlend;
+      uniform float uOpacityScale;
+      uniform bool uStructure;
       uniform float uDiffuseLoaded;
       uniform float uNormalLoaded;
       uniform float uSpecLoaded;
@@ -579,15 +625,27 @@ function createShipMaterial(opts) {
 
       void main() {
         vec3 geomN = normalize(vWorldN);
+        #ifdef DOUBLE_SIDED
+          if (!gl_FrontFacing) geomN = -geomN;
+        #endif
         vec3 L = normalize(uStarPos - vWorldPos);
         vec3 V = normalize(cameraPosition - vWorldPos);
 
         vec3 texCol = uFallbackColor;
         float empireMask = 0.0;
+        float opacity = uAlphaBlend ? 0.0 : 1.0;
         if (uDiffuseLoaded > 0.001) {
           vec4 d = texture2D(uDiffuse, vUv, uSprite ? 0.75 : 0.0);
           texCol = d.rgb;
-          empireMask = clamp(1.0 - d.a, 0.0, 1.0);
+          if (!uStructure) empireMask = clamp(1.0 - d.a, 0.0, 1.0);
+          if (uAlphaBlend) opacity = d.a * uOpacityScale;
+        }
+        if (uEmissiveOnly) {
+          if (uDiffuseLoaded < 0.5) discard;
+          vec3 emission = texCol * uEmissiveBoost;
+          float glow = max(emission.r, max(emission.g, emission.b));
+          gl_FragColor = vec4(emission, 1.0 - min(1.0, glow));
+          return;
         }
         vec3 albedo = mix(uFallbackColor, texCol, clamp(uDiffuseLoaded, 0.0, 1.0));
         albedo = mix(albedo, albedo * uEmpireColor * 1.4, empireMask * 0.75);
@@ -606,7 +664,7 @@ function createShipMaterial(opts) {
           float nScale = uSprite ? 0.42 : 1.15;
           vec3 nLocal = normalize(vec3(xy * nScale, max(0.08, z)));
           N = normalize(normalize(vWorldT) * nLocal.x + normalize(vWorldB) * nLocal.y + geomN * nLocal.z);
-          emissiveMask = smoothstep(0.08, 0.85, nTex.b);
+          if (uNormalHasEmissive) emissiveMask = smoothstep(uEmissiveFloor, 0.85, nTex.b);
         }
 
         if (uSprite) {
@@ -679,15 +737,34 @@ function createShipMaterial(opts) {
         vec3 rimTint = mix(vec3(0.28, 0.38, 0.52), uStarColor, smoothstep(0.0, 0.5, NdotL));
         color += rimTint * rim * (uSpore ? .12 : .20);
 
+        float glow = 0.0;
         if (emissiveMask > 0.01) {
           vec3 emBase = mix(uEmissiveColor, texCol * 1.4 + uEmissiveColor * 0.5, 0.45);
           color += (uSpore ? texCol*.48 : emBase*uEmissiveBoost) * emissiveMask;
+          if (uStructure) glow = min(1.0, emissiveMask * uEmissiveBoost);
         }
 
-        gl_FragColor = vec4(max(color, vec3(0.0)), 1.0);
+        gl_FragColor = vec4(max(color, vec3(0.0)), uAlphaBlend ? opacity : 1.0 - glow);
       }
     `,
   });
+}
+
+function createModelGeometry(buf, sub) {
+  const pos = new Float32Array(buf, sub.posOffset, sub.vertexCount * 3);
+  const norm = new Float32Array(buf, sub.normOffset, sub.vertexCount * 3);
+  const tang = new Float32Array(buf, sub.tangOffset, sub.vertexCount * 4);
+  const uv = new Float32Array(buf, sub.uvOffset, sub.vertexCount * 2);
+  const indices = sub.indexType === 'u16'
+    ? new Uint16Array(buf, sub.idxOffset, sub.indexCount)
+    : new Uint32Array(buf, sub.idxOffset, sub.indexCount);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('normal', new THREE.BufferAttribute(norm, 3));
+  geo.setAttribute('tangent', new THREE.BufferAttribute(tang, 4));
+  geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  geo.setIndex(new THREE.BufferAttribute(indices, 1));
+  return geo;
 }
 
 function createCloudShadowMaterial(shadowTex, opacity, eclipse) {
@@ -730,13 +807,14 @@ function createCloudShadowMaterial(shadowTex, opacity, eclipse) {
         if (uMapLoaded < 0.5) discard;
         vec3 N = normalize(vWorldN);
         vec3 V = normalize(cameraPosition - vWorldPos);
-        if (dot(N, V) < 0.27) discard;
+        if (dot(N, V) < 0.19) discard;
         vec3 L = normalize(uStarPos - vWorldPos);
         vec4 shadow = texture2D(uMap, vUv);
         float sunFade = smoothstep(0.0, 0.35, dot(N, L)) * sunlightAt(vWorldPos);
         gl_FragColor = vec4(shadow.rgb, shadow.a * uOpacity * 0.52 * sunFade);
       }
     `,
+    ...blendByOpacity,
     transparent: true,
     depthWrite: false,
   });
@@ -745,6 +823,7 @@ function createCloudShadowMaterial(shadowTex, opacity, eclipse) {
 function createCloudMaterial(cloudTex, cloudNormTex, clouds, lighting, eclipse) {
   const lt = lighting || {};
   return new THREE.ShaderMaterial({
+    ...blendByOpacity,
     defines: eclipse.defines,
     uniforms: {
       ...eclipse.uniforms,
@@ -886,12 +965,12 @@ function createAtmosphereMaterial(atm, lighting, eclipse, molten) {
         float halo = pow(ndotv * 1.2, 4.0);
         float srcAlpha = 1.0 + ndotv * 2.9;
         vec3 rgb = (uColor * light * uIntensity * 0.68 + uThermal * 0.22) * halo * srcAlpha;
-        gl_FragColor = vec4(rgb, 1.0);
+        gl_FragColor = vec4(rgb, 0.0);
       }
     `,
     side: THREE.BackSide,
     transparent: true,
-    blending: THREE.AdditiveBlending,
+    ...addRGB,
     depthWrite: false,
   });
 }
@@ -958,13 +1037,14 @@ function createRingMaterial(ringTex, brightness, planetCenter, radius, eclipse, 
     `,
     side: THREE.DoubleSide,
     transparent: true,
-    blending: THREE.AdditiveBlending,
+    ...addByOpacity,
     depthWrite: false,
   });
 }
 
-function createStarMaterial(sm, palette) {
+function createStarMaterial(sm, palette, isBStar) {
   return new THREE.ShaderMaterial({
+    defines: isBStar ? { BLUE_PHOTOSPHERE: 1 } : {},
     uniforms: {
       uTime: { value: 0 },
       uLavaNoise: { value: sm.lavaNoiseTex || null },
@@ -1020,25 +1100,36 @@ function createStarMaterial(sm, palette) {
         float resolved = sqrt(wave * wave + spread * spread);
         float cold = 0.5 * (resolved + wave);
         float bright = 0.5 * (resolved - wave);
-        vec3 heat = stone * (uHot * (inv + 0.1) + uCold * cold);
         // The warm lava map otherwise turns blue photospheres pink.
         if (uBright.b > max(uBright.r, uBright.g)) lava = vec3(dot(lava, vec3(0.299, 0.587, 0.114)));
-        vec3 color = heat + lava * uBright * pow(bright, 1.4);
-        if (dot(uHot, uHot) == 0.0) {
-          // A/B/K/M use only the two alternating layers. Retain the granulation
-          // and scatter a fraction of each layer into the adjacent troughs.
-          float grain = dot(stone, vec3(0.299, 0.587, 0.114));
-          vec3 diffuse = mix(uBright, uCold, 0.5) * grain;
-          vec3 peak = max(uBright, uCold);
-          float gain = max(1.0, max(peak.r, max(peak.g, peak.b)));
-          color = mix(color, diffuse, 0.36) / sqrt(gain);
-        }
-        color = clamp(color, 0.0, 1.0);
         float facing = max(dot(normalize(vWorldN), toCam), 0.0);
-        float atm = clamp(uWidth - facing, 0.0, 1.0);
-        color = mix(color, uAtmosphere, atm * atm * uIntensity);
-        float rim = smoothstep(0.5, 1.0, 1.0 - facing);
-        gl_FragColor = vec4(2.0 * clamp(color * (1.0 + 3.5 * rim), 0.0, 1.0), 1.0);
+        #ifdef BLUE_PHOTOSPHERE
+          // Keep the cold texture blue and shift the bright knots towards blue-white.
+          float grain = dot(stone, vec3(0.299, 0.587, 0.114));
+          vec3 brightTint = mix(uBright, uBright.b * vec3(0.54, 0.72, 1.0), 0.84);
+          vec3 color = uCold * grain * (0.13 + 0.87 * cold) + lava * brightTint * pow(bright, 1.4);
+          float limb = 1.0 - smoothstep(0.0, 0.68, facing);
+          color = mix(color, uAtmosphere, 0.21 * uIntensity * limb * limb);
+          color *= 1.0 + 1.5 * limb * limb;
+          float peak = max(color.r, max(color.g, color.b));
+          gl_FragColor = vec4(1.62 * color / (1.0 + 0.55 * peak), 1.0);
+        #else
+          vec3 heat = stone * (uHot * (inv + 0.1) + uCold * cold);
+          vec3 color = heat + lava * uBright * pow(bright, 1.4);
+          if (dot(uHot, uHot) == 0.0) {
+            // Scatter a fraction of each layer into the adjacent troughs.
+            float grain = dot(stone, vec3(0.299, 0.587, 0.114));
+            vec3 diffuse = mix(uBright, uCold, 0.5) * grain;
+            vec3 peak = max(uBright, uCold);
+            float gain = max(1.0, max(peak.r, max(peak.g, peak.b)));
+            color = mix(color, diffuse, 0.36) / sqrt(gain);
+          }
+          color = clamp(color, 0.0, 1.0);
+          float atm = clamp(uWidth - facing, 0.0, 1.0);
+          color = mix(color, uAtmosphere, atm * atm * uIntensity);
+          float rim = smoothstep(0.5, 1.0, 1.0 - facing);
+          gl_FragColor = vec4(2.0 * clamp(color * (1.0 + 3.5 * rim), 0.0, 1.0), 1.0);
+        #endif
       }
     `,
   });
@@ -1072,6 +1163,46 @@ function starPalette(body, solar) {
   };
 }
 
+function createBlackHoleMaterial(skybox, atmosphere) {
+  return new THREE.ShaderMaterial({
+    ...addRGB,
+    blendDst: THREE.ZeroFactor,
+    uniforms: {
+      uSkybox: { value: skybox },
+      uFlipCube: { value: skybox?.isRenderTargetTexture ? 1 : -1 },
+      uRim: { value: atmosphere },
+    },
+    vertexShader: `
+      varying vec3 vWorldPos, vWorldN;
+      void main() {
+        vec4 p = modelMatrix * vec4(position, 1.0);
+        vWorldPos = p.xyz;
+        vWorldN = normalize(mat3(modelMatrix) * normal);
+        gl_Position = projectionMatrix * viewMatrix * p;
+      }
+    `,
+    fragmentShader: `
+      uniform samplerCube uSkybox;
+      uniform float uFlipCube;
+      uniform vec3 uRim;
+      varying vec3 vWorldPos, vWorldN;
+      void main() {
+        vec3 N = normalize(vWorldN);
+        vec3 V = normalize(cameraPosition - vWorldPos);
+        vec3 right = vec3(viewMatrix[0].x, viewMatrix[1].x, viewMatrix[2].x);
+        // Reflect around the camera's right axis, as in PixelPdxMeshBlackHole.
+        vec3 invertedNormal = 2.0 * right * dot(N, right) - N;
+        vec3 ray = reflect(-V, invertedNormal);
+        vec3 sky = textureCube(uSkybox, vec3(uFlipCube * ray.x, ray.yz)).rgb;
+        float facing = clamp(dot(N, V), 0.0, 1.0);
+        float reflection = pow(abs(1.05 - facing), 7.0);
+        float rim = 1.0 - smoothstep(0.01, 0.20, facing);
+        gl_FragColor = vec4(sky * reflection * 0.25 + uRim * rim * 0.08, 0.0);
+      }
+    `,
+  });
+}
+
 // The annulus owns the orbital plane and gets normal depth testing. The
 // second pass integrates the near-side haze and the bent image of the far rim.
 function createLensedDisk(radius, color, texture) {
@@ -1091,17 +1222,17 @@ function createLensedDisk(radius, color, texture) {
     // Rotate Cartesian coordinates by a radius-dependent phase. Both
     // coordinates and their derivatives stay continuous on the negative X axis.
     float gas(vec2 q, float r) {
-      float a = 0.09 * uTime + 2.8 * r;
+      float a = 0.09 * uTime + 1.05 * r;
       vec2 uv = mat2(cos(a), sin(a), -sin(a), cos(a)) * q;
-      float cloud = texture2D(uMap, uv * 0.41).r;
-      float bands = texture2D(uMap, uv * 0.65 + vec2(19.0 * uTime / cycle, 2.7 * r + 0.28 * cloud)).r;
-      return 0.09 + 0.65 * cloud + bands * (0.32 + cloud);
+      float cloud = texture2D(uMap, uv * 0.29, 1.25).r;
+      float wisps = texture2D(uMap, uv.yx * 0.58 + vec2(7.0, -3.0) * uTime / cycle, 0.8).r;
+      return 0.19 + cloud * 0.54 + wisps * (0.18 + 0.24 * cloud);
     }
     float falloff(float r) {
       return smoothstep(1.02, 1.26, r) * (1.0 - smoothstep(1.22, 3.95, r));
     }
   `;
-  const blend = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending };
+  const blend = { ...addRGB, transparent: true, depthWrite: false };
   const plane = new THREE.ShaderMaterial({
     ...blend, uniforms, side: THREE.DoubleSide,
     vertexShader: `
@@ -1117,7 +1248,7 @@ function createLensedDisk(radius, color, texture) {
       void main() {
         float r = length(vPlane);
         float density = gas(vPlane, r) * falloff(r);
-        gl_FragColor = vec4(uColor * density * 0.64, 1.0);
+        gl_FragColor = vec4(uColor * density * 0.64, 0.0);
       }
     `,
   });
@@ -1148,7 +1279,7 @@ function createLensedDisk(radius, color, texture) {
         vec3 ray = normalize(vRay);
         vec3 p = vEye - ray * dot(ray, vEye);
         float b = length(p);
-        float width = max(0.014, fwidth(b) * 0.86);
+        float width = max(0.017, fwidth(b) * 0.88);
         float fade = 1.0 - smoothstep(0.80, 1.0, length(vQuad));
         float view = dot(normalize(vEye), uAxis);
         float edgeOn = 1.0 - smoothstep(0.06, 0.50, abs(view));
@@ -1160,23 +1291,24 @@ function createLensedDisk(radius, color, texture) {
           vec3 q = p - ray * t;
           float h = dot(q, uAxis);
           float r = length(q - h * uAxis);
-          float z = h / (0.079 + 0.021 * r);
+          float z = h / (0.092 + 0.024 * r);
           float column = exp(-z * z) * falloff(r);
-          // A broad turbulent layer over the narrow spiral arms. Sample
-          // height as well as radius so an edge-on view has no vertical stripes.
-          float mist = texture2D(uMap, vec2(q.x - q.z + 13.0 * uTime / cycle, 6.0 * h + 0.25 * r)).r;
+          // Sample the height too, so the haze stays continuous edge-on.
+          float mist = texture2D(uMap, vec2(q.x - q.z, h * 2.8 + q.z * 0.3) * 0.55
+                                + vec2(7.0, -3.0) * uTime / cycle, 1.2).r;
           dust += column * (0.14 + 0.44 * mist);
         }
         float radial = b - 1.0;
         float height = dot(p, uAxis);
-        float top = smoothstep(-0.09, 0.09, height * view);
-        float bend = exp(-max(0.0, radial) * 7.6) * smoothstep(-0.055, 0.03, radial);
-        float arc = bend * (0.36 + 0.65 * top) * (0.45 + gas(vec2(p.x, p.z + height), b));
-        float core = exp(-abs(radial) / width);
-        float aureole = exp(-abs(radial) * 14.0);
-        vec3 light = uColor * (dust * (0.1 + 0.42 * edgeOn) + arc * 0.71 + aureole * 0.16);
-        light += vec3(0.96, 0.94, 0.92) * core;
-        gl_FragColor = vec4(light * fade, 1.0);
+        float asymmetry = smoothstep(-0.30, 0.30, height * view);
+        float bend = exp(-max(0.0, radial) * 5.6) * smoothstep(-0.075, 0.055, radial);
+        float arc = bend * (0.53 + 0.34 * asymmetry) * (0.53 + gas(vec2(p.x, p.z + height), b));
+        float ringDistance = radial / width;
+        float core = exp(-0.75 * ringDistance * ringDistance);
+        float aureole = exp(-abs(radial) * 11.0);
+        vec3 light = uColor * (dust * (0.10 + 0.37 * edgeOn) + arc * 0.60 + aureole * 0.19);
+        light += vec3(0.96, 0.94, 0.92) * core * 0.82;
+        gl_FragColor = vec4(light * fade, 0.0);
       }
     `,
   });
@@ -1297,7 +1429,7 @@ function createGlobules(dust, loadTexture) {
             vPos = (modelViewMatrix * vec4(position, 1.0)).xyz;
             gl_Position = projectionMatrix * vec4(vPos, 1.0);
             // Keep perspective and parallax, but never paint dust on opaque discs.
-            gl_Position.z = gl_Position.w;
+            gl_Position.z = gl_Position.w * 0.999999;
           }
         `,
         fragmentShader: `
@@ -1316,6 +1448,7 @@ function createGlobules(dust, loadTexture) {
             gl_FragColor = vec4(vTint.rgb, mask * vTint.a * fade * rim);
           }
         `,
+        ...blendByOpacity,
         side: THREE.DoubleSide, transparent: true, depthWrite: false, forceSinglePass: true,
       });
       const mesh = new THREE.Mesh(geo, mat);
@@ -1410,6 +1543,7 @@ function createSystemDust(dust, loadTexture) {
             gl_FragColor = vec4(uColor * (0.32 + 0.45 * sqrt(dust.r)), alpha);
           }
         `,
+      ...blendByOpacity,
         side: THREE.DoubleSide,
         transparent: true,
         depthTest: true,
@@ -1487,7 +1621,7 @@ function createSurfaceFire(tex, radius, color, count) {
         gl_FragColor = vec4(flame.rgb * uColor * 2.2, flame.a * vFade);
       }
     `,
-    blending: THREE.AdditiveBlending, transparent: true, depthWrite: false,
+    ...addByOpacity, transparent: true, depthWrite: false,
   });
   const fire = new THREE.Mesh(geo, mat);
   fire.scale.setScalar(radius);
@@ -1529,12 +1663,12 @@ function createStarAtmosphereMaterial(colorHex) {
         float height = max(0.0, radius - 1.0);
         float fade = 1.0 - smoothstep(1.38, uShellScale, radius);
         float light = (0.62 * exp(-height * 8.0) + 0.13 * exp(-height * 2.6)) * fade;
-        gl_FragColor = vec4(uColor * light, 1.0);
+        gl_FragColor = vec4(uColor * light, 0.0);
       }
     `,
     side: THREE.BackSide,
     transparent: true,
-    blending: THREE.AdditiveBlending,
+    ...addRGB,
     depthWrite: false,
   });
 }
@@ -1587,9 +1721,89 @@ function createStarFlaresMaterial(lavaNoiseTex, colorHex = '#ffaa38') {
     `,
     side: THREE.BackSide,
     transparent: true,
-    blending: THREE.AdditiveBlending,
+    ...addByOpacity,
     depthWrite: false,
   });
+}
+
+function createCityTraffic(r) {
+  const count = 56;
+  const positions = new Float32Array(count * 3);
+  const tangents = new Float32Array(count * 3);
+  const flightData = new Float32Array(count * 3);
+  let seed = 127;
+  const rand = () => ((seed = (1664525 * seed + 1013904223) >>> 0) / 4294967296);
+  const axis = new THREE.Vector3();
+  const start = new THREE.Vector3();
+  const tangent = new THREE.Vector3();
+  const up = new THREE.Vector3(0, 1, 0);
+  for (let i = 0; i < count; i++) {
+    axis.setFromSphericalCoords(1, Math.acos(2 * rand() - 1), TAU * rand());
+    const altitude = 1.012 + 0.012 * rand();
+    start.crossVectors(up, axis).normalize().applyAxisAngle(axis, TAU * rand()).multiplyScalar(altitude);
+    tangent.crossVectors(axis, start);
+    start.toArray(positions, i * 3);
+    tangent.toArray(tangents, i * 3);
+    flightData.set([7 + Math.floor(12 * rand()), rand(), i < 20 ? 1 : 0], i * 3);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geo.setAttribute('aTangent', new THREE.BufferAttribute(tangents, 3));
+  geo.setAttribute('aFlight', new THREE.BufferAttribute(flightData, 3));
+  geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1.024);
+  const mat = new THREE.ShaderMaterial({
+    ...addByOpacity,
+    transparent: true,
+    depthTest: true,
+    depthWrite: false,
+    uniforms: {
+      uTime: { value: 0 },
+      uWakeColor: { value: new THREE.Color(0x64b4ff) },
+      uLightColor: { value: new THREE.Color(0xffdf9d) },
+    },
+    vertexShader: `
+      attribute vec3 aTangent, aFlight;
+      uniform float uTime;
+      varying vec2 vDirection;
+      varying float vFade, vWake;
+      void main() {
+        float cycle = uTime / 628.3185;
+        float angle = 6.2831853 * cycle * aFlight.x;
+        float s = sin(angle), c = cos(angle);
+        vec4 p = modelViewMatrix * vec4(position * c + aTangent * s, 1.0);
+        vec3 velocity = mat3(modelViewMatrix) * (aTangent * c - position * s);
+        float depth = max(0.001, -p.z);
+        vec2 direction = (velocity.xy + p.xy * velocity.z / depth) * vec2(1.0, -1.0);
+        vDirection = direction / max(length(direction), 0.00001);
+        vWake = aFlight.z;
+        float age = fract(aFlight.y + cycle * (2.0 * aFlight.x));
+        float projectedRadius = projectionMatrix[1][1] * length(modelMatrix[0].xyz) / depth;
+        vFade = smoothstep(0.0, 0.25, age) * (1.0 - smoothstep(0.64, 1.0, age))
+              * smoothstep(0.06, 0.24, projectedRadius);
+        gl_PointSize = clamp(projectedRadius * mix(7.0, 16.0, vWake), 1.0, 14.0);
+        gl_Position = projectionMatrix * p;
+      }
+    `,
+    fragmentShader: `
+      uniform vec3 uWakeColor, uLightColor;
+      varying vec2 vDirection;
+      varying float vFade, vWake;
+      void main() {
+        vec2 p = gl_PointCoord * 2.0 - 1.0;
+        float head = exp(-7.0 * dot(p, p));
+        float along = dot(p, vDirection);
+        float across = dot(p, vec2(-vDirection.y, vDirection.x));
+        float wake = exp(-18.0 * across * across - 3.8 * (along + 0.29) * (along + 0.29))
+                   * (1.0 - smoothstep(-0.2, 0.18, along));
+        float edge = 1.0 - smoothstep(0.64, 1.0, length(p));
+        float opacity = mix(head * 0.87, head * 0.51 + wake * 0.31, vWake);
+        gl_FragColor = vec4(mix(uLightColor, uWakeColor, vWake) * 1.4, opacity * vFade * edge);
+      }
+    `,
+  });
+  const traffic = new THREE.Points(geo, mat);
+  traffic.scale.setScalar(r);
+  return traffic;
 }
 
 function makeStarfield(dustTex, count = 600) {
@@ -1623,6 +1837,7 @@ function makeStarfield(dustTex, count = 600) {
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
   const mat = new THREE.PointsMaterial({
+    ...blendByOpacity,
     size: 5.0,
     map: dustTex,
     vertexColors: true,
@@ -1710,13 +1925,17 @@ function asteroidGeometry(seed, ice, detail) {
 
 function createAsteroidBeltMesh(radius, width, count, isOuterIce, rockTex, dustTex, lighting, lightPosition) {
   const geo = asteroidGeometry(radius, isOuterIce, 2);
+  const defines = isOuterIce ? { ICE_BELT: 1 } : {};
   const mat = new THREE.ShaderMaterial({
+    defines,
     uniforms: {
       uRock: { value: rockTex },
       uBaseColor: { value: new THREE.Color(isOuterIce ? '#accfff' : '#f1dab0') },
       uStarPos: { value: lightPosition },
       uStarColor: { value: new THREE.Color(lighting.starColor ?? '#f0e8cc').multiplyScalar(lighting.starIntensity ?? 2.5) },
       uAmbientColor: { value: new THREE.Color(lighting.ambientColor ?? '#7a9099') },
+      uBackLightColor: { value: new THREE.Color(lighting.backLightColor ?? '#807e73') },
+      uIceGlow: { value: new THREE.Color('#7fbdff') },
     },
     vertexShader: `
       varying vec3 vWorldPos;
@@ -1745,6 +1964,7 @@ function createAsteroidBeltMesh(radius, width, count, isOuterIce, rockTex, dustT
       varying vec2 vRockUv;
       uniform vec3 uStarColor;
       uniform vec3 uAmbientColor;
+      uniform vec3 uBackLightColor, uIceGlow;
       varying vec3 vWorldPos;
       varying vec3 vWorldN;
       void main() {
@@ -1752,7 +1972,17 @@ function createAsteroidBeltMesh(radius, width, count, isOuterIce, rockTex, dustT
         vec3 L = normalize(uStarPos - vWorldPos);
         float ndotl = max(dot(N, L), 0.0);
         vec3 light = uStarColor * (0.72 * ndotl) + uAmbientColor * 0.095 + vec3(0.035);
-        gl_FragColor = vec4(uBaseColor * light * texture2D(uRock, vRockUv).rgb, 1.0);
+        vec3 rock = texture2D(uRock, vRockUv).rgb;
+        vec3 color = uBaseColor * light * rock;
+        #ifdef ICE_BELT
+          vec3 V = normalize(cameraPosition - vWorldPos);
+          float rim = pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 2.5);
+          float backLit = max(dot(N, -L), 0.0);
+          color += rock * uBaseColor * uBackLightColor * (0.24 * backLit);
+          // Approximate the ice emission channel using the available surface texture.
+          color += uIceGlow * mix(vec3(0.22), rock, 0.72) * (0.26 + 0.29 * rim);
+        #endif
+        gl_FragColor = vec4(color, 1.0);
       }
     `,
   });
@@ -1765,6 +1995,7 @@ function createAsteroidBeltMesh(radius, width, count, isOuterIce, rockTex, dustT
   dustGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
   // Limit particle size in screen pixels when flying through the belt.
   const dust = new THREE.Points(dustGeo, new THREE.ShaderMaterial({
+    defines,
     uniforms: {
       uDust: { value: dustTex },
       uTint: { value: new THREE.Color(isOuterIce ? 0x7dc7ff : 0xffdb94) },
@@ -1775,8 +2006,14 @@ function createAsteroidBeltMesh(radius, width, count, isOuterIce, rockTex, dustT
         vec4 p = modelViewMatrix * vec4(position, 1.0);
         float seed = fract(position.x * 17.19 + position.z * 41.53);
         float size = (90.0 + 480.0 * seed * seed) / max(1.0, -p.z);
+        #ifdef ICE_BELT
+          size *= 1.16;
+        #endif
         gl_PointSize = clamp(size, 1.0, 4.5);
         vLight = (0.25 + 0.75 * seed) * smoothstep(0.0, 6.0, -p.z);
+        #ifdef ICE_BELT
+          vLight *= 1.45 * mix(0.72, 1.0, smoothstep(0.0, 2.2, size));
+        #endif
         gl_Position = projectionMatrix * p;
       }
     `,
@@ -1788,7 +2025,7 @@ function createAsteroidBeltMesh(radius, width, count, isOuterIce, rockTex, dustT
         gl_FragColor = vec4(uTint, texture2D(uDust, gl_PointCoord).a * vLight * 0.24);
       }
     `,
-    transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
+    ...addByOpacity, transparent: true, depthWrite: false,
   }));
   const group = new THREE.Group();
   group.add(mesh, dust);
@@ -1903,7 +2140,7 @@ function createBloomPipeline(renderer, opts = {}) {
         float br = max(0.0, mx - uThreshold);
         br /= (0.5 + br);
         float emission = clamp(1.0 - scene.a, 0.0, 1.0);
-        return c * (br + emission * 1.2);
+        return c * (br + emission * 0.6);
       }
       void main() {
         vec2 o = uTexel * 0.5;
@@ -2348,7 +2585,7 @@ export function createSystem3DView(container, systemData, options = {}) {
   renderer.toneMapping = THREE.NoToneMapping;
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, dprCap));
 
-  const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy() || 1);
+  const maxAniso = Math.min(16, renderer.capabilities.getMaxAnisotropy() || 1);
   const gl = renderer.getContext();
   const hasFloatRT = renderer.capabilities.isWebGL2
     ? !!(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'))
@@ -2522,7 +2759,9 @@ export function createSystem3DView(container, systemData, options = {}) {
   // Скайбокс (порядок Three.js CubeTextureLoader: px, nx, py, ny, pz, nz)
   if (systemData.skybox) {
     scene.background = loadCubemap(systemData.skybox, true);
-    scene.backgroundIntensity = systemData.backgroundIntensity ?? (isSol ? 0.34 : 0.78);
+    const warmNebula = systemData.slug === 'компас_хора' || systemData.slug === 'кхар-ра';
+    const defaultIntensity = isSol ? 0.34 : 0.78;
+    scene.backgroundIntensity = systemData.backgroundIntensity ?? defaultIntensity * (warmNebula ? 1.12 : 1);
   } else {
     scene.background = new THREE.Color(0x05070e);
   }
@@ -2764,6 +3003,12 @@ export function createSystem3DView(container, systemData, options = {}) {
   scene.add(new THREE.Points(starfield.geo, starfield.mat));
 
   const pickables = [];
+  const structureJobs = [];
+  const structureRoots = [];
+  const structureInstances = [];
+  const structureAbort = new AbortController();
+  const failedStructures = new Set();
+  let pendingStructures = 0;
   const markerLab = !!options.markers;
   const worldMarkers = Array.isArray(options.worldMarkers) ? options.worldMarkers : [];
   const showDemoPhenom = options.showDemoPhenom !== false && isSol;
@@ -2845,6 +3090,7 @@ export function createSystem3DView(container, systemData, options = {}) {
       let loop = orbitCache.get(key);
       if (!loop) {
         const oMat = new THREE.LineBasicMaterial({
+          ...blendByOpacity,
           color: b.isMoon ? 0x6f87a6 : 0x7b96b8,
           transparent: true,
           opacity: b.isMoon ? 0.22 : isSol ? 0.34 : 0.48,
@@ -2879,21 +3125,13 @@ export function createSystem3DView(container, systemData, options = {}) {
     labelsLayer.appendChild(el);
     labelItems.push({ body: b, group, state, el, lastVis: null, lastX: -9999, lastY: -9999 });
 
-    if (b.planetClass === 'pc_habitat' || b.structure) {
-      const station = makeStructure(b.structure || b.planetClass, lightPosition);
-      tiltGroup.rotation.set(0, 0, 0);
-      station.scale.setScalar(r);
-      station.userData.body = b;
-      tiltGroup.add(station);
-      pickables.push(station);
-      if (b.planetClass === 'pc_habitat') continue;
-      if (b.structure === 'macro_test_site_ruined') {
-        // The save has matching planar coordinates but no height.
-        station.position.y = 1.85 * r;
-        station.scale.setScalar(0.82 * r);
-      } else {
-        station.rotation.x = -0.55;
+    if (!preserveAbyss && (b.planetClass === 'pc_broken' || b.planetClass === 'pc_habitat' || b.structure)) {
+      if (b.structure) structureJobs.push({ id: b.structure, state });
+      if (b.planetClass === 'pc_broken' || b.planetClass === 'pc_habitat') {
+        structureJobs.push({ id: b.planetClass, state });
       }
+      if (b.structure || b.planetClass === 'pc_habitat') tiltGroup.rotation.set(0, 0, 0);
+      if (b.planetClass === 'pc_habitat' || b.planetClass === 'pc_broken') continue;
     }
     const palette = b.isStar ? starPalette(b, isSol) : null;
     const isBlackHole = b.starKind === 'blackHole';
@@ -2901,7 +3139,10 @@ export function createSystem3DView(container, systemData, options = {}) {
     const solarEarth = isSol && b.rawName === 'NAME_Earth';
     const nightLevel = solarEarth ? undefined : Math.floor(0.99 + (b.buildings ?? 0) * 4 / 14) / 3;
     let mat;
-    if (isBlackHole) {
+    if (isBlackHole && !preserveAbyss) {
+      const reflectionMap = scene.background.isCubeTexture ? scene.background : envMapTex;
+      mat = createBlackHoleMaterial(reflectionMap, palette.atmosphere);
+    } else if (isBlackHole) {
       mat = new THREE.MeshBasicMaterial({ color: '#000000', toneMapped: false });
     } else if (b.isStar && !isBrownDwarf) {
       const sm = b.starMaterial ?? {};
@@ -2911,7 +3152,7 @@ export function createSystem3DView(container, systemData, options = {}) {
         ...(sm.lavaDiffuse && { lavaDiffTex: loadCachedTexture(sm.lavaDiffuse, false, true) }),
         ...(sm.stoneDiffuse && { stoneDiffTex: loadCachedTexture(sm.stoneDiffuse, false, true) }),
       };
-      mat = createStarMaterial(surface, palette);
+      mat = createStarMaterial(surface, palette, b.planetClass === 'pc_b_star');
       starShaders.push(mat);
     } else {
       let pm = null;
@@ -2973,22 +3214,9 @@ export function createSystem3DView(container, systemData, options = {}) {
     const bodyGeo = isAst ? asteroidGeometry(b.id, b.planetClass === 'pc_ice_asteroid', 4)
       : (b.isMoon ? medSphere : highSphere);
     if (isAst) geometries.add(bodyGeo);
-    const fractured = b.planetClass === 'pc_broken' && !preserveAbyss;
-    const mesh = new THREE.Mesh(fractured ? bodyGeo.clone() : bodyGeo, mat);
-    if (fractured) {
-      const geo = mesh.geometry;
-      const pos = geo.attributes.position;
-      for (let i = 0; i < pos.count; i++) {
-        const y = pos.getY(i), z = pos.getZ(i);
-        const edge = 0.67 + 0.085 * Math.sin(17*y + 8*z) * Math.cos(11*z);
-        if (pos.getX(i) > edge) pos.setX(i, edge);
-      }
-      geo.computeVertexNormals();
-      const shards = makeStructure('pc_broken', lightPosition);
-      mesh.add(shards);
-      shards.userData.body = b;
-      pickables.push(shards);
-    }
+    const mesh = new THREE.Mesh(bodyGeo, mat);
+    // Write horizon depth before luminous surfaces can write alpha behind it.
+    if (isBlackHole && !preserveAbyss) mesh.renderOrder = -1;
     mesh.scale.setScalar(r);
     mesh.userData.body = b;
     tiltGroup.add(mesh);
@@ -3037,7 +3265,7 @@ export function createSystem3DView(container, systemData, options = {}) {
             color: isSol ? (i % 2 === 0 ? 0xffd27a : 0xffae42) : palette.flare,
             transparent: true,
             opacity: baseOp,
-            blending: THREE.AdditiveBlending,
+            ...addByOpacity,
             depthWrite: false,
             rotation: baseRot,
           });
@@ -3057,7 +3285,7 @@ export function createSystem3DView(container, systemData, options = {}) {
           color: isSol ? 0xffe2a0 : palette.corona,
           transparent: true,
           opacity: isSol ? 0.24 : 0.14,
-          blending: THREE.AdditiveBlending,
+          ...addByOpacity,
           depthWrite: false,
         });
         materials.add(fwMat);
@@ -3065,6 +3293,14 @@ export function createSystem3DView(container, systemData, options = {}) {
         fwSprite.scale.set(r * 9.0, r * 2.1, 1);
         tiltGroup.add(fwSprite);
       }
+    }
+
+    if (b.planetClass === 'pc_city') {
+      const traffic = createCityTraffic(r);
+      tiltGroup.add(traffic);
+      geometries.add(traffic.geometry);
+      materials.add(traffic.material);
+      starShaders.push(traffic.material);
     }
 
     // Двухслойные облака WP's New Worlds (тень 1.018× + облака 1.036×)
@@ -3156,6 +3392,157 @@ export function createSystem3DView(container, systemData, options = {}) {
     labelItems.push({ body: phenomMarker, group: state.group, state, el, lastX: -9999, lastY: -9999 });
   }
 
+  async function fetchStructureAsset(path) {
+    const url = new URL(assetBase + path, document.baseURI);
+    if (version) url.searchParams.set('v', version);
+    const resp = await fetch(url, { cache: 'no-cache', signal: structureAbort.signal });
+    if (!resp.ok) throw new Error(`${path}: HTTP ${resp.status}`);
+    return resp;
+  }
+
+  function createStructureMaterial(cfg, id) {
+    const maps = [
+      ['diffuse', 'uDiffuseLoaded', true, 1],
+      ['normal', 'uNormalLoaded', false, 2],
+      ['specular', 'uSpecLoaded', false, 3],
+    ].filter(([key]) => cfg[key]);
+    const opts = { ...cfg, structure: true, normalHasEmissive: cfg.normalHasEmissive === true,
+      envMap: envMapTex, lighting: lightingCfg, fallbackTex, lightPosition };
+    if (id === 'pc_broken') {
+      opts.emissiveColor = '#ff6530';
+      opts.emissiveBoost = 0.9;
+    } else if (id === 'pc_habitat') {
+      opts.emissiveBoost = 1.15;
+    } else if (id === 'macro_test_site_ruined') {
+      opts.emissiveColor = '#51dcea';
+      opts.emissiveFloor = 0.41;
+      opts.emissiveBoost = 1.6;
+    } else if (cfg.shader === 'AlphaBlendNoDepth') {
+      // The clear glass atlas is almost opaque by itself.
+      opts.opacityScale = 0.32;
+    }
+    for (const [key, , srgb, priority] of maps) {
+      opts[key] = loadCachedTexture(cfg[key], srgb, false, null, priority);
+    }
+    const material = createShipMaterial(opts);
+    for (const [key, uniform] of maps) {
+      const tex = opts[key];
+      const ready = () => { material.uniforms[uniform].value = 1; };
+      if (tex.userData.loaded) ready();
+      else tex.userData.listeners.push(ready);
+    }
+    materials.add(material);
+    return material;
+  }
+
+  async function loadStructureParts(model) {
+    const parts = model.parts ?? [model];
+    const buffers = await Promise.all(parts.map(async part => (await fetchStructureAsset(part.bin)).arrayBuffer()));
+    if (disposed) return [];
+    return parts.flatMap((part, i) => part.submeshes.map(sub => {
+      const geometry = createModelGeometry(buffers[i], sub);
+      geometries.add(geometry);
+      return { geometry, material: createStructureMaterial(sub.material, model.id), instances: part.instances };
+    }));
+  }
+
+  function addStructure({ id, state }, parts) {
+    const { body, baseRadius: r, visual } = state;
+    const root = new THREE.Group();
+    const model = new THREE.Group();
+    root.add(model);
+    const orbitYaw = Math.atan2(body.x - orbitCenter.x, body.y - orbitCenter.z);
+    if (id === 'pc_broken') {
+      // Recenter on the intact globe and use its diameter, not the debris bounds.
+      root.scale.setScalar(2 * r / 0.849);
+      model.position.set(-0.076, 0, -0.068);
+      root.rotation.y = orbitYaw + 1.22 - visual.rotation.y;
+      animated.push({ mesh: root, speed: 0.032 });
+    } else if (id === 'pc_habitat') {
+      root.scale.setScalar(3.35 * r);
+      model.rotation.x = -Math.PI / 2;
+    } else if (id === 'yggdrasil_orchid_3') {
+      root.scale.setScalar(4.0 * r);
+      root.rotation.set(-0.37, orbitYaw - 1.99, 0, 'YXZ');
+    } else if (id === 'macro_test_site_ruined') {
+      root.position.y = 2.15 * r;
+      root.scale.setScalar(1.65 * r);
+      root.rotation.y = -0.35;
+    }
+    const transform = new THREE.Object3D();
+    for (const { geometry, material, instances } of parts) {
+      const mesh = instances
+        ? new THREE.InstancedMesh(geometry, material, instances.length)
+        : new THREE.Mesh(geometry, material);
+      if (instances) {
+        for (const [i, { pos, rotDeg, scale }] of instances.entries()) {
+          transform.position.fromArray(pos);
+          transform.rotation.set(...rotDeg.map(THREE.MathUtils.degToRad), 'XYZ');
+          transform.scale.setScalar(scale);
+          transform.updateMatrix();
+          mesh.setMatrixAt(i, transform.matrix);
+        }
+        mesh.instanceMatrix.needsUpdate = true;
+        structureInstances.push(mesh);
+      }
+      mesh.userData.body = body;
+      model.add(mesh);
+      pickables.push(mesh);
+    }
+    visual.add(root);
+    structureRoots.push(root);
+  }
+
+  function addStructureFallback({ id, state }) {
+    // Overlay structures still have a selectable host planet.
+    if (id !== 'pc_broken' && id !== 'pc_habitat') return;
+    const { body, baseRadius, visual } = state;
+    const fallback = makeStructureFallback(medSphere, fallbackBodyColor(body));
+    fallback.scale.setScalar(baseRadius);
+    fallback.userData.body = body;
+    materials.add(fallback.material);
+    pickables.push(fallback);
+    visual.add(fallback);
+    structureRoots.push(fallback);
+  }
+
+  async function loadStructures() {
+    const indexPath = 'data/structures.json';
+    pendingStructures++;
+    try {
+      const { structures } = await (await fetchStructureAsset(indexPath)).json();
+      if (disposed) return;
+      const models = new Map();
+      await Promise.all(structureJobs.map(async job => {
+        const { id } = job;
+        if (!models.has(id)) {
+          models.set(id, structures[id] ? loadStructureParts(structures[id]) : Promise.reject(new Error(id)));
+        }
+        try {
+          const parts = await models.get(id);
+          if (!disposed) {
+            addStructure(job, parts);
+            prioritize();
+          }
+        } catch (error) {
+          if (!disposed) {
+            failedStructures.add(error.message);
+            addStructureFallback(job);
+          }
+        }
+      }));
+    } catch {
+      if (!disposed) {
+        failedStructures.add(indexPath);
+        for (const job of structureJobs) addStructureFallback(job);
+      }
+    } finally {
+      pendingStructures--;
+    }
+  }
+
+  if (structureJobs.length) loadStructures();
+
   // Модели кораблей и гигаструктур из sys3d/data/ships.json
   const shipsList = Array.isArray(options.ships) ? options.ships : [];
 
@@ -3187,19 +3574,7 @@ export function createSystem3DView(container, systemData, options = {}) {
     shipRoots.push(group);
 
     for (const sub of ship.submeshes || []) {
-      const geo = new THREE.BufferGeometry();
-      const posArr = new Float32Array(buf, sub.posOffset, sub.vertexCount * 3);
-      const normArr = new Float32Array(buf, sub.normOffset, sub.vertexCount * 3);
-      const tangArr = new Float32Array(buf, sub.tangOffset, sub.vertexCount * 4);
-      const uvArr = new Float32Array(buf, sub.uvOffset, sub.vertexCount * 2);
-      const idxArr = sub.indexType === 'u16'
-        ? new Uint16Array(buf, sub.idxOffset, sub.indexCount)
-        : new Uint32Array(buf, sub.idxOffset, sub.indexCount);
-      geo.setAttribute('position', new THREE.BufferAttribute(posArr, 3));
-      geo.setAttribute('normal', new THREE.BufferAttribute(normArr, 3));
-      geo.setAttribute('tangent', new THREE.BufferAttribute(tangArr, 4));
-      geo.setAttribute('uv', new THREE.BufferAttribute(uvArr, 2));
-      geo.setIndex(new THREE.BufferAttribute(idxArr, 1));
+      const geo = createModelGeometry(buf, sub);
       geometries.add(geo);
 
       let sm = null;
@@ -3870,9 +4245,9 @@ export function createSystem3DView(container, systemData, options = {}) {
       textures: renderer.info.memory.textures,
       calls: renderer.info.render.calls,
       triangles: renderer.info.render.triangles,
-      pendingLoads: pendingLoads + pendingShips,
+      pendingLoads: pendingLoads + pendingShips + pendingStructures,
       activeLoads: active.size,
-      failedLoads: [...failed.keys(), ...failedShips],
+      failedLoads: [...failed.keys(), ...failedShips, ...failedStructures],
       retries,
       missingDiffuse: pickables.filter(m =>
         m.material?.uniforms?.uDiffuseLoaded &&
@@ -3939,6 +4314,7 @@ export function createSystem3DView(container, systemData, options = {}) {
     if (disposed) return null;
     disposed = true;
     shipAbort.abort();
+    structureAbort.abort();
     window.removeEventListener('online', onOnline);
     for (const cancel of active) cancel();
     queue.length = 0;
@@ -3970,6 +4346,14 @@ export function createSystem3DView(container, systemData, options = {}) {
 
     if (bloom) bloom.dispose();
     for (const ib of instancedBelts) ib.dispose();
+    for (const mesh of structureInstances) mesh.dispose();
+    structureInstances.length = 0;
+    for (const root of structureRoots) {
+      root.removeFromParent();
+      root.clear();
+    }
+    structureRoots.length = 0;
+    pickables.length = 0;
     for (const g of geometries) g.dispose();
     for (const m of materials) m.dispose();
     for (const t of textures) t.dispose();

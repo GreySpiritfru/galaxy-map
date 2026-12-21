@@ -1,0 +1,678 @@
+{
+  "structures": {
+    "pc_broken": {
+      "id": "pc_broken",
+      "source": "GAME:gfx/models/planets/barren_planet_01_destroyed.mesh",
+      "normSize": [
+        1.0,
+        0.848995983,
+        0.98400203
+      ],
+      "triangles": 5925,
+      "uniqueTriangles": 5925,
+      "bin": "assets/structures/pc_broken.bin",
+      "submeshes": [
+        {
+          "name": "polySurface2Shape",
+          "vertexCount": 1206,
+          "indexCount": 5934,
+          "indexType": "u16",
+          "material": {
+            "shader": "PdxMeshPlanet",
+            "normalHasEmissive": false,
+            "alphaBlend": false,
+            "additive": false,
+            "doubleSided": false,
+            "emissiveOnly": false,
+            "diffuse": "assets/structures/tex/barren_01_diffuse__diffuse.webp",
+            "normal": "assets/structures/tex/barren_01_normal__normal.webp",
+            "specular": "assets/structures/tex/barren_01_specular__specular.webp"
+          },
+          "posOffset": 0,
+          "normOffset": 14472,
+          "tangOffset": 28944,
+          "uvOffset": 48240,
+          "idxOffset": 57888
+        },
+        {
+          "name": "polySurface2Shape",
+          "vertexCount": 1265,
+          "indexCount": 4995,
+          "indexType": "u16",
+          "material": {
+            "shader": "PdxMeshClouds",
+            "normalHasEmissive": false,
+            "alphaBlend": true,
+            "additive": false,
+            "doubleSided": false,
+            "emissiveOnly": false,
+            "diffuse": "assets/structures/tex/destroyed_planet_seam_diffuse__diffuse.webp",
+            "normal": "assets/structures/tex/destroyed_planet_seam_normal__normal.webp",
+            "specular": "assets/structures/tex/destroyed_planet_seam_specular__specular.webp"
+          },
+          "posOffset": 69756,
+          "normOffset": 84936,
+          "tangOffset": 100116,
+          "uvOffset": 120356,
+          "idxOffset": 130476
+        },
+        {
+          "name": "polySurface2Shape",
+          "vertexCount": 1105,
+          "indexCount": 5181,
+          "indexType": "u16",
+          "material": {
+            "shader": "PdxMeshTerra",
+            "normalHasEmissive": false,
+            "alphaBlend": false,
+            "additive": false,
+            "doubleSided": false,
+            "emissiveOnly": false,
+            "diffuse": "assets/structures/tex/destroyed_planet_parts_diffuse__diffuse.webp",
+            "normal": "assets/structures/tex/destroyed_planet_parts_normal__normal.webp",
+            "specular": "assets/structures/tex/destroyed_planet_parts_specular__specular.webp"
+          },
+          "posOffset": 140468,
+          "normOffset": 153728,
+          "tangOffset": 166988,
+          "uvOffset": 184668,
+          "idxOffset": 193508
+        },
+        {
+          "name": "polySurface2Shape",
+          "vertexCount": 350,
+          "indexCount": 1665,
+          "indexType": "u16",
+          "material": {
+            "shader": "PdxMeshTerra",
+            "normalHasEmissive": true,
+            "alphaBlend": false,
+            "additive": false,
+            "doubleSided": false,
+            "emissiveOnly": false,
+            "diffuse": "assets/structures/tex/destroyed_planet_inside_planet_diffuse__diffuse.webp",
+            "normal": "assets/structures/tex/destroyed_planet_inside_planet_normal__normal.webp",
+            "specular": "assets/structures/tex/destroyed_planet_inside_planet_specular__specular.webp"
+          },
+          "posOffset": 203872,
+          "normOffset": 208072,
+          "tangOffset": 212272,
+          "uvOffset": 217872,
+          "idxOffset": 220672
+        }
+      ]
+    },
+    "pc_habitat": {
+      "id": "pc_habitat",
+      "source": "GAME:gfx/models/ships/mammalian_01/mammalian_01_orbital_station.mesh",
+      "normSize": [
+        1.0,
+        0.550219686,
+        0.897910029
+      ],
+      "triangles": 21676,
+      "uniqueTriangles": 21676,
+      "bin": "assets/structures/pc_habitat.bin",
+      "submeshes": [
+        {
+          "name": "pasted__polySurfaceShape17",
+          "vertexCount": 30436,
+          "indexCount": 65028,
+          "indexType": "u16",
+          "material": {
+            "shader": "PdxMeshShip",
+            "normalHasEmissive": true,
+            "alphaBlend": false,
+            "additive": false,
+            "doubleSided": false,
+            "emissiveOnly": false,
+            "diffuse": "assets/structures/tex/mammalian_01_stations_diffuse__diffuse.webp",
+            "normal": "assets/structures/tex/mammalian_01_stations_normal__normal.webp",
+            "specular": "assets/structures/tex/mammalian_01_stations_specular__specular.webp"
+          },
+          "posOffset": 0,
+          "normOffset": 365232,
+          "tangOffset": 730464,
+          "uvOffset": 1217440,
+          "idxOffset": 1460928
+        }
+      ]
+    },
+    "yggdrasil_orchid_3": {
+      "id": "yggdrasil_orchid_3",
+      "source": "MOD:gfx/models/ships/megastructures/yggdrasil/yggdrasil_phase_03.mesh",
+      "normSize": [
+        1.0,
+        0.974731049,
+        0.599832021
+      ],
+      "triangles": 14435,
+      "uniqueTriangles": 14435,
+      "bin": "assets/structures/yggdrasil_orchid_3.bin",
+      "submeshes": [
+        {
+          "name": "glass_p3",
+          "vertexCount": 2937,
+          "indexCount": 2973,
+          "indexType": "u16",
+          "material": {
+            "shader": "AlphaBlendNoDepth",
+            "normalHasEmissive": false,
+            "alphaBlend": true,
+            "additive": false,
+            "doubleSided": true,
+            "emissiveOnly": false,
+            "diffuse": "assets/structures/tex/giga_glass_clear_diffuse__diffuse.webp",
+            "normal": "assets/structures/tex/giga_glass_clear_normal__normal.webp",
+            "specular": "assets/structures/tex/giga_glass_clear_specular__specular.webp"
+          },
+          "posOffset": 0,
+          "normOffset": 35244,
+          "tangOffset": 70488,
+          "uvOffset": 117480,
+          "idxOffset": 140976
+        },
+        {
+          "name": "lights_p3",
+          "vertexCount": 6408,
+          "indexCount": 9720,
+          "indexType": "u16",
+          "material": {
+            "shader": "PdxMeshShip",
+            "normalHasEmissive": true,
+            "alphaBlend": false,
+            "additive": false,
+            "doubleSided": false,
+            "emissiveOnly": true,
+            "emissiveBoost": 2.0,
+            "diffuse": "assets/structures/tex/yggdrasil_emission__diffuse.webp",
+            "normal": "assets/structures/tex/yggdrasil_emission_nrm__normal.webp",
+            "specular": "assets/structures/tex/yggdrasil_emission_spec__specular.webp"
+          },
+          "posOffset": 146924,
+          "normOffset": 223820,
+          "tangOffset": 300716,
+          "uvOffset": 403244,
+          "idxOffset": 454508
+        },
+        {
+          "name": "body_p3",
+          "vertexCount": 12726,
+          "indexCount": 30612,
+          "indexType": "u16",
+          "material": {
+            "shader": "PdxMeshShip",
+            "normalHasEmissive": true,
+            "alphaBlend": false,
+            "additive": false,
+            "doubleSided": false,
+            "emissiveOnly": false,
+            "diffuse": "assets/structures/tex/yggdrasil_diffuse__diffuse.webp",
+            "normal": "assets/structures/tex/yggdrasil_normal__normal.webp",
+            "specular": "assets/structures/tex/yggdrasil_specular__specular.webp"
+          },
+          "posOffset": 473948,
+          "normOffset": 626660,
+          "tangOffset": 779372,
+          "uvOffset": 982988,
+          "idxOffset": 1084796
+        }
+      ]
+    },
+    "macro_test_site_ruined": {
+      "id": "macro_test_site_ruined",
+      "source": "MOD:gfx/models/ships/megastructures/engineering_test_site/giga_eng_test_site.asset#eng_megabase_station_1_ruined",
+      "normSize": [
+        0.998937178,
+        1.0,
+        0.995436817
+      ],
+      "triangles": 95496,
+      "uniqueTriangles": 5530,
+      "parts": [
+        {
+          "bin": "assets/structures/macro_test_site_ruined_segment.bin",
+          "submeshes": [
+            {
+              "name": "pasted__polySurface45Shape",
+              "vertexCount": 1668,
+              "indexCount": 3645,
+              "indexType": "u16",
+              "material": {
+                "shader": "PdxMeshTerra",
+                "normalHasEmissive": false,
+                "alphaBlend": false,
+                "additive": false,
+                "doubleSided": false,
+                "emissiveOnly": false,
+                "diffuse": "assets/structures/tex/ringworld_damaged_tile_diffuse__diffuse.webp",
+                "normal": "assets/structures/tex/ringworld_damaged_tile_normal__normal.webp",
+                "specular": "assets/structures/tex/ringworld_damaged_tile_specular__specular.webp"
+              },
+              "posOffset": 0,
+              "normOffset": 20016,
+              "tangOffset": 40032,
+              "uvOffset": 66720,
+              "idxOffset": 80064
+            },
+            {
+              "name": "pasted__polySurface45Shape",
+              "vertexCount": 2610,
+              "indexCount": 6573,
+              "indexType": "u16",
+              "material": {
+                "shader": "PdxMeshTerra",
+                "normalHasEmissive": false,
+                "alphaBlend": false,
+                "additive": false,
+                "doubleSided": false,
+                "emissiveOnly": false,
+                "diffuse": "assets/structures/tex/ringworld_tech_damaged_diffuse__diffuse.webp",
+                "normal": "assets/structures/tex/ringworld_tech_damaged_normal__normal.webp",
+                "specular": "assets/structures/tex/ringworld_tech_damaged_spec__specular.webp"
+              },
+              "posOffset": 87356,
+              "normOffset": 118676,
+              "tangOffset": 149996,
+              "uvOffset": 191756,
+              "idxOffset": 212636
+            },
+            {
+              "name": "group2Shape",
+              "vertexCount": 776,
+              "indexCount": 1296,
+              "indexType": "u16",
+              "material": {
+                "shader": "PdxMeshTerra",
+                "normalHasEmissive": false,
+                "alphaBlend": false,
+                "additive": false,
+                "doubleSided": false,
+                "emissiveOnly": false,
+                "diffuse": "assets/structures/tex/ringworld_seam_damaged_diffuse__diffuse.webp",
+                "normal": "assets/structures/tex/ringworld_seam_damaged_normal__normal.webp",
+                "specular": "assets/structures/tex/ringworld_seam_damaged_specular__specular.webp"
+              },
+              "posOffset": 225784,
+              "normOffset": 235096,
+              "tangOffset": 244408,
+              "uvOffset": 256824,
+              "idxOffset": 263032
+            }
+          ],
+          "id": "macro_test_site_ruined_segment",
+          "instances": [
+            {
+              "pos": [
+                0.447330554,
+                -0.000358383,
+                -0.000174709
+              ],
+              "rotDeg": [
+                -93.0,
+                90.0,
+                0.0
+              ],
+              "scale": 0.04986
+            },
+            {
+              "pos": [
+                0.387388259,
+                0.223000368,
+                -0.011880445
+              ],
+              "rotDeg": [
+                -93.0,
+                60.0,
+                0.0
+              ],
+              "scale": 0.04986
+            },
+            {
+              "pos": [
+                0.223665277,
+                0.386498974,
+                -0.020449044
+              ],
+              "rotDeg": [
+                -93.0,
+                30.0,
+                0.0
+              ],
+              "scale": 0.04986
+            },
+            {
+              "pos": [
+                -0.0,
+                0.446359119,
+                -0.023586181
+              ],
+              "rotDeg": [
+                -93.0,
+                0.0,
+                0.0
+              ],
+              "scale": 0.04986
+            },
+            {
+              "pos": [
+                -0.223665277,
+                0.386498974,
+                -0.020449044
+              ],
+              "rotDeg": [
+                -93.0,
+                -30.0,
+                0.0
+              ],
+              "scale": 0.04986
+            },
+            {
+              "pos": [
+                -0.387388259,
+                0.223000368,
+                -0.011880445
+              ],
+              "rotDeg": [
+                -93.0,
+                -60.0,
+                0.0
+              ],
+              "scale": 0.04986
+            },
+            {
+              "pos": [
+                -0.447330554,
+                -0.000358383,
+                -0.000174709
+              ],
+              "rotDeg": [
+                -93.0,
+                -90.0,
+                0.0
+              ],
+              "scale": 0.04986
+            },
+            {
+              "pos": [
+                -0.387388259,
+                -0.223717134,
+                0.011531027
+              ],
+              "rotDeg": [
+                -93.0,
+                -120.0,
+                0.0
+              ],
+              "scale": 0.04986
+            },
+            {
+              "pos": [
+                -0.223665277,
+                -0.38721574,
+                0.020099626
+              ],
+              "rotDeg": [
+                -93.0,
+                -150.0,
+                0.0
+              ],
+              "scale": 0.04986
+            },
+            {
+              "pos": [
+                -0.0,
+                -0.447075886,
+                0.023236763
+              ],
+              "rotDeg": [
+                -93.0,
+                -180.0,
+                0.0
+              ],
+              "scale": 0.04986
+            },
+            {
+              "pos": [
+                0.223665277,
+                -0.38721574,
+                0.020099626
+              ],
+              "rotDeg": [
+                -93.0,
+                -210.0,
+                0.0
+              ],
+              "scale": 0.04986
+            },
+            {
+              "pos": [
+                0.387388259,
+                -0.223717134,
+                0.011531027
+              ],
+              "rotDeg": [
+                -93.0,
+                -240.0,
+                0.0
+              ],
+              "scale": 0.04986
+            },
+            {
+              "pos": [
+                0.447330554,
+                -0.000358383,
+                -0.000174709
+              ],
+              "rotDeg": [
+                5.0,
+                90.0,
+                0.0
+              ],
+              "scale": 0.04986
+            },
+            {
+              "pos": [
+                0.387388259,
+                -0.019852096,
+                0.222639454
+              ],
+              "rotDeg": [
+                5.0,
+                60.0,
+                0.0
+              ],
+              "scale": 0.04986
+            },
+            {
+              "pos": [
+                0.223665277,
+                -0.034121495,
+                0.385739421
+              ],
+              "rotDeg": [
+                5.0,
+                30.0,
+                0.0
+              ],
+              "scale": 0.04986
+            },
+            {
+              "pos": [
+                -0.0,
+                -0.03934581,
+                0.445453617
+              ],
+              "rotDeg": [
+                5.0,
+                0.0,
+                0.0
+              ],
+              "scale": 0.04986
+            },
+            {
+              "pos": [
+                -0.223665277,
+                -0.034121495,
+                0.385739421
+              ],
+              "rotDeg": [
+                5.0,
+                -30.0,
+                0.0
+              ],
+              "scale": 0.04986
+            },
+            {
+              "pos": [
+                -0.387388259,
+                -0.019852096,
+                0.222639454
+              ],
+              "rotDeg": [
+                5.0,
+                -60.0,
+                0.0
+              ],
+              "scale": 0.04986
+            },
+            {
+              "pos": [
+                -0.447330554,
+                -0.000358383,
+                -0.000174709
+              ],
+              "rotDeg": [
+                5.0,
+                -90.0,
+                0.0
+              ],
+              "scale": 0.04986
+            },
+            {
+              "pos": [
+                -0.387388259,
+                0.01913533,
+                -0.222988872
+              ],
+              "rotDeg": [
+                5.0,
+                -120.0,
+                0.0
+              ],
+              "scale": 0.04986
+            },
+            {
+              "pos": [
+                -0.223665277,
+                0.033404728,
+                -0.386088839
+              ],
+              "rotDeg": [
+                5.0,
+                -150.0,
+                0.0
+              ],
+              "scale": 0.04986
+            },
+            {
+              "pos": [
+                -0.0,
+                0.038629044,
+                -0.445803035
+              ],
+              "rotDeg": [
+                5.0,
+                -180.0,
+                0.0
+              ],
+              "scale": 0.04986
+            },
+            {
+              "pos": [
+                0.223665277,
+                0.033404728,
+                -0.386088839
+              ],
+              "rotDeg": [
+                5.0,
+                -210.0,
+                0.0
+              ],
+              "scale": 0.04986
+            },
+            {
+              "pos": [
+                0.387388259,
+                0.01913533,
+                -0.222988872
+              ],
+              "rotDeg": [
+                5.0,
+                -240.0,
+                0.0
+              ],
+              "scale": 0.04986
+            }
+          ]
+        },
+        {
+          "bin": "assets/structures/macro_test_site_ruined_node.bin",
+          "submeshes": [
+            {
+              "name": "MeshShape",
+              "vertexCount": 1181,
+              "indexCount": 5076,
+              "indexType": "u16",
+              "material": {
+                "shader": "PdxMeshShip",
+                "normalHasEmissive": true,
+                "alphaBlend": false,
+                "additive": false,
+                "doubleSided": false,
+                "emissiveOnly": false,
+                "diffuse": "assets/structures/tex/broken_fallen_empire_stations_diffuse__diffuse.webp",
+                "normal": "assets/structures/tex/broken_fallen_empire_stations_normal__normal.webp",
+                "specular": "assets/structures/tex/broken_fallen_empire_stations_specular__specular.webp"
+              },
+              "posOffset": 0,
+              "normOffset": 14172,
+              "tangOffset": 28344,
+              "uvOffset": 47240,
+              "idxOffset": 56688
+            }
+          ],
+          "id": "macro_test_site_ruined_node",
+          "instances": [
+            {
+              "pos": [
+                -0.0,
+                0.35750606,
+                -0.000174709
+              ],
+              "rotDeg": [
+                -4.0,
+                0.0,
+                0.0
+              ],
+              "scale": 1.2
+            },
+            {
+              "pos": [
+                -0.0,
+                -0.358222826,
+                -0.000174709
+              ],
+              "rotDeg": [
+                187.0,
+                0.0,
+                0.0
+              ],
+              "scale": 1.2
+            }
+          ]
+        }
+      ]
+    }
+  }
+}
