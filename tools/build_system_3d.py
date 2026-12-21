@@ -250,12 +250,28 @@ def convert_dds_webp(
     check_equirect: bool = True,
     rebuild: bool = False,
     data_map: bool = False,
+    premultiply_fade_edges: bool = False,
 ) -> str:
     dst.parent.mkdir(parents=True, exist_ok=True)
     if rebuild or not dst.exists() or (data_map and not is_lossless_webp(dst)):
-        im = Image.open(src).convert("RGBA" if rgba else "RGB")
+        im = Image.open(src).convert("RGBA" if (rgba or premultiply_fade_edges) else "RGB")
         if check_equirect and abs((im.width / max(1, im.height)) - 2.0) > 0.1:
             print(f"[WARN] Не-equirectangular текстура {src.name}: {im.size}")
+        if premultiply_fade_edges:
+            arr = np.asarray(im, dtype=np.float32)
+            alpha = arr[:, :, 3:4] / 255.0
+            rgb = arr[:, :, :3] * alpha
+            h, w = rgb.shape[:2]
+            fx = np.minimum(np.linspace(0.0, 1.0, w, dtype=np.float32),
+                            np.linspace(1.0, 0.0, w, dtype=np.float32))
+            fy = np.minimum(np.linspace(0.0, 1.0, h, dtype=np.float32),
+                            np.linspace(1.0, 0.0, h, dtype=np.float32))
+            def smooth01(t):
+                u = np.clip(t / 0.14, 0.0, 1.0)
+                return u * u * (3.0 - 2.0 * u)
+            mask = (smooth01(fy)[:, None] * smooth01(fx)[None, :])[:, :, None]
+            rgb = np.clip(np.round(rgb * mask), 0, 255).astype(np.uint8)
+            im = Image.fromarray(rgb, mode="RGB")
         if im.width > max_w or im.height > max_h:
             if data_map:
                 # A stores gloss, not opacity. Premultiplication would bleed
@@ -264,6 +280,8 @@ def convert_dds_webp(
                                           for band in im.split()])
             else:
                 im = im.resize((max_w, max_h), Image.Resampling.LANCZOS)
+        elif premultiply_fade_edges and (im.width < max_w or im.height < max_h):
+            im = im.resize((max_w, max_h), Image.Resampling.LANCZOS)
         im.save(dst, "WEBP", quality=quality, method=4, lossless=data_map, exact=data_map)
     return str(dst.relative_to(ROOT / "sys3d")).replace("\\", "/")
 
@@ -627,12 +645,13 @@ class SystemAssets:
     def asset(self, path):
         return find_asset(self.mod, self.game, path) if path else None
 
-    def texture(self, path, folder, w, h, rgba=False, name=None):
+    def texture(self, path, folder, w, h, rgba=False, name=None, premultiply_fade_edges=False):
         src = self.asset(path)
         if not src:
             return None
         return convert_dds_webp(src, self.dest / folder / f"{name or src.stem.lower()}.webp",
-                                w, h, rgba=rgba, quality=88, check_equirect=False, rebuild=self.rebuild)
+                                w, h, rgba=rgba, quality=88, check_equirect=False,
+                                rebuild=self.rebuild, premultiply_fade_edges=premultiply_fade_edges)
 
     def cube(self, path, folder, size, name=None):
         src = self.asset(path)
@@ -733,7 +752,8 @@ class SystemAssets:
             kind = "blackHole"
             smoke = layers.get("dust_smoke", "")
             material["coronaColor"] = self.particle_rgb(section(smoke, "color")) if smoke else rgb["color"]
-            material["diskTexture"] = self.texture(field(section(smoke, "texture"), "file"), "star", 256, 256)
+            material["diskTexture"] = self.texture(field(section(smoke, "texture"), "file"), "star", 256, 256,
+                                                   premultiply_fade_edges=True)
         elif world_key in ("t_star", "y_star", "l_star"):
             kind = "brownDwarf"
         else:

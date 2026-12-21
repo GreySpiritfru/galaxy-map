@@ -1,7 +1,7 @@
 import * as THREE from '../js/vendor/three/three.module.min.js?v=1';
 import { OrbitControls } from '../js/vendor/three/OrbitControls.js?v=1';
-import { createMarkers, phenomMarker } from './markers.js?v=39';
-import { makeStructureFallback } from './structures.js?v=39';
+import { createMarkers, phenomMarker } from './markers.js?v=40';
+import { makeStructureFallback } from './structures.js?v=40';
 
 const SYSTEM_FOV = 30;
 const ORBIT_SEGMENTS = 128;
@@ -282,6 +282,24 @@ function createPlanetMaterial(opts) {
         vec3 L = normalize(uStarPos - vWorldPos);
         vec3 V = normalize(cameraPosition - vWorldPos);
 
+        float specR = 1.0;
+        float specRemap = 0.035;
+        float metal = 0.0;
+        float gloss = 0.25;
+        if (uHasSpec > 0.5 && uSpecLoaded > 0.5) {
+          vec4 s = texture2D(uSpec, vUv);
+          specR = s.r;
+          specRemap = s.g * s.g * 0.4;
+          metal = (1.0 - (1.0 - s.b) * (1.0 - s.b)) * 0.30;
+          gloss = s.a;
+        }
+        #ifdef WATER_SURFACE
+          float waterMask = 1.0 - smoothstep(0.02, 0.35, specR);
+          float landMask = 1.0 - waterMask;
+          float waterGloss = max(gloss, 0.62);
+          float landGloss = min(gloss, 0.14);
+        #endif
+
         vec3 texCol = uFallbackColor;
         vec3 N = geomN;
         float emissiveMask = 0.0;
@@ -340,25 +358,11 @@ function createPlanetMaterial(opts) {
             }
           }
         }
+        #ifdef WATER_SURFACE
+          N = normalize(mix(N, geomN, waterMask * 0.92));
+        #endif
         vec3 albedo = mix(uFallbackColor, texCol * uAlbedoGain, clamp(uDiffuseLoaded, 0.0, 1.0));
 
-        float specR = 1.0;
-        float specRemap = 0.035;
-        float metal = 0.0;
-        float gloss = 0.25;
-        if (uHasSpec > 0.5 && uSpecLoaded > 0.5) {
-          vec4 s = texture2D(uSpec, vUv);
-          specR = s.r;
-          specRemap = s.g * s.g * 0.4;
-          metal = (1.0 - (1.0 - s.b) * (1.0 - s.b)) * 0.30;
-          gloss = s.a;
-        }
-        #ifdef WATER_SURFACE
-          float waterMask = 1.0 - smoothstep(0.01, 0.14, specR);
-          float landMask = smoothstep(0.88, 0.99, specR);
-          float waterGloss = max(gloss, 0.52);
-          float landGloss = min(gloss, 0.16);
-        #endif
         #ifdef LEGACY_WATER_SHORE
           // R is near zero over water, one over land. Interpolating gloss
           // before exp2 widens the water highlight on mixed shoreline texels.
@@ -373,7 +377,14 @@ function createPlanetMaterial(opts) {
 
         // Прямой свет звезды (ImprovedBlinnPhong)
         float NdotL = max(dot(N, L), 0.0);
-        vec3 H = normalize(L + V);
+        vec3 hRaw = L + V;
+        float hLen = length(hRaw);
+        #ifdef LEGACY_REFLECTION
+          vec3 H = hRaw / (hLen > 0.0 ? hLen : 1.0);
+        #else
+          vec3 H = hRaw / max(hLen, 0.0001);
+          float hValid = smoothstep(0.001, 0.02, hLen);
+        #endif
         float NdotH = max(dot(N, H), 0.0);
         float VdotH = max(dot(V, H), 0.0);
         vec3 f0 = mix(vec3(specRemap), albedo, metal);
@@ -408,12 +419,10 @@ function createPlanetMaterial(opts) {
         #ifdef WATER_SURFACE
           float waterPower = exp2(11.0 * waterGloss);
           float landPower = exp2(11.0 * landGloss);
-          vec3 waterSpec = F * pow(NdotH, waterPower) * min((waterPower + 2.0) / 8.0, 5.0) * NdotL * sunLight;
+          vec3 waterSpec = F * pow(NdotH, waterPower) * min((waterPower + 2.0) / 8.0, 3.2) * NdotL * sunLight;
+          waterSpec = waterSpec / (1.0 + waterSpec * 1.35);
           vec3 landSpec = F * pow(NdotH, landPower) * min((landPower + 2.0) / 8.0, 5.0) * NdotL * sunLight;
           landSpec *= 1.0 - smoothstep(0.0, max(landGloss, 0.00001), 0.05);
-          if (uNightOceanGlint > 0.5 && uSpecLoaded > 0.5) {
-            waterSpec += sunLight * pow(NdotH, 95.0) * smoothstep(0.35, 0.85, waterGloss) * NdotL * 2.4;
-          }
           vec3 directSpec = waterSpec * waterMask + landSpec * landMask;
         #else
           vec3 directSpec = F * pow(NdotH, nonLinGloss) * normFactor * NdotL * sunLight;
@@ -425,7 +434,7 @@ function createPlanetMaterial(opts) {
         if (uHazeReflection > 0.0 && uSpecLoaded > 0.5) {
           float mask = smoothstep(0.055, 0.18, specRemap);
           #ifdef WATER_SURFACE
-            mask *= waterMask;
+            mask *= waterMask * 0.55;
           #endif
           directSpec += sunLight * NdotL * mask * pow(NdotH, 5.0) * uHazeReflection;
         }
@@ -445,15 +454,26 @@ function createPlanetMaterial(opts) {
         #ifdef LEGACY_WATER_SHORE
           directSpec *= shoreResponse;
         #endif
+        #ifndef LEGACY_REFLECTION
+          directSpec *= hValid;
+        #endif
         #ifdef NO_SPECULAR
           directSpec = vec3(0.0);
         #endif
-        vec3 backDiff = uBackLightColor * backLit * 0.115;
-        #ifdef CITY_SURFACE
-          // Keep the unlit blocks readable beside the emissive transport lines.
-          backDiff *= 1.65;
+        #ifdef LEGACY_REFLECTION
+          vec3 backDiff = uBackLightColor * backLit * 0.115;
+          #ifdef CITY_SURFACE
+            backDiff *= 1.65;
+          #endif
+          vec3 ambDiff = uAmbientColor * 0.095;
+        #else
+          vec3 backDiff = uBackLightColor * backLit * 0.24;
+          #ifdef CITY_SURFACE
+            backDiff *= 1.35;
+          #endif
+          vec3 ambBase = max(uAmbientColor, vec3(0.055, 0.070, 0.095));
+          vec3 ambDiff = ambBase * 0.16;
         #endif
-        vec3 ambDiff = uAmbientColor * 0.095;
 
         float darkness = 1.0 - min(1.0, length(directDiff + directSpec));
         vec3 color = (directDiff + backDiff + ambDiff) * albedo;
@@ -493,7 +513,7 @@ function createPlanetMaterial(opts) {
           #endif
           float reflection = uCubemapIntensity;
           #ifdef NIGHT_EMISSION
-            reflection *= 0.5 * (1.0 - darkness);
+            reflection *= mix(0.18, 0.52, 1.0 - darkness);
           #endif
           #endif
           #ifdef LEGACY_WATER_SHORE
@@ -726,8 +746,12 @@ function createShipMaterial(opts) {
           vec3 color = (paint + vec3(.012,.017,.024))*light;
           float rim = pow(max(1.0 - facing, 0.0), 3.0);
           color += vec3(.08,.14,.21)*rim*(.38+.62*sky);
-          float glint = max(dot(N, normalize(L+V)), 0.);
-          color += vec3(.22,.21,.18)*smoothstep(.93,.975,glint)*max(sun,0.);
+          vec3 hRaw = L + V;
+          float hLen = length(hRaw);
+          vec3 H = hRaw / max(hLen, 0.0001);
+          float hValid = smoothstep(0.001, 0.02, hLen);
+          float glint = smoothstep(.93,.975,max(dot(N,H),0.)) * hValid;
+          color += vec3(.22,.21,.18)*glint*max(sun,0.);
           vec3 accent = uSpore ? texCol*.58 : mix(uEmissiveColor,texCol,.32)*uEmissiveBoost*.84;
           color += accent*emissiveMask;
           gl_FragColor = vec4(color,1.);
@@ -750,7 +774,10 @@ function createShipMaterial(opts) {
         if (uMatteRock && dot(geomN, L) <= 0.0) NdotL = 0.0;
         float wrapL = clamp((dot(N, L) + 0.18) / 1.18, 0.0, 1.0);
 
-        vec3 H = normalize(L + V);
+        vec3 hRaw = L + V;
+        float hLen = length(hRaw);
+        vec3 H = hRaw / max(hLen, 0.0001);
+        float hValid = smoothstep(0.001, 0.02, hLen);
         float NdotH = max(dot(N, H), 0.0);
         float VdotH = max(dot(V, H), 0.0);
         vec3 f0 = mix(vec3(specRemap), albedo, metal);
@@ -760,7 +787,7 @@ function createShipMaterial(opts) {
         vec3 sunLight = uStarColor * uStarIntensity * 0.86;
         vec3 directDiff = (1.0 - metal * 0.72) * (uMatteRock ? NdotL : wrapL) * sunLight;
         float specPow = pow(NdotH, nonLinGloss);
-        vec3 directSpec = F * specPow * normFactor * (uMatteRock ? NdotL : max(NdotL, 0.12)) * sunLight;
+        vec3 directSpec = F * specPow * normFactor * (uMatteRock ? NdotL : max(NdotL, 0.12)) * sunLight * hValid;
         if (uMatteRock) {
           directSpec *= 1.0 - smoothstep(0.0, max(gloss, 0.00001), 0.05);
         }
@@ -957,9 +984,13 @@ function createCloudMaterial(cloudTex, cloudNormTex, clouds, lighting, eclipse) 
         float day = smoothstep(-0.09, 0.12, mu) * sunlightAt(vWorldPos);
         float diffuse = max(dot(N, L), 0.0);
         vec3 sun = uStarColor * uStarIntensity * 0.72 * day;
-        vec3 fill = uBackLightColor * max(-mu, 0.0) * 0.115 + uAmbientColor * 0.095;
+        vec3 fill = uBackLightColor * max(-mu, 0.0) * 0.22 + max(uAmbientColor, vec3(0.055, 0.070, 0.095)) * 0.14;
         vec3 base = mix(tex.rgb, vec3(1.0), uWhiteMix) * uTint;
-        float spec = pow(max(dot(N, normalize(L + V)), 0.0), 32.0) * diffuse;
+        vec3 hRaw = L + V;
+        float hLen = length(hRaw);
+        vec3 H = hRaw / max(hLen, 0.0001);
+        float hValid = smoothstep(0.001, 0.02, hLen);
+        float spec = pow(max(dot(N, H), 0.0), 32.0) * diffuse * hValid;
         // Let emissive terrain and city lights show through unlit clouds.
         gl_FragColor = vec4(base * (sun * diffuse + fill) + sun * spec * 0.18,
                             alpha * mix(0.08, 1.0, day));
@@ -970,10 +1001,10 @@ function createCloudMaterial(cloudTex, cloudNormTex, clouds, lighting, eclipse) 
   });
 }
 
-function createAtmosphereMaterial(atm, lighting, eclipse, molten) {
+function createAtmosphereMaterial(atm, lighting, eclipse, molten, preserveAbyss) {
   const lt = lighting || {};
   return new THREE.ShaderMaterial({
-    defines: eclipse.defines,
+    defines: { ...eclipse.defines, ...(preserveAbyss ? { LEGACY_REFLECTION: 1 } : {}) },
     uniforms: {
       ...eclipse.uniforms,
       uColor: { value: new THREE.Color(atm.color || '#f2ddb2') },
@@ -1009,8 +1040,18 @@ function createAtmosphereMaterial(atm, lighting, eclipse, molten) {
         vec3 L = normalize(uStarPos - vWorldPos);
         float ndotv = clamp(dot(N, -V), 0.0, 1.0);
         float NdotL = max(dot(N, L), 0.0);
-        vec3 H = normalize(L + V);
+        vec3 hRaw = L + V;
+        float hLen = length(hRaw);
+        #ifdef LEGACY_REFLECTION
+          vec3 H = hRaw / (hLen > 0.0 ? hLen : 1.0);
+        #else
+          vec3 H = hRaw / max(hLen, 0.0001);
+          float hValid = smoothstep(0.001, 0.02, hLen);
+        #endif
         float spec = pow(max(dot(N, H), 0.0), 256.0) * 0.5 * NdotL;
+        #ifndef LEGACY_REFLECTION
+          spec *= hValid;
+        #endif
         float backLit = max(dot(N, -L), 0.0);
 
         vec3 light = vec3(0.18) + (uStarColor * (NdotL * 1.65 + spec) * sunlightAt(vWorldPos) + uBackLightColor * backLit * 0.30) * 1.45;
@@ -1781,7 +1822,7 @@ function createStarFlaresMaterial(lavaNoiseTex, colorHex = '#ffaa38') {
 }
 
 function createCityTraffic(r, trafficTex, lightPosition) {
-  const count = 56;
+  const count = 12;
   const starts = new Float32Array(count * 3);
   const tangents = new Float32Array(count * 3);
   const flightData = new Float32Array(count * 3);
@@ -1794,13 +1835,13 @@ function createCityTraffic(r, trafficTex, lightPosition) {
   const acrossPole = new THREE.Vector3(1, 0, 0);
   for (let i = 0; i < count; i++) {
     axis.setFromSphericalCoords(1, Math.acos(2 * rand() - 1), TAU * rand());
-    const altitude = 1.014 + 0.010 * rand();
+    const altitude = 1.032 + 0.008 * rand();
     const reference = Math.abs(axis.y) > 0.99 ? acrossPole : up;
     start.crossVectors(reference, axis).normalize().applyAxisAngle(axis, TAU * rand()).multiplyScalar(altitude);
     tangent.crossVectors(axis, start);
     start.toArray(starts, i * 3);
     tangent.toArray(tangents, i * 3);
-    const revolutions = Math.round((7 + Math.floor(12 * rand())) / 3.5);
+    const revolutions = 1.0 + Math.floor(2.0 * rand());
     flightData.set([revolutions, rand(), i % 4], i * 3);
   }
   const quad = new THREE.PlaneGeometry(1, 1);
@@ -1812,7 +1853,7 @@ function createCityTraffic(r, trafficTex, lightPosition) {
   geo.setAttribute('aTangent', new THREE.InstancedBufferAttribute(tangents, 3));
   geo.setAttribute('aFlight', new THREE.InstancedBufferAttribute(flightData, 3));
   geo.instanceCount = count;
-  geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1.026);
+  geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1.12);
   const mat = new THREE.ShaderMaterial({
     ...blendByOpacity,
     transparent: true,
@@ -1835,22 +1876,21 @@ function createCityTraffic(r, trafficTex, lightPosition) {
       varying vec2 vUv, vTile;
       varying float vFade, vSun;
       void main() {
-        float cycle = uTime / 628.3185;
+        float cycle = uTime / 333.0;
         float angle = 6.2831853 * cycle * aFlight.x;
         float s = sin(angle), c = cos(angle);
         vec3 center = aStart * c + aTangent * s;
         vec3 forward = normalize(aTangent * c - aStart * s);
         vec3 right = normalize(cross(forward, center));
-        float size = mix(0.82, 1.14, aFlight.y);
-        vec3 local = center + size * (right * (0.032 * position.x)
-                                   + forward * (0.05 * (position.y - 0.16)));
+        float size = mix(0.095, 0.125, aFlight.y);
+        vec3 local = center + (right * position.x + forward * position.y) * size;
         vec4 p = modelViewMatrix * vec4(local, 1.0);
         vec3 worldCenter = (modelMatrix * vec4(center, 1.0)).xyz;
         vec3 worldNormal = normalize(mat3(modelMatrix) * center);
         vSun = max(dot(worldNormal, normalize(uStarPos - worldCenter)), 0.0);
         float depth = max(0.001, -(modelViewMatrix * vec4(center, 1.0)).z);
         float projectedRadius = projectionMatrix[1][1] * length(modelMatrix[0].xyz) / depth;
-        vFade = smoothstep(0.06, 0.24, projectedRadius);
+        vFade = smoothstep(0.05, 0.20, projectedRadius);
         vUv = uv;
         vTile = vec2(mod(aFlight.z, 2.0), floor(aFlight.z * 0.5));
         gl_Position = projectionMatrix * p;
@@ -1864,17 +1904,18 @@ function createCityTraffic(r, trafficTex, lightPosition) {
       varying float vFade, vSun;
       void main() {
         if (!uTrafficLoaded) discard;
-        vec2 shipUv = vec2(vUv.x, (vUv.y - 0.24) / 0.76);
+        vec2 shipUv = vUv;
         vec2 inset = 1.0 / vec2(textureSize(uTraffic, 0));
-        vec2 atlasUv = 0.5 * vTile + mix(inset, vec2(0.5) - inset, clamp(shipUv, 0.0, 1.0));
+        vec2 atlasUv = 0.5 * vTile + mix(inset, vec2(0.5) - inset, shipUv);
         vec4 ships = texture2D(uTraffic, atlasUv);
-        float hull = ships.a * smoothstep(0.0, 0.035, shipUv.y);
-        float metal = dot(ships.rgb, vec3(0.2126, 0.7152, 0.0722));
-        vec3 hullColor = vec3(0.012, 0.015, 0.018) + ships.rgb * (0.30 + 0.38 * vSun);
-        hullColor += uLightColor * (0.015 + 0.09 * metal) * (0.65 + 0.35 * vSun);
-        float across = vUv.x - 0.5;
-        float wake = exp(-56.0 * across * across) * smoothstep(0.02, 0.25, vUv.y)
-                   * (1.0 - smoothstep(0.27, 0.54, vUv.y)) * 0.30 * (1.0 - hull);
+        float hull = ships.a;
+        vec3 shipTex = pow(max(ships.rgb, vec3(0.001)), vec3(0.55));
+        float metal = dot(shipTex, vec3(0.2126, 0.7152, 0.0722));
+        vec3 hullColor = vec3(0.06, 0.068, 0.08) + shipTex * (0.48 + 0.72 * vSun);
+        hullColor += uLightColor * (0.04 + 0.14 * metal) * (0.55 + 0.45 * vSun);
+        vec2 p = vec2((vUv.x - 0.5) * 2.4, (vUv.y - 0.42) * 2.0);
+        float glowMask = 1.0 - smoothstep(0.15, 1.0, length(p));
+        float wake = glowMask * glowMask * 0.045 * (1.0 - hull);
         float opacity = hull + wake;
         vec3 color = (hullColor * hull + uWakeColor * wake) / max(opacity, 0.0001);
         gl_FragColor = vec4(color, opacity * vFade);
@@ -2062,12 +2103,15 @@ function createAsteroidBeltMesh(radius, width, count, isOuterIce, rockTex, dustT
         vec3 color = uBaseColor * light * rock;
         #ifdef ICE_BELT
           vec3 V = normalize(cameraPosition - vWorldPos);
-          vec3 halfway = L + V;
-          vec3 H = halfway / max(length(halfway), 0.00001);
+          vec3 hRaw = L + V;
+          float hLen = length(hRaw);
+          vec3 H = hRaw / max(hLen, 0.0001);
+          float hValid = smoothstep(0.001, 0.02, hLen);
           float NdotV = clamp(dot(N, V), 0.0, 1.0);
-          vec3 scatter = pow(clamp(dot(-L, V), 0.0, 1.0), 3.0) * 0.18 * (0.3 + 0.7 * rock);
+          float iceRim = pow(max(1.0 - NdotV, 0.0), 2.8);
+          vec3 scatter = pow(clamp(dot(-L, V), 0.0, 1.0), 3.0) * iceRim * 0.24 * (0.3 + 0.7 * rock);
           float rim = pow(max(1.0 - NdotV, 0.0), 3.5) * 0.16 * (0.35 + 0.65 * ndotl);
-          float spec = pow(max(dot(N, H), 0.0), 32.0) * 0.30 * ndotl;
+          float spec = pow(max(dot(N, H), 0.0), 32.0) * 0.30 * ndotl * hValid;
           color += uBaseColor * (scatter + rim) + uStarColor * spec;
         #endif
         gl_FragColor = vec4(color, 1.0);
@@ -3128,6 +3172,7 @@ export function createSystem3DView(container, systemData, options = {}) {
   }
   const animated = [];
   const starShaders = [];
+  const trafficShaders = [];
   const flareSprites = [];
   const fadeItems = [];
   const instancedBelts = [];
@@ -3404,7 +3449,7 @@ export function createSystem3DView(container, systemData, options = {}) {
       tiltGroup.add(traffic);
       geometries.add(traffic.geometry);
       materials.add(traffic.material);
-      starShaders.push(traffic.material);
+      trafficShaders.push(traffic.material);
     }
 
     // Двухслойные облака WP's New Worlds (тень 1.018× + облака 1.036×)
@@ -3445,7 +3490,7 @@ export function createSystem3DView(container, systemData, options = {}) {
       const halo = { ...b.atmosphere };
       if (b.entityName === 'sulfur_planet_01_entity') halo.intensity = Math.max(0.85, halo.intensity);
       const molten = b.planetClass === 'pc_molten' && (b.normalHasEmissive || b.surfaceShader === 'PdxMeshMoltenPlanet');
-      const atmMat = createAtmosphereMaterial(halo, lightingCfg, eclipse, molten);
+      const atmMat = createAtmosphereMaterial(halo, lightingCfg, eclipse, molten, preserveAbyss);
       materials.add(atmMat);
       const atmMesh = new THREE.Mesh(medSphere, atmMat);
       atmMesh.scale.setScalar(r * 1.167);
@@ -4256,6 +4301,9 @@ export function createSystem3DView(container, systemData, options = {}) {
     const tSec = elapsed % 628.3185;
     for (const sm of starShaders) {
       sm.uniforms.uTime.value = sm.uniforms.uFire ? elapsed : tSec;
+    }
+    for (const mat of trafficShaders) {
+      mat.uniforms.uTime.value = elapsed % 333;
     }
     for (const fs of flareSprites) {
       fs.mat.opacity = fs.baseOp * (0.72 + 0.28 * Math.sin(tSec * 1.7 + fs.phase));
