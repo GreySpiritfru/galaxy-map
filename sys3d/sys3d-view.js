@@ -1,7 +1,7 @@
 import * as THREE from '../js/vendor/three/three.module.min.js?v=1';
 import { OrbitControls } from '../js/vendor/three/OrbitControls.js?v=1';
-import { createMarkers, phenomMarker } from './markers.js?v=42';
-import { makeStructureFallback } from './structures.js?v=42';
+import { createMarkers, phenomMarker } from './markers.js?v=43';
+import { makeStructureFallback } from './structures.js?v=43';
 
 const SYSTEM_FOV = 30;
 const ORBIT_SEGMENTS = 128;
@@ -911,11 +911,11 @@ function createCloudShadowMaterial(shadowTex, opacity, eclipse) {
   });
 }
 
-function createCloudMaterial(cloudTex, cloudNormTex, clouds, lighting, eclipse) {
+function createCloudMaterial(cloudTex, cloudNormTex, clouds, lighting, eclipse, citySmog) {
   const lt = lighting || {};
   return new THREE.ShaderMaterial({
     ...blendByOpacity,
-    defines: eclipse.defines,
+    defines: { ...eclipse.defines, ...(citySmog ? { CITY_SMOG: 1 } : {}) },
     uniforms: {
       ...eclipse.uniforms,
       uMap: { value: cloudTex },
@@ -1006,7 +1006,14 @@ function createCloudMaterial(cloudTex, cloudNormTex, clouds, lighting, eclipse) 
         float night = (1.0 - day) * relief;
         vec3 scatter = mix(base, sqrt(max(base, vec3(0.0))), 0.5 * night);
         vec3 fill = uBackLightColor * back * (0.22 + 0.16 * night) + ambient * 0.14;
-        float nightOpacity = mix(0.16, 0.32, relief);
+        #ifdef CITY_SMOG
+          // The city smog has no normal map. Let dense patches catch a little
+          // diffuse light from below, fading to the ordinary day shader at dawn.
+          fill += vec3(0.090, 0.086, 0.082) * (1.0 - day) * (0.5 + 0.5 * tex.a);
+          float nightOpacity = 0.56;
+        #else
+          float nightOpacity = mix(0.16, 0.32, relief);
+        #endif
         gl_FragColor = vec4(base * sun * diffuse + scatter * fill,
                             alpha * mix(nightOpacity, 1.0, day));
       }
@@ -3515,7 +3522,8 @@ export function createSystem3DView(container, systemData, options = {}) {
       cNorm = b.clouds.normalMap ? loadCachedTexture(b.clouds.normalMap, false, false, () => {
         if (cMat) cMat.uniforms.uNormalLoaded.value = 1.0;
       }) : null;
-      cMat = createCloudMaterial(cTex, cNorm, b.clouds, lightingCfg, eclipse);
+      const citySmog = !preserveAbyss && b.planetClass === 'pc_city' && !b.clouds.normalMap;
+      cMat = createCloudMaterial(cTex, cNorm, b.clouds, lightingCfg, eclipse, citySmog);
       if (cTex.userData.loaded) cMat.uniforms.uMapLoaded.value = 1.0;
       if (cNorm && cNorm.userData.loaded) cMat.uniforms.uNormalLoaded.value = 1.0;
       materials.add(cMat);
