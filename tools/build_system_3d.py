@@ -260,7 +260,7 @@ def convert_dds_webp(
             if data_map:
                 # A stores gloss, not opacity. Premultiplication would bleed
                 # gloss into the other three independent material channels.
-                im = Image.merge("RGBA", [band.resize((max_w, max_h), Image.Resampling.LANCZOS)
+                im = Image.merge("RGBA", [band.resize((max_w, max_h), Image.Resampling.BILINEAR)
                                           for band in im.split()])
             else:
                 im = im.resize((max_w, max_h), Image.Resampling.LANCZOS)
@@ -332,7 +332,20 @@ def convert_normal_dds_webp(
     out_im = Image.fromarray(out_arr)
 
     if out_im.width > max_w or out_im.height > max_h:
-        out_im = out_im.resize((max_w, max_h), Image.Resampling.LANCZOS)
+        # Downsample tangent-space normals with BILINEAR and renormalize to avoid Lanczos ringing.
+        norm_xyz = np.stack([out_r, out_g, out_b], axis=-1).astype(np.float32) * (2.0 / 255.0) - 1.0
+        resized_xyz = np.stack([
+            np.asarray(Image.fromarray(ch).resize((max_w, max_h), Image.Resampling.BILINEAR))
+            for ch in np.moveaxis(norm_xyz, -1, 0)
+        ], axis=-1)
+        lengths = np.linalg.norm(resized_xyz, axis=-1, keepdims=True)
+        resized_xyz /= np.maximum(lengths, 1e-8)
+        out_arr = np.clip(np.rint((resized_xyz * 0.5 + 0.5) * 255.0), 0, 255).astype(np.uint8)
+        if has_emissive:
+            out_arr[:, :, 2] = np.asarray(
+                Image.fromarray(b_ch).resize((max_w, max_h), Image.Resampling.BILINEAR), dtype=np.uint8
+            )
+        out_im = Image.fromarray(out_arr)
 
     out_im.save(dst, "WEBP", quality=quality, method=4, lossless=True)
     return str(dst.relative_to(ROOT / "sys3d")).replace("\\", "/"), has_emissive
@@ -1053,6 +1066,8 @@ def build_system(slug_ru: str, save_path: Path, mod_dir: Path, game_dir: Path, r
             spec_rel = None
             night_rel = None
             normal_emissive = False
+            has_water_mask = False
+            city_traffic_rel = None
             entity_scale = star["entityScale"]
         else:
             if pclass == "pc_gas_giant":
@@ -1072,9 +1087,7 @@ def build_system(slug_ru: str, save_path: Path, mod_dir: Path, game_dir: Path, r
                             raise ValueError(f"{rn}: карта {src.name} имеет размер {image.size}, ожидается 2:1")
                 tex_slug = diff_src.stem.lower().removesuffix("_diffuse")
             if is_asteroid and not dwarf_surface:
-                max_w, max_h = 512, 512
-            elif dwarf_surface or (b["isMoon"] and pclass != "pc_molten"):
-                max_w, max_h = 1024, 512
+                max_w, max_h = 2048, 2048
             else:
                 max_w, max_h = 2048, 1024
             tex_rel = convert_dds_webp(
@@ -1098,18 +1111,34 @@ def build_system(slug_ru: str, save_path: Path, mod_dir: Path, game_dir: Path, r
                 band_relief = 2.4
 
             spec_rel = None
+            has_water_mask = False
             if spec_src:
                 spec_slug = spec_src.stem.replace("_specular", "").replace("_spec", "").lower()
                 spec_rel = convert_dds_webp(
                     spec_src, data_map_path(assets_dir / "planets" / f"{spec_slug}_spec_{max_w}.webp"),
                     max_w, max_h, rgba=True, data_map=True, rebuild=rebuild
                 )
+                if pclass not in ("pc_molten", "pc_city"):
+                    with Image.open(spec_src) as spec_im:
+                        spec_r = np.asarray(spec_im.convert("RGBA").getchannel("R"), dtype=np.uint8)
+                        has_water_mask = bool((spec_r < 25).mean() > 0.01 and (spec_r > 230).mean() > 0.01)
 
             if dwarf_surface:
                 for path in (tex_rel, normal_rel, spec_rel):
                     with Image.open(ROOT / "sys3d" / path) as image:
-                        if image.size != (1024, 512):
-                            raise ValueError(f"{rn}: карта {path} имеет размер {image.size}, ожидается 1024×512")
+                        if image.size != (2048, 1024):
+                            raise ValueError(f"{rn}: карта {path} имеет размер {image.size}, ожидается 2048×1024")
+
+            city_traffic_rel = None
+            if pclass == "pc_city":
+                traffic_src = find_asset(mod_dir, game_dir, ["gfx/particles/planet_surface_ships.dds"])
+                if traffic_src:
+                    traffic_dst = assets_dir / "planets" / "city_surface_ships.webp"
+                    traffic_dst.parent.mkdir(parents=True, exist_ok=True)
+                    if rebuild or not traffic_dst.exists() or not is_lossless_webp(traffic_dst):
+                        with Image.open(traffic_src) as traffic_im:
+                            traffic_im.convert("RGBA").save(traffic_dst, "WEBP", quality=88, method=4, lossless=True, exact=True)
+                    city_traffic_rel = str(traffic_dst.relative_to(ROOT / "sys3d")).replace("\\", "/")
 
             night_rel = None
             if night_src:
@@ -1170,6 +1199,8 @@ def build_system(slug_ru: str, save_path: Path, mod_dir: Path, game_dir: Path, r
             "normalHasEmissive": normal_emissive,
             **({"emissiveChannel": "b"} if normal_emissive else {}),
             "specularMap": spec_rel,
+            **({"hasWaterMask": True} if has_water_mask else {}),
+            **({"cityTrafficTex": city_traffic_rel} if city_traffic_rel else {}),
             **({"noSpecular": True} if b.get("noSpecular") and not spec_rel else {}),
             "nightLights": night_rel,
             **({"colonized": True, "buildings": b["buildings"]} if b["colonized"] else {}),

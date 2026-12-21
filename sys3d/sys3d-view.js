@@ -1,7 +1,7 @@
 import * as THREE from '../js/vendor/three/three.module.min.js?v=1';
 import { OrbitControls } from '../js/vendor/three/OrbitControls.js?v=1';
-import { createMarkers, phenomMarker } from './markers.js?v=38';
-import { makeStructureFallback } from './structures.js?v=38';
+import { createMarkers, phenomMarker } from './markers.js?v=39';
+import { makeStructureFallback } from './structures.js?v=39';
 
 const SYSTEM_FOV = 30;
 const ORBIT_SEGMENTS = 128;
@@ -153,6 +153,7 @@ function createPlanetMaterial(opts) {
   const lighting = opts.lighting || {};
   const atm = opts.atmosphere || null;
   const fallbackTex = opts.fallbackTex;
+  const isWaterClass = ['pc_ocean', 'pc_continental', 'pc_gaia'].includes(opts.planetClass);
   return new THREE.ShaderMaterial({
     defines: {
       ...opts.eclipse.defines,
@@ -161,7 +162,8 @@ function createPlanetMaterial(opts) {
       ...(opts.emissiveFlow ? { EMISSIVE_FLOW: 1 } : {}),
       ...(opts.planetClass === 'pc_city' ? { CITY_SURFACE: 1 } : {}),
       ...(['pc_barren', 'pc_barren_cold', 'pc_frozen'].includes(opts.planetClass) ? { ROCK_SURFACE: 1 } : {}),
-      ...(['pc_ocean', 'pc_continental', 'pc_gaia'].includes(opts.planetClass) ? { WATER_SURFACE: 1 } : {}),
+      ...(!opts.preserveAbyss && (opts.hasWaterMask || isWaterClass) ? { WATER_SURFACE: 1 } : {}),
+      ...(opts.preserveAbyss && isWaterClass ? { LEGACY_WATER_SHORE: 1 } : {}),
       ...(opts.planetClass === 'pc_molten' ? { MOLTEN_SURFACE: 1 } : {}),
       ...(opts.lightsAlways ? { PLANET_LIGHTS_EMISSIVE: 1 } : {}),
       ...(opts.nightEmission ? { NIGHT_EMISSION: 1 } : {}),
@@ -321,12 +323,16 @@ function createPlanetMaterial(opts) {
             #ifdef CITY_SURFACE
               // Filter the steepest city normals without blurring the light mask in B.
               vec2 footprint = fwidth(vUv) * vec2(textureSize(uNormal, 0));
-              float closeUp = 1.0 - smoothstep(0.7, 2.0, max(footprint.x, footprint.y));
-              nTex.rg = mix(nTex.rg, textureLod(uNormal, vUv, 1.0).rg, 0.58 * closeUp);
+              float closeUp = 1.0 - smoothstep(0.55, 2.6, max(footprint.x, footprint.y));
+              nTex.rg = mix(nTex.rg, textureLod(uNormal, vUv, 1.0).rg, 0.38 * closeUp);
             #endif
             vec2 xy = nTex.rg * 2.0 - 1.0;
             float z = uPackedEmission > 0.5 ? sqrt(max(0.0, 1.0 - dot(xy, xy))) : nTex.b * 2.0 - 1.0;
-            vec3 nLocal = vec3(xy * uNormalScale, max(0.05, z));
+            float normalScale = uNormalScale;
+            #ifdef CITY_SURFACE
+              normalScale *= 0.62;
+            #endif
+            vec3 nLocal = vec3(xy * normalScale, max(0.05, z));
             nLocal = normalize(nLocal);
             N = normalize(normalize(vWorldT) * nLocal.x + normalize(vWorldB) * nLocal.y + geomN * nLocal.z);
             if (uHasEmissive > 0.5) {
@@ -348,6 +354,12 @@ function createPlanetMaterial(opts) {
           gloss = s.a;
         }
         #ifdef WATER_SURFACE
+          float waterMask = 1.0 - smoothstep(0.01, 0.14, specR);
+          float landMask = smoothstep(0.88, 0.99, specR);
+          float waterGloss = max(gloss, 0.52);
+          float landGloss = min(gloss, 0.16);
+        #endif
+        #ifdef LEGACY_WATER_SHORE
           // R is near zero over water, one over land. Interpolating gloss
           // before exp2 widens the water highlight on mixed shoreline texels.
           float mixedShore = smoothstep(0.035, 0.32, specR) * (1.0 - smoothstep(0.74, 0.99, specR));
@@ -393,13 +405,28 @@ function createPlanetMaterial(opts) {
         float mu = dot(N, L);
         float diffuseCos = mu > 0.16 ? mu : pow(max(mu + 0.16, 0.0), 2.0) / 0.64;
         vec3 directDiff = (1.0 - metal) * diffuseCos * sunLight;
-        vec3 directSpec = F * pow(NdotH, nonLinGloss) * normFactor * NdotL * sunLight;
-        #ifndef LEGACY_REFLECTION
-          directSpec *= 1.0 - smoothstep(0.0, max(gloss, 0.00001), 0.05);
+        #ifdef WATER_SURFACE
+          float waterPower = exp2(11.0 * waterGloss);
+          float landPower = exp2(11.0 * landGloss);
+          vec3 waterSpec = F * pow(NdotH, waterPower) * min((waterPower + 2.0) / 8.0, 5.0) * NdotL * sunLight;
+          vec3 landSpec = F * pow(NdotH, landPower) * min((landPower + 2.0) / 8.0, 5.0) * NdotL * sunLight;
+          landSpec *= 1.0 - smoothstep(0.0, max(landGloss, 0.00001), 0.05);
+          if (uNightOceanGlint > 0.5 && uSpecLoaded > 0.5) {
+            waterSpec += sunLight * pow(NdotH, 95.0) * smoothstep(0.35, 0.85, waterGloss) * NdotL * 2.4;
+          }
+          vec3 directSpec = waterSpec * waterMask + landSpec * landMask;
+        #else
+          vec3 directSpec = F * pow(NdotH, nonLinGloss) * normFactor * NdotL * sunLight;
+          #ifndef LEGACY_REFLECTION
+            directSpec *= 1.0 - smoothstep(0.0, max(gloss, 0.00001), 0.05);
+          #endif
         #endif
         // Broader reflection through haze, restricted to reflective terrain.
         if (uHazeReflection > 0.0 && uSpecLoaded > 0.5) {
           float mask = smoothstep(0.055, 0.18, specRemap);
+          #ifdef WATER_SURFACE
+            mask *= waterMask;
+          #endif
           directSpec += sunLight * NdotL * mask * pow(NdotH, 5.0) * uHazeReflection;
         }
 
@@ -410,10 +437,12 @@ function createPlanetMaterial(opts) {
           float relief = 0.8 * smoothstep(0.0, 0.28, dot(geomN, V));
           backLit = max(dot(normalize(mix(geomN, N, relief)), -L), 0.0);
         #endif
-        if (uNightOceanGlint > 0.5 && uSpecLoaded > 0.5) {
-          directSpec += sunLight * pow(NdotH, 95.0) * smoothstep(0.35, 0.85, gloss) * NdotL * 2.4;
-        }
-        #ifdef WATER_SURFACE
+        #ifndef WATER_SURFACE
+          if (uNightOceanGlint > 0.5 && uSpecLoaded > 0.5) {
+            directSpec += sunLight * pow(NdotH, 95.0) * smoothstep(0.35, 0.85, gloss) * NdotL * 2.4;
+          }
+        #endif
+        #ifdef LEGACY_WATER_SHORE
           directSpec *= shoreResponse;
         #endif
         #ifdef NO_SPECULAR
@@ -446,22 +475,35 @@ function createPlanetMaterial(opts) {
           float reflection = uCubemapIntensity * (0.16 + 0.84 * smoothstep(0.0, 0.35, NdotL) * transmission);
           #else
           // GetEnvmapMipLevel and FresnelGlossy from standardfuncsgfx.fxh.
-          float envLod = (1.0 - gloss) * 8.0;
-          #ifdef CITY_SURFACE
-            envLod = max(envLod, 1.5 + min(2.0, length(fwidth(N))));
-          #endif
-          vec3 envCol = textureLod(uEnvMap, R, envLod).rgb;
           float NdotV = clamp(dot(N, V), 0.0, 1.0);
-          vec3 fresEnv = mix(f0, max(vec3(gloss), f0), pow(1.0 - NdotV, 5.0));
+          float fresnel = pow(max(1.0 - NdotV, 0.0), 5.0);
+          #ifdef WATER_SURFACE
+            vec3 envWater = textureLod(uEnvMap, R, (1.0 - waterGloss) * 8.0).rgb
+                          * mix(f0, max(vec3(waterGloss), f0), fresnel);
+            vec3 envLand = textureLod(uEnvMap, R, (1.0 - landGloss) * 8.0).rgb
+                         * mix(f0, max(vec3(landGloss), f0), fresnel);
+            vec3 envSpec = envWater * waterMask + envLand * landMask;
+          #else
+            float envLod = (1.0 - gloss) * 8.0;
+            #ifdef CITY_SURFACE
+              envLod = max(envLod, 1.5 + min(2.0, length(fwidth(N))));
+            #endif
+            vec3 envCol = textureLod(uEnvMap, R, envLod).rgb;
+            vec3 fresEnv = mix(f0, max(vec3(gloss), f0), fresnel);
+          #endif
           float reflection = uCubemapIntensity;
           #ifdef NIGHT_EMISSION
             reflection *= 0.5 * (1.0 - darkness);
           #endif
           #endif
-          #ifdef WATER_SURFACE
+          #ifdef LEGACY_WATER_SHORE
             reflection *= shoreResponse;
           #endif
-          color += envCol * fresEnv * reflection;
+          #ifdef WATER_SURFACE
+            color += envSpec * reflection;
+          #else
+            color += envCol * fresEnv * reflection;
+          #endif
         }
 
         // pdxmesh.shader: EMISSIVE, NO_PLANET_EMISSIVE and PLANET_LIGHTS_EMISSIVE.
@@ -539,6 +581,7 @@ function createShipMaterial(opts) {
       uAlphaBlend: { value: opts.alphaBlend === true },
       uOpacityScale: { value: opts.opacityScale ?? 1 },
       uStructure: { value: opts.structure === true },
+      uMatteRock: { value: opts.matteRock === true },
       uDiffuseLoaded: { value: opts.diffuse ? 0.0 : 1.0 },
       uNormalLoaded: { value: 0.0 },
       uSpecLoaded: { value: 0.0 },
@@ -598,6 +641,7 @@ function createShipMaterial(opts) {
       uniform bool uAlphaBlend;
       uniform float uOpacityScale;
       uniform bool uStructure;
+      uniform bool uMatteRock;
       uniform float uDiffuseLoaded;
       uniform float uNormalLoaded;
       uniform float uSpecLoaded;
@@ -680,7 +724,7 @@ function createShipMaterial(opts) {
           float lum = dot(paint,vec3(.2126,.7152,.0722));
           paint = max(vec3(0.), mix(vec3(lum),paint,1.18));
           vec3 color = (paint + vec3(.012,.017,.024))*light;
-          float rim = pow(1.-facing, 3.);
+          float rim = pow(max(1.0 - facing, 0.0), 3.0);
           color += vec3(.08,.14,.21)*rim*(.38+.62*sky);
           float glint = max(dot(N, normalize(L+V)), 0.);
           color += vec3(.22,.21,.18)*smoothstep(.93,.975,glint)*max(sun,0.);
@@ -691,17 +735,19 @@ function createShipMaterial(opts) {
         }
 
         float specRemap = 0.06;
-        float metal = 0.35;
-        float gloss = 0.42;
+        float metal = uMatteRock ? 0.0 : 0.35;
+        float gloss = uMatteRock ? 0.16 : 0.42;
         if (uHasSpec > 0.5 && uSpecLoaded > 0.5) {
           vec4 s = texture2D(uSpec, vUv);
           specRemap = max(0.03, s.g * s.g * 0.48);
-          metal = clamp(1.0 - (1.0 - s.b) * (1.0 - s.b), 0.1, 0.88);
-          gloss = clamp(s.a, 0.12, 0.94);
+          float texMetal = 1.0 - (1.0 - s.b) * (1.0 - s.b);
+          metal = uMatteRock ? texMetal * 0.30 : clamp(texMetal, 0.1, 0.88);
+          gloss = uMatteRock ? s.a : clamp(s.a, 0.12, 0.94);
         }
-        float nonLinGloss = exp2(8.5 * gloss);
+        float nonLinGloss = exp2((uMatteRock ? 11.0 : 8.5) * gloss);
 
         float NdotL = max(dot(N, L), 0.0);
+        if (uMatteRock && dot(geomN, L) <= 0.0) NdotL = 0.0;
         float wrapL = clamp((dot(N, L) + 0.18) / 1.18, 0.0, 1.0);
 
         vec3 H = normalize(L + V);
@@ -712,9 +758,12 @@ function createShipMaterial(opts) {
         float normFactor = min((nonLinGloss + 2.0) / 8.0, 5.0);
 
         vec3 sunLight = uStarColor * uStarIntensity * 0.86;
-        vec3 directDiff = (1.0 - metal * 0.72) * wrapL * sunLight;
+        vec3 directDiff = (1.0 - metal * 0.72) * (uMatteRock ? NdotL : wrapL) * sunLight;
         float specPow = pow(NdotH, nonLinGloss);
-        vec3 directSpec = F * specPow * normFactor * max(NdotL, 0.12) * sunLight;
+        vec3 directSpec = F * specPow * normFactor * (uMatteRock ? NdotL : max(NdotL, 0.12)) * sunLight;
+        if (uMatteRock) {
+          directSpec *= 1.0 - smoothstep(0.0, max(gloss, 0.00001), 0.05);
+        }
         // Мягко ограничиваем солнечный отблеск с сохранением его оттенка.
         float peak = max(directSpec.r,max(directSpec.g,directSpec.b));
         directSpec /= 1. + peak * (uSpore ? 4.5 : 2.);
@@ -727,15 +776,18 @@ function createShipMaterial(opts) {
 
         if (uHasEnv > 0.5) {
           vec3 R = reflect(-V, N);
-          vec3 envCol = textureCube(uEnvMap, R).rgb;
+          vec3 envCol = textureLod(uEnvMap, R, (1.0 - gloss) * 8.0).rgb;
           float NdotV = max(dot(N, V), 0.0);
           vec3 fresEnv = fresnelSchlick(f0, NdotV) * (0.28 + 0.72 * gloss);
-          color += envCol * fresEnv * uCubemapIntensity * (0.45 + 0.55 * wrapL);
+          float envLight = uMatteRock ? smoothstep(-0.08, 0.35, NdotL) : 0.45 + 0.55 * wrapL;
+          color += envCol * fresEnv * uCubemapIntensity * envLight;
         }
 
-        float rim = pow(1.0 - max(dot(geomN, V), 0.0), 2.8);
-        vec3 rimTint = mix(vec3(0.28, 0.38, 0.52), uStarColor, smoothstep(0.0, 0.5, NdotL));
-        color += rimTint * rim * (uSpore ? .12 : .20);
+        if (!uMatteRock) {
+          float rim = pow(max(1.0 - dot(geomN, V), 0.0), 2.8);
+          vec3 rimTint = mix(vec3(0.28, 0.38, 0.52), uStarColor, smoothstep(0.0, 0.5, NdotL));
+          color += rimTint * rim * (uSpore ? .12 : .20);
+        }
 
         float glow = 0.0;
         if (emissiveMask > 0.01) {
@@ -1107,15 +1159,16 @@ function createStarMaterial(sm, palette, isBStar) {
           // Keep the cold texture blue and shift the bright knots towards blue-white.
           float grain = dot(stone, vec3(0.299, 0.587, 0.114));
           vec3 brightTint = mix(uBright, uBright.b * vec3(0.54, 0.72, 1.0), 0.84);
-          vec3 color = uCold * grain * (0.13 + 0.87 * cold) + lava * brightTint * pow(bright, 1.4);
+          vec3 color = uCold * grain * (0.13 + 0.87 * cold) + lava * brightTint * pow(max(bright, 0.0), 1.4);
           float limb = 1.0 - smoothstep(0.0, 0.68, facing);
           color = mix(color, uAtmosphere, 0.21 * uIntensity * limb * limb);
           color *= 1.0 + 1.5 * limb * limb;
+          color = max(color, vec3(0.0));
           float peak = max(color.r, max(color.g, color.b));
           gl_FragColor = vec4(1.62 * color / (1.0 + 0.55 * peak), 1.0);
         #else
           vec3 heat = stone * (uHot * (inv + 0.1) + uCold * cold);
-          vec3 color = heat + lava * uBright * pow(bright, 1.4);
+          vec3 color = heat + lava * uBright * pow(max(bright, 0.0), 1.4);
           if (dot(uHot, uHot) == 0.0) {
             // Scatter a fraction of each layer into the adjacent troughs.
             float grain = dot(stone, vec3(0.299, 0.587, 0.114));
@@ -1461,8 +1514,8 @@ function createGlobules(dust, loadTexture) {
 
 // Debris emitters contain solid fragments in addition to the smoke sprite.
 // Batch the static shards of all fields into one mesh.
-function createDebris(fields) {
-  const positions = [], colors = [], indices = [];
+function createDebris(fields, exclusions) {
+  const positions = [], colors = [];
   let seed = 8093;
   const rand = () => ((seed = (1664525 * seed + 1013904223) >>> 0) / 4294967296);
   const axis = new THREE.Vector3(), edge = new THREE.Vector3(), center = new THREE.Vector3();
@@ -1472,27 +1525,28 @@ function createDebris(fields) {
     for (let i = 0; i < count; i++) {
       const a = TAU * rand(), r = size * Math.sqrt(rand()) * 0.47;
       center.set(field.x + Math.cos(a) * r, (rand() - rand()) * size * 0.16, field.y + Math.sin(a) * r);
-      const length = size * (0.0015 + 0.006 * rand() ** 3);
+      const length = size * (0.0009 + 0.0035 * rand() ** 3);
       axis.set(rand() - 0.5, rand() - 0.5, rand() - 0.5).normalize().multiplyScalar(length);
-      edge.set(rand() - 0.5, rand() - 0.5, rand() - 0.5).normalize().multiplyScalar(length * (0.12 + rand() * 0.42));
-      const k = positions.length / 3;
-      const v = 0.008 + 0.8 * rand() ** 5;
-      for (const [s,t] of [[-1,-1], [1,-1], [0.65,1], [-0.8,0.5]]) {
-        positions.push(center.x + axis.x*s + edge.x*t, center.y + axis.y*s + edge.y*t, center.z + axis.z*s + edge.z*t);
-        const shade = v * (t > 0 ? 1 : 0.38);
+      edge.set(rand() - 0.5, rand() - 0.5, rand() - 0.5).normalize().multiplyScalar(length * (0.08 + rand() * 0.22));
+      const v = 0.01 + 0.27 * rand() ** 5;
+      const margin = length + edge.length();
+      if (exclusions.some(({ x, z, radius }) =>
+        (center.x - x) ** 2 + (center.z - z) ** 2 <= (radius + margin) ** 2)) continue;
+      for (const [s, t] of [[-1, -0.5], [1, 0], [-0.38, 1]]) {
+        positions.push(center.x + axis.x * s + edge.x * t, center.y + axis.y * s + edge.y * t,
+          center.z + axis.z * s + edge.z * t);
+        const shade = Math.max(0.01, v * (t > 0 ? 1 : 0.38));
         colors.push(shade, shade * 0.91, shade * 0.78);
       }
-      indices.push(k, k+1, k+2, k, k+2, k+3);
     }
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-  geo.setIndex(indices);
   return new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }));
 }
 
-function createSystemDust(dust, loadTexture) {
+function createSystemDust(dust, loadTexture, exclusions) {
   if (!dust.length) return [];
   const isGlobule = d => d.style === 'globule' || (!d.style && d.kind?.startsWith('dark_blue_globule_'));
   const globules = dust.filter(isGlobule);
@@ -1500,7 +1554,7 @@ function createSystemDust(dust, loadTexture) {
   const out = globules.length ? createGlobules(globules, loadTexture) : [];
   if (!others.length) return out;
   const debris = others.filter(d => d.kind?.includes('_debris_') && d.layers?.[0]?.size > 0);
-  if (debris.length) out.push(createDebris(debris));
+  if (debris.length) out.push(createDebris(debris, exclusions));
   const plane = new THREE.PlaneGeometry(1, 1);
   const materials = new Map();
   const otherMeshes = others.flatMap(({ x, y: z, layers }, index) => layers.map((layer, layerIndex) => {
@@ -1726,9 +1780,9 @@ function createStarFlaresMaterial(lavaNoiseTex, colorHex = '#ffaa38') {
   });
 }
 
-function createCityTraffic(r) {
+function createCityTraffic(r, trafficTex, lightPosition) {
   const count = 56;
-  const positions = new Float32Array(count * 3);
+  const starts = new Float32Array(count * 3);
   const tangents = new Float32Array(count * 3);
   const flightData = new Float32Array(count * 3);
   let seed = 127;
@@ -1737,71 +1791,100 @@ function createCityTraffic(r) {
   const start = new THREE.Vector3();
   const tangent = new THREE.Vector3();
   const up = new THREE.Vector3(0, 1, 0);
+  const acrossPole = new THREE.Vector3(1, 0, 0);
   for (let i = 0; i < count; i++) {
     axis.setFromSphericalCoords(1, Math.acos(2 * rand() - 1), TAU * rand());
-    const altitude = 1.012 + 0.012 * rand();
-    start.crossVectors(up, axis).normalize().applyAxisAngle(axis, TAU * rand()).multiplyScalar(altitude);
+    const altitude = 1.014 + 0.010 * rand();
+    const reference = Math.abs(axis.y) > 0.99 ? acrossPole : up;
+    start.crossVectors(reference, axis).normalize().applyAxisAngle(axis, TAU * rand()).multiplyScalar(altitude);
     tangent.crossVectors(axis, start);
-    start.toArray(positions, i * 3);
+    start.toArray(starts, i * 3);
     tangent.toArray(tangents, i * 3);
-    flightData.set([7 + Math.floor(12 * rand()), rand(), i < 20 ? 1 : 0], i * 3);
+    const revolutions = Math.round((7 + Math.floor(12 * rand())) / 3.5);
+    flightData.set([revolutions, rand(), i % 4], i * 3);
   }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-  geo.setAttribute('aTangent', new THREE.BufferAttribute(tangents, 3));
-  geo.setAttribute('aFlight', new THREE.BufferAttribute(flightData, 3));
-  geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1.024);
+  const quad = new THREE.PlaneGeometry(1, 1);
+  const geo = new THREE.InstancedBufferGeometry();
+  geo.setIndex(quad.index);
+  geo.setAttribute('position', quad.attributes.position);
+  geo.setAttribute('uv', quad.attributes.uv);
+  geo.setAttribute('aStart', new THREE.InstancedBufferAttribute(starts, 3));
+  geo.setAttribute('aTangent', new THREE.InstancedBufferAttribute(tangents, 3));
+  geo.setAttribute('aFlight', new THREE.InstancedBufferAttribute(flightData, 3));
+  geo.instanceCount = count;
+  geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1.026);
   const mat = new THREE.ShaderMaterial({
-    ...addByOpacity,
+    ...blendByOpacity,
     transparent: true,
     depthTest: true,
     depthWrite: false,
+    side: THREE.DoubleSide,
+    forceSinglePass: true,
     uniforms: {
       uTime: { value: 0 },
+      uTraffic: { value: trafficTex },
+      uTrafficLoaded: { value: !!trafficTex.userData.loaded },
+      uStarPos: { value: lightPosition },
       uWakeColor: { value: new THREE.Color(0x64b4ff) },
       uLightColor: { value: new THREE.Color(0xffdf9d) },
     },
     vertexShader: `
-      attribute vec3 aTangent, aFlight;
+      attribute vec3 aStart, aTangent, aFlight;
       uniform float uTime;
-      varying vec2 vDirection;
-      varying float vFade, vWake;
+      uniform vec3 uStarPos;
+      varying vec2 vUv, vTile;
+      varying float vFade, vSun;
       void main() {
         float cycle = uTime / 628.3185;
         float angle = 6.2831853 * cycle * aFlight.x;
         float s = sin(angle), c = cos(angle);
-        vec4 p = modelViewMatrix * vec4(position * c + aTangent * s, 1.0);
-        vec3 velocity = mat3(modelViewMatrix) * (aTangent * c - position * s);
-        float depth = max(0.001, -p.z);
-        vec2 direction = (velocity.xy + p.xy * velocity.z / depth) * vec2(1.0, -1.0);
-        vDirection = direction / max(length(direction), 0.00001);
-        vWake = aFlight.z;
-        float age = fract(aFlight.y + cycle * (2.0 * aFlight.x));
+        vec3 center = aStart * c + aTangent * s;
+        vec3 forward = normalize(aTangent * c - aStart * s);
+        vec3 right = normalize(cross(forward, center));
+        float size = mix(0.82, 1.14, aFlight.y);
+        vec3 local = center + size * (right * (0.032 * position.x)
+                                   + forward * (0.05 * (position.y - 0.16)));
+        vec4 p = modelViewMatrix * vec4(local, 1.0);
+        vec3 worldCenter = (modelMatrix * vec4(center, 1.0)).xyz;
+        vec3 worldNormal = normalize(mat3(modelMatrix) * center);
+        vSun = max(dot(worldNormal, normalize(uStarPos - worldCenter)), 0.0);
+        float depth = max(0.001, -(modelViewMatrix * vec4(center, 1.0)).z);
         float projectedRadius = projectionMatrix[1][1] * length(modelMatrix[0].xyz) / depth;
-        vFade = smoothstep(0.0, 0.25, age) * (1.0 - smoothstep(0.64, 1.0, age))
-              * smoothstep(0.06, 0.24, projectedRadius);
-        gl_PointSize = clamp(projectedRadius * mix(7.0, 16.0, vWake), 1.0, 14.0);
+        vFade = smoothstep(0.06, 0.24, projectedRadius);
+        vUv = uv;
+        vTile = vec2(mod(aFlight.z, 2.0), floor(aFlight.z * 0.5));
         gl_Position = projectionMatrix * p;
       }
     `,
     fragmentShader: `
+      uniform sampler2D uTraffic;
+      uniform bool uTrafficLoaded;
       uniform vec3 uWakeColor, uLightColor;
-      varying vec2 vDirection;
-      varying float vFade, vWake;
+      varying vec2 vUv, vTile;
+      varying float vFade, vSun;
       void main() {
-        vec2 p = gl_PointCoord * 2.0 - 1.0;
-        float head = exp(-7.0 * dot(p, p));
-        float along = dot(p, vDirection);
-        float across = dot(p, vec2(-vDirection.y, vDirection.x));
-        float wake = exp(-18.0 * across * across - 3.8 * (along + 0.29) * (along + 0.29))
-                   * (1.0 - smoothstep(-0.2, 0.18, along));
-        float edge = 1.0 - smoothstep(0.64, 1.0, length(p));
-        float opacity = mix(head * 0.87, head * 0.51 + wake * 0.31, vWake);
-        gl_FragColor = vec4(mix(uLightColor, uWakeColor, vWake) * 1.4, opacity * vFade * edge);
+        if (!uTrafficLoaded) discard;
+        vec2 shipUv = vec2(vUv.x, (vUv.y - 0.24) / 0.76);
+        vec2 inset = 1.0 / vec2(textureSize(uTraffic, 0));
+        vec2 atlasUv = 0.5 * vTile + mix(inset, vec2(0.5) - inset, clamp(shipUv, 0.0, 1.0));
+        vec4 ships = texture2D(uTraffic, atlasUv);
+        float hull = ships.a * smoothstep(0.0, 0.035, shipUv.y);
+        float metal = dot(ships.rgb, vec3(0.2126, 0.7152, 0.0722));
+        vec3 hullColor = vec3(0.012, 0.015, 0.018) + ships.rgb * (0.30 + 0.38 * vSun);
+        hullColor += uLightColor * (0.015 + 0.09 * metal) * (0.65 + 0.35 * vSun);
+        float across = vUv.x - 0.5;
+        float wake = exp(-56.0 * across * across) * smoothstep(0.02, 0.25, vUv.y)
+                   * (1.0 - smoothstep(0.27, 0.54, vUv.y)) * 0.30 * (1.0 - hull);
+        float opacity = hull + wake;
+        vec3 color = (hullColor * hull + uWakeColor * wake) / max(opacity, 0.0001);
+        gl_FragColor = vec4(color, opacity * vFade);
       }
     `,
   });
-  const traffic = new THREE.Points(geo, mat);
+  if (!trafficTex.userData.loaded) {
+    trafficTex.userData.listeners.push(() => { mat.uniforms.uTrafficLoaded.value = true; });
+  }
+  const traffic = new THREE.Mesh(geo, mat);
   traffic.scale.setScalar(r);
   return traffic;
 }
@@ -1930,12 +2013,10 @@ function createAsteroidBeltMesh(radius, width, count, isOuterIce, rockTex, dustT
     defines,
     uniforms: {
       uRock: { value: rockTex },
-      uBaseColor: { value: new THREE.Color(isOuterIce ? '#accfff' : '#f1dab0') },
+      uBaseColor: { value: new THREE.Color(isOuterIce ? '#c6daef' : '#f1dab0') },
       uStarPos: { value: lightPosition },
       uStarColor: { value: new THREE.Color(lighting.starColor ?? '#f0e8cc').multiplyScalar(lighting.starIntensity ?? 2.5) },
       uAmbientColor: { value: new THREE.Color(lighting.ambientColor ?? '#7a9099') },
-      uBackLightColor: { value: new THREE.Color(lighting.backLightColor ?? '#807e73') },
-      uIceGlow: { value: new THREE.Color('#7fbdff') },
     },
     vertexShader: `
       varying vec3 vWorldPos;
@@ -1964,23 +2045,30 @@ function createAsteroidBeltMesh(radius, width, count, isOuterIce, rockTex, dustT
       varying vec2 vRockUv;
       uniform vec3 uStarColor;
       uniform vec3 uAmbientColor;
-      uniform vec3 uBackLightColor, uIceGlow;
       varying vec3 vWorldPos;
       varying vec3 vWorldN;
       void main() {
         vec3 N = normalize(vWorldN);
         vec3 L = normalize(uStarPos - vWorldPos);
-        float ndotl = max(dot(N, L), 0.0);
-        vec3 light = uStarColor * (0.72 * ndotl) + uAmbientColor * 0.095 + vec3(0.035);
+        float incidence = dot(N, L);
+        float ndotl = max(incidence, 0.0);
+        #ifdef ICE_BELT
+          float diffuse = clamp((incidence + 0.10) / 1.10, 0.0, 1.0);
+        #else
+          float diffuse = ndotl;
+        #endif
+        vec3 light = uStarColor * (0.72 * diffuse) + uAmbientColor * 0.095 + vec3(0.035);
         vec3 rock = texture2D(uRock, vRockUv).rgb;
         vec3 color = uBaseColor * light * rock;
         #ifdef ICE_BELT
           vec3 V = normalize(cameraPosition - vWorldPos);
-          float rim = pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 2.5);
-          float backLit = max(dot(N, -L), 0.0);
-          color += rock * uBaseColor * uBackLightColor * (0.24 * backLit);
-          // Approximate the ice emission channel using the available surface texture.
-          color += uIceGlow * mix(vec3(0.22), rock, 0.72) * (0.26 + 0.29 * rim);
+          vec3 halfway = L + V;
+          vec3 H = halfway / max(length(halfway), 0.00001);
+          float NdotV = clamp(dot(N, V), 0.0, 1.0);
+          vec3 scatter = pow(clamp(dot(-L, V), 0.0, 1.0), 3.0) * 0.18 * (0.3 + 0.7 * rock);
+          float rim = pow(max(1.0 - NdotV, 0.0), 3.5) * 0.16 * (0.35 + 0.65 * ndotl);
+          float spec = pow(max(dot(N, H), 0.0), 32.0) * 0.30 * ndotl;
+          color += uBaseColor * (scatter + rim) + uStarColor * spec;
         #endif
         gl_FragColor = vec4(color, 1.0);
       }
@@ -2120,6 +2208,13 @@ function createBloomPipeline(renderer, opts = {}) {
     }
   `;
 
+  const sanitizeGLSL = `
+    vec3 sanitize(vec3 c) {
+      return vec3((c.r >= 0.0 && c.r < 65000.0) ? c.r : 0.0,
+                  (c.g >= 0.0 && c.g < 65000.0) ? c.g : 0.0,
+                  (c.b >= 0.0 && c.b < 65000.0) ? c.b : 0.0);
+    }
+  `;
   const brightMat = new THREE.ShaderMaterial({
     uniforms: {
       tDiffuse: { value: null },
@@ -2133,14 +2228,16 @@ function createBloomPipeline(renderer, opts = {}) {
       uniform vec2 uTexel;
       uniform float uThreshold;
       varying vec2 vUv;
+      ${sanitizeGLSL}
       vec3 pickBright(vec2 uv) {
         vec4 scene = texture2D(tDiffuse, uv);
-        vec3 c = scene.rgb;
+        vec3 c = sanitize(scene.rgb);
         float mx = max(c.r, max(c.g, c.b));
         float br = max(0.0, mx - uThreshold);
         br /= (0.5 + br);
-        float emission = clamp(1.0 - scene.a, 0.0, 1.0);
-        return c * (br + emission * 0.6);
+        float emission = (scene.a >= 0.0 && scene.a <= 1.0) ? 1.0 - scene.a : 0.0;
+        // Keep the extraction within the finite range of the half-float targets.
+        return min(c * (br + emission * 0.6), vec3(64960.0));
       }
       void main() {
         vec2 o = uTexel * 0.5;
@@ -2259,6 +2356,7 @@ function createBloomPipeline(renderer, opts = {}) {
       uniform sampler2D tLens;
       uniform sampler2D tColorLut;
       uniform bool uUseLut;
+      ${sanitizeGLSL}
 
       // RestoreScene: two adjacent blue slices, bilinear filtering in red and green.
       vec3 gradeScene(vec3 rgb) {
@@ -2283,11 +2381,11 @@ function createBloomPipeline(renderer, opts = {}) {
       }
 
       void main() {
-        vec3 col = texture2D(tScene, vUv).rgb;
-        vec3 bHalf = texture2D(tBloomHalf, vUv).rgb;
-        vec3 bQuarter = texture2D(tBloomQuarter, vUv).rgb;
+        vec3 col = sanitize(texture2D(tScene, vUv).rgb);
+        vec3 bHalf = sanitize(texture2D(tBloomHalf, vUv).rgb);
+        vec3 bQuarter = sanitize(texture2D(tBloomQuarter, vUv).rgb);
         vec3 hdr = col + bHalf * 0.39 + bQuarter * 0.56;
-        hdr += texture2D(tLens, vUv).rgb;
+        hdr += sanitize(texture2D(tLens, vUv).rgb);
 
         hdr *= uExposure;
         vec3 mapped = uncharted2(hdr) / uncharted2(vec3(11.2));
@@ -2786,7 +2884,9 @@ export function createSystem3DView(container, systemData, options = {}) {
   }
   const lightOffset = new THREE.Vector3(...(lightingCfg.sourceOffset ?? [0, 0, 0]));
   const lightPosition = new THREE.Vector3();
-  for (const mesh of createSystemDust(systemData.dust ?? [], loadCachedTexture)) scene.add(mesh);
+  const debrisExclusions = systemData.bodies.filter(b => b.starKind === 'blackHole')
+    .map(b => ({ x: b.x, z: b.y, radius: bodyRadius(b) * 4.5 }));
+  for (const mesh of createSystemDust(systemData.dust ?? [], loadCachedTexture, debrisExclusions)) scene.add(mesh);
 
   // Загружаем текстуры звезды из Stellaris
   let starMatBundle = null;
@@ -3179,6 +3279,7 @@ export function createSystem3DView(container, systemData, options = {}) {
         diffuse: diffTex,
         normal: normTex,
         useFlow, emissiveFlow, lightsAlways, planetClass: b.planetClass,
+        hasWaterMask: !!b.hasWaterMask,
         bandRelief: b.bandRelief ?? 0,
         normalHasEmissive: !!b.normalHasEmissive,
         nightEmission: !noPlanetEmission && !lightsAlways,
@@ -3296,7 +3397,10 @@ export function createSystem3DView(container, systemData, options = {}) {
     }
 
     if (b.planetClass === 'pc_city') {
-      const traffic = createCityTraffic(r);
+      const trafficTex = loadCachedTexture(b.cityTrafficTex || 'assets/planets/city_surface_ships.webp', true);
+      trafficTex.wrapS = THREE.ClampToEdgeWrapping;
+      trafficTex.anisotropy = 1;
+      const traffic = createCityTraffic(r, trafficTex, lightPosition);
       tiltGroup.add(traffic);
       geometries.add(traffic.geometry);
       materials.add(traffic.material);
@@ -3407,6 +3511,7 @@ export function createSystem3DView(container, systemData, options = {}) {
       ['specular', 'uSpecLoaded', false, 3],
     ].filter(([key]) => cfg[key]);
     const opts = { ...cfg, structure: true, normalHasEmissive: cfg.normalHasEmissive === true,
+      matteRock: ['PdxMeshPlanet', 'PdxMeshTerra', 'PdxMeshClouds'].includes(cfg.shader),
       envMap: envMapTex, lighting: lightingCfg, fallbackTex, lightPosition };
     if (id === 'pc_broken') {
       opts.emissiveColor = '#ff6530';
@@ -3460,7 +3565,6 @@ export function createSystem3DView(container, systemData, options = {}) {
       animated.push({ mesh: root, speed: 0.032 });
     } else if (id === 'pc_habitat') {
       root.scale.setScalar(3.35 * r);
-      model.rotation.x = -Math.PI / 2;
     } else if (id === 'yggdrasil_orchid_3') {
       root.scale.setScalar(4.0 * r);
       root.rotation.set(-0.37, orbitYaw - 1.99, 0, 'YXZ');

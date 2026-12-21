@@ -200,6 +200,7 @@
       "normalMap": "assets/planets/wp_nw_frozen_05_2k_normal_2048_lossless.webp",
       "normalHasEmissive": false,
       "specularMap": "assets/planets/wp_nw_frozen_05_2k_spec_2048.webp",
+      "hasWaterMask": true,
       "nightLights": null,
       "clouds": {
         "map": "assets/clouds/wp_nw_clouds_medium_09_4k_diffuse_2048.webp",

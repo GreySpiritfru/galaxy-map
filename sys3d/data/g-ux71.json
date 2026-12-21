@@ -661,6 +661,7 @@
       "normalMap": "assets/planets/alpine_02_normal_2048.webp",
       "normalHasEmissive": false,
       "specularMap": "assets/planets/methane_01_spec_2048.webp",
+      "hasWaterMask": true,
       "nightLights": null,
       "clouds": {
         "map": "assets/clouds/methane_clouds_01_diffuse_2048.webp",

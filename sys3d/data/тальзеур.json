@@ -1715,6 +1715,7 @@
       "normalMap": "assets/planets/wp_nw_gaia_03_2k_normal_2048_lossless.webp",
       "normalHasEmissive": false,
       "specularMap": "assets/planets/wp_nw_gaia_03_2k_spec_2048.webp",
+      "hasWaterMask": true,
       "nightLights": "assets/planets/night_lights_2048.webp",
       "colonized": true,
       "buildings": 1,
@@ -1784,15 +1785,15 @@
       "isMoon": true,
       "moonOf": 8508,
       "hasRing": false,
-      "texture": "assets/planets/wp_nw_toxic_05_2k_1024.webp",
-      "normalMap": "assets/planets/wp_nw_toxic_05_2k_normal_1024_lossless.webp",
+      "texture": "assets/planets/wp_nw_toxic_05_2k_2048.webp",
+      "normalMap": "assets/planets/wp_nw_toxic_05_2k_normal_2048.webp",
       "normalHasEmissive": false,
-      "specularMap": "assets/planets/wp_nw_toxic_05_2k_spec_1024.webp",
+      "specularMap": "assets/planets/wp_nw_toxic_05_2k_spec_2048.webp",
       "nightLights": null,
       "clouds": {
-        "map": "assets/clouds/wp_nw_clouds_toxic_01_4k_diffuse_1024.webp",
-        "normalMap": "assets/clouds/wp_nw_clouds_toxic_01_2k_normal_1024_lossless.webp",
-        "shadowMap": "assets/clouds/wp_nw_clouds_toxic_01_2k_shadow_diffuse_1024.webp",
+        "map": "assets/clouds/wp_nw_clouds_toxic_01_4k_diffuse_2048.webp",
+        "normalMap": "assets/clouds/wp_nw_clouds_toxic_01_2k_normal_2048.webp",
+        "shadowMap": "assets/clouds/wp_nw_clouds_toxic_01_2k_shadow_diffuse_2048.webp",
         "normalScale": 5.0,
         "opacity": 0.65,
         "speed": 0.042,
@@ -1833,8 +1834,8 @@
       "isMoon": true,
       "moonOf": 8508,
       "hasRing": false,
-      "texture": "assets/planets/wp_nw_cold_barren_13_2k_1024.webp",
-      "normalMap": "assets/planets/wp_nw_cold_barren_13_2k_normal_1024_lossless.webp",
+      "texture": "assets/planets/wp_nw_cold_barren_13_2k_2048.webp",
+      "normalMap": "assets/planets/wp_nw_cold_barren_13_2k_normal_2048.webp",
       "normalHasEmissive": false,
       "specularMap": null,
       "noSpecular": true,
@@ -1848,7 +1849,7 @@
       "entity": 11,
       "entityName": "cold_barren_planet_12_entity",
       "ringTexture": null,
-      "normalScale": 4.88
+      "normalScale": 3.41
     }
   ]
 }
