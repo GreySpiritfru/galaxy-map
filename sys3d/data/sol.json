@@ -205,9 +205,6 @@
       "buildings": 4,
       "clouds": {
         "map": "assets/clouds/clouds_medium_diffuse_2048.webp",
-        "normalMap": "assets/clouds/clouds_medium_normal_2048.webp",
-        "shadowMap": "assets/clouds/clouds_medium_shadow_diffuse_2048.webp",
-        "normalScale": 2.15,
         "opacity": 0.9,
         "speed": 0.042
       },
@@ -275,9 +272,6 @@
       "buildings": 1,
       "clouds": {
         "map": "assets/clouds/clouds_medium_diffuse_2048.webp",
-        "normalMap": "assets/clouds/clouds_medium_normal_2048.webp",
-        "shadowMap": "assets/clouds/clouds_medium_shadow_diffuse_2048.webp",
-        "normalScale": 2.15,
         "opacity": 0.65,
         "speed": 0.042
       },
@@ -476,9 +470,6 @@
       "nightLights": null,
       "clouds": {
         "map": "assets/clouds/wp_nw_clouds_thin_02_4k_diffuse_2048.webp",
-        "normalMap": "assets/clouds/wp_nw_clouds_thin_02_4k_normal_2048.webp",
-        "shadowMap": "assets/clouds/wp_nw_clouds_thin_02_2k_shadow_diffuse_2048.webp",
-        "normalScale": 2.87,
         "opacity": 0.65,
         "speed": 0.042
       },
@@ -513,9 +504,6 @@
       "nightLights": null,
       "clouds": {
         "map": "assets/clouds/wp_nw_clouds_thin_03_4k_diffuse_2048.webp",
-        "normalMap": "assets/clouds/wp_nw_clouds_thin_03_4k_normal_2048.webp",
-        "shadowMap": "assets/clouds/wp_nw_clouds_thin_03_2k_shadow_diffuse_2048.webp",
-        "normalScale": 3.06,
         "opacity": 0.65,
         "speed": 0.042
       },
@@ -551,9 +539,6 @@
       "nightLights": null,
       "clouds": {
         "map": "assets/clouds/wp_nw_clouds_medium_10_4k_diffuse_2048.webp",
-        "normalMap": "assets/clouds/wp_nw_clouds_medium_10_4k_normal_2048.webp",
-        "shadowMap": "assets/clouds/wp_nw_clouds_medium_10_2k_shadow_diffuse_2048.webp",
-        "normalScale": 3.13,
         "opacity": 0.65,
         "speed": 0.042
       },
@@ -621,9 +606,6 @@
       "nightLights": null,
       "clouds": {
         "map": "assets/clouds/methane_clouds_01_diffuse_2048.webp",
-        "normalMap": "assets/clouds/methane_clouds_01_normal_2048_lossless.webp",
-        "shadowMap": "assets/clouds/methane_cloud_shadow_diffuse_2048.webp",
-        "normalScale": 4.0,
         "opacity": 0.65,
         "speed": 0.042
       },

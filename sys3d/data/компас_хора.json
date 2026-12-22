@@ -166,7 +166,7 @@
       "isMoon": false,
       "moonOf": null,
       "hasRing": false,
-      "texture": "assets/planets/barren_01_2048.webp",
+      "texture": "assets/planets/barren_01_2048_nl40.webp",
       "normalMap": "assets/planets/barren_01_normal_2048_lossless.webp",
       "normalHasEmissive": false,
       "specularMap": "assets/planets/barren_01_spec_2048_lossless.webp",
@@ -204,9 +204,6 @@
       "nightLights": null,
       "clouds": {
         "map": "assets/clouds/wp_nw_clouds_medium_09_4k_diffuse_2048.webp",
-        "normalMap": "assets/clouds/wp_nw_clouds_medium_09_4k_normal_2048_lossless.webp",
-        "shadowMap": "assets/clouds/wp_nw_clouds_medium_09_2k_shadow_diffuse_2048.webp",
-        "normalScale": 2.96,
         "opacity": 0.65,
         "speed": 0.042
       },

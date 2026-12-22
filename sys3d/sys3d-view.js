@@ -1,7 +1,7 @@
 import * as THREE from '../js/vendor/three/three.module.min.js?v=1';
 import { OrbitControls } from '../js/vendor/three/OrbitControls.js?v=1';
-import { createMarkers, phenomMarker } from './markers.js?v=43';
-import { makeStructureFallback } from './structures.js?v=43';
+import { createMarkers, phenomMarker } from './markers.js?v=44';
+import { makeStructureFallback } from './structures.js?v=44';
 
 const SYSTEM_FOV = 30;
 const ORBIT_SEGMENTS = 128;
@@ -160,6 +160,8 @@ function createPlanetMaterial(opts) {
       ...(opts.noSpecular ? { NO_SPECULAR: 1 } : {}),
       ...(opts.preserveAbyss ? { LEGACY_REFLECTION: 1 } : {}),
       ...(opts.emissiveFlow ? { EMISSIVE_FLOW: 1 } : {}),
+      ...(opts.spherical ? { SPHERICAL_SURFACE: 1 } : {}),
+      ...(opts.clouds ? { CLOUD_SHADOW: 1 } : {}),
       ...(opts.planetClass === 'pc_city' ? { CITY_SURFACE: 1 } : {}),
       ...(!opts.preserveAbyss && opts.planetClass === 'pc_gas_giant' ? { GAS_GIANT: 1 } : {}),
       ...(['pc_barren', 'pc_barren_cold', 'pc_frozen'].includes(opts.planetClass) ? { ROCK_SURFACE: 1 } : {}),
@@ -176,6 +178,12 @@ function createPlanetMaterial(opts) {
       uNormal: { value: opts.normal || fallbackTex },
       uSpec: { value: opts.specular || fallbackTex },
       uNightLights: { value: opts.nightLights || fallbackTex },
+      ...(opts.clouds ? {
+        uCloudMap: { value: fallbackTex },
+        uCloudLoaded: { value: 0 },
+        uCloudInverse: { value: new THREE.Matrix4() },
+        uShadowStrength: { value: 0.52 * 1.6 * (opts.clouds.opacity ?? 0.72) },
+      } : {}),
       uNightLevel: { value: opts.nightLevel ?? -1 },
       uNightOceanGlint: { value: opts.solarEarth ? 1 : 0 },
       uSelfGlow: { value: opts.selfGlow ?? 0 },
@@ -211,12 +219,20 @@ function createPlanetMaterial(opts) {
       varying vec3 vWorldN;
       varying vec3 vWorldT;
       varying vec3 vWorldB;
+      #ifdef SPHERICAL_SURFACE
+        varying vec3 vLocalPos, vAxisX, vAxisY;
+      #endif
       void main() {
         vUv = uv;
         vec3 localN = normalize(normal);
         vec3 upRef = abs(localN.y) > 0.999 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 1.0, 0.0);
         vec3 localT = normalize(cross(upRef, localN));
         mat3 m3 = mat3(modelMatrix);
+        #ifdef SPHERICAL_SURFACE
+          vLocalPos = position;
+          vAxisX = normalize(m3[0]);
+          vAxisY = normalize(m3[1]);
+        #endif
         vWorldN = normalize(m3 * localN);
         vWorldT = normalize(m3 * localT);
         vWorldB = normalize(cross(vWorldN, vWorldT));
@@ -273,6 +289,22 @@ function createPlanetMaterial(opts) {
       varying vec3 vWorldN;
       varying vec3 vWorldT;
       varying vec3 vWorldB;
+      #ifdef SPHERICAL_SURFACE
+        varying vec3 vLocalPos, vAxisX, vAxisY;
+      #endif
+      #ifdef CLOUD_SHADOW
+        uniform sampler2D uCloudMap;
+        uniform mat4 uCloudInverse;
+        uniform float uCloudLoaded, uShadowStrength;
+      #endif
+
+      vec2 sphereUV(vec3 p) {
+        return vec2(atan(p.z, -p.x) / 6.28318530718, 0.5 + asin(clamp(p.y, -1.0, 1.0)) / 3.14159265359);
+      }
+
+      vec2 wrapGradient(vec2 d) {
+        return vec2(d.x - floor(d.x + 0.5), d.y);
+      }
 
       vec3 fresnelSchlick(vec3 f0, float cosTheta) {
         return f0 + (1.0 - f0) * pow(clamp(1.0 - cosTheta, 0.0, 1.0), 5.0);
@@ -280,6 +312,25 @@ function createPlanetMaterial(opts) {
 
       void main() {
         vec3 geomN = normalize(vWorldN);
+        vec2 uvSurface = vUv;
+        vec2 uvDx = dFdx(vUv), uvDy = dFdy(vUv);
+        vec3 surfT = normalize(vWorldT), surfB = normalize(vWorldB);
+        bool polar = false;
+        #ifdef SPHERICAL_SURFACE
+          // Take derivatives before branching. The longitude wraps once per revolution.
+          vec3 lp = normalize(vLocalPos);
+          vec2 analytic = sphereUV(lp);
+          vec2 ax = wrapGradient(dFdx(analytic)), ay = wrapGradient(dFdy(analytic));
+          polar = abs(lp.y) > 0.80;
+          if (polar) {
+            uvSurface = analytic;
+            uvDx = ax;
+            uvDy = ay;
+            vec3 tangent = cross(vAxisY, geomN);
+            surfT = length(tangent) > 0.0005 ? normalize(tangent) : vAxisX;
+            surfB = normalize(cross(geomN, surfT));
+          }
+        #endif
         vec3 L = normalize(uStarPos - vWorldPos);
         vec3 V = normalize(cameraPosition - vWorldPos);
 
@@ -288,7 +339,7 @@ function createPlanetMaterial(opts) {
         float metal = 0.0;
         float gloss = 0.25;
         if (uHasSpec > 0.5 && uSpecLoaded > 0.5) {
-          vec4 s = texture2D(uSpec, vUv);
+          vec4 s = textureGrad(uSpec, uvSurface, uvDx, uvDy);
           specR = s.r;
           specRemap = s.g * s.g * 0.4;
           metal = (1.0 - (1.0 - s.b) * (1.0 - s.b)) * 0.30;
@@ -310,52 +361,61 @@ function createPlanetMaterial(opts) {
           // PdxMeshGasGiant (pdxmesh.shader:591-602): NormalMap задаёт поток облаков, а нормаль сферы гладкая
           if (uDiffuseLoaded > 0.001) {
             if (uNormalLoaded > 0.5) {
-              vec2 flow = (texture2D(uNormal, vUv).rg - 0.5) * 2.0 * 0.05;
+              vec2 flow = (textureGrad(uNormal, uvSurface, uvDx, uvDy).rg - 0.5) * 2.0 * 0.05;
               float phase = uTime * (38.0 / 628.3185);
               float f0 = fract(phase);
               float f1 = fract(phase + 0.5);
               float blend = abs(f0 * 2.0 - 1.0);
-              vec3 d0 = texture2D(uDiffuse, vUv + flow * f0).rgb;
-              vec3 d1 = texture2D(uDiffuse, vUv + flow * f1).rgb;
+              vec2 flowDx = dFdx(flow), flowDy = dFdy(flow);
+              if (polar) { flowDx = vec2(0.0); flowDy = vec2(0.0); }
+              vec2 uv0 = uvSurface + flow * f0, uv1 = uvSurface + flow * f1;
+              vec2 dx0 = uvDx + flowDx * f0, dy0 = uvDy + flowDy * f0;
+              vec2 dx1 = uvDx + flowDx * f1, dy1 = uvDy + flowDy * f1;
+              vec3 d0 = textureGrad(uDiffuse, uv0, dx0, dy0).rgb;
+              vec3 d1 = textureGrad(uDiffuse, uv1, dx1, dy1).rgb;
               texCol = mix(d0, d1, blend);
               #ifdef EMISSIVE_FLOW
                 // PdxMeshMoltenPlanet stores flow in RG and emissive strength in B.
-                emissiveMask = mix(texture2D(uNormal, vUv + flow * f0).b,
-                                   texture2D(uNormal, vUv + flow * f1).b, blend);
+                emissiveMask = mix(textureGrad(uNormal, uv0, dx0, dy0).b,
+                                   textureGrad(uNormal, uv1, dx1, dy1).b, blend);
               #endif
             } else {
-              texCol = texture2D(uDiffuse, vUv).rgb;
+              texCol = textureGrad(uDiffuse, uvSurface, uvDx, uvDy).rgb;
             }
           }
         } else {
           if (uDiffuseLoaded > 0.001) {
-            texCol = texture2D(uDiffuse, vUv).rgb;
+            texCol = textureGrad(uDiffuse, uvSurface, uvDx, uvDy).rgb;
           }
           // Gas bands have no terrain normal in the source material.
           // Shade their edges gently from the diffuse texture at its own LOD.
           if (uBandRelief > 0.0 && uDiffuseLoaded > 0.001) {
             vec2 dy = vec2(0.0, 1.5 / float(textureSize(uDiffuse, 0).y));
-            vec3 delta = texture2D(uDiffuse, vUv - dy).rgb - texture2D(uDiffuse, vUv + dy).rgb;
+            vec3 delta = textureGrad(uDiffuse, uvSurface - dy, uvDx, uvDy).rgb
+                       - textureGrad(uDiffuse, uvSurface + dy, uvDx, uvDy).rgb;
             float slope = clamp(dot(delta, vec3(0.30, 0.59, 0.11)) * uBandRelief, -0.22, 0.22);
-            N = normalize(geomN + slope * normalize(vWorldB));
+            N = normalize(geomN + slope * surfB);
           }
           if (uHasNormal > 0.5 && uNormalLoaded > 0.5) {
-            vec4 nTex = texture2D(uNormal, vUv);
+            vec4 nTex = textureGrad(uNormal, uvSurface, uvDx, uvDy);
             #ifdef CITY_SURFACE
               // Filter the steepest city normals without blurring the light mask in B.
-              vec2 footprint = fwidth(vUv) * vec2(textureSize(uNormal, 0));
+              vec2 footprint = (abs(uvDx) + abs(uvDy)) * vec2(textureSize(uNormal, 0));
               float closeUp = 1.0 - smoothstep(0.55, 2.6, max(footprint.x, footprint.y));
-              nTex.rg = mix(nTex.rg, textureLod(uNormal, vUv, 1.0).rg, 0.38 * closeUp);
+              nTex.rg = mix(nTex.rg, textureLod(uNormal, uvSurface, 1.0).rg, 0.38 * closeUp);
             #endif
             vec2 xy = nTex.rg * 2.0 - 1.0;
             float z = uPackedEmission > 0.5 ? sqrt(max(0.0, 1.0 - dot(xy, xy))) : nTex.b * 2.0 - 1.0;
             float normalScale = uNormalScale;
+            #ifdef SPHERICAL_SURFACE
+              normalScale *= smoothstep(0.0, 0.055, min(uvSurface.y, 1.0 - uvSurface.y));
+            #endif
             #ifdef CITY_SURFACE
-              normalScale *= 0.62;
+              normalScale *= 0.62 * 0.85;
             #endif
             vec3 nLocal = vec3(xy * normalScale, max(0.05, z));
             nLocal = normalize(nLocal);
-            N = normalize(normalize(vWorldT) * nLocal.x + normalize(vWorldB) * nLocal.y + geomN * nLocal.z);
+            N = normalize(surfT * nLocal.x + surfB * nLocal.y + geomN * nLocal.z);
             if (uHasEmissive > 0.5) {
               emissiveMask = uPackedEmission > 0.5 ? nTex.b : nTex.a;
             }
@@ -395,6 +455,19 @@ function createPlanetMaterial(opts) {
         float normFactor = min((nonLinGloss + 2.0) / 8.0, 5.0);
 
         float transmission = sunlightAt(vWorldPos);
+        #ifdef CLOUD_SHADOW
+          if (uCloudLoaded > 0.5) {
+            // Intersect the ray to the star with the rotating unit cloud shell.
+            vec3 p = (uCloudInverse * vec4(vWorldPos, 1.0)).xyz;
+            vec3 ray = normalize(mat3(uCloudInverse) * L);
+            float h = dot(p, ray);
+            vec3 q = normalize(p + ray * (sqrt(max(0.0, h*h + 1.0 - dot(p,p))) - h));
+            vec2 tc = sphereUV(q);
+            vec2 dx = wrapGradient(dFdx(tc)), dy = wrapGradient(dFdy(tc));
+            float a = textureGrad(uCloudMap, tc, dx * 1.5, dy * 1.5).a;
+            transmission *= 1.0 - clamp(a * uShadowStrength * smoothstep(0.0, 0.35, dot(geomN, L)), 0.0, 1.0);
+          }
+        #endif
         #ifdef RING_SHADOW
           vec3 rel = vWorldPos - uRingBody.xyz;
           float incidence = dot(uRingNormal, L);
@@ -556,7 +629,7 @@ function createPlanetMaterial(opts) {
           color = mix(color, albedo * 2.0, emissiveMask);
         #endif
         if (uHasNightLights > 0.5 && uNightLoaded > 0.5) {
-          vec4 city = texture2D(uNightLights, vUv);
+          vec4 city = textureGrad(uNightLights, uvSurface, uvDx, uvDy);
           float coverage = uNightLevel < 0.0 ? 1.0 : clamp((uNightLevel - (1.0 - city.a)) * 4.0, 0.0, 1.0);
           float brightness = darkness * night * specR * dot(city.rgb, vec3(0.5)) * coverage;
           color += city.rgb * brightness;
@@ -858,60 +931,7 @@ function createModelGeometry(buf, sub) {
   return geo;
 }
 
-function createCloudShadowMaterial(shadowTex, opacity, eclipse) {
-  return new THREE.ShaderMaterial({
-    defines: eclipse.defines,
-    uniforms: {
-      ...eclipse.uniforms,
-      uMap: { value: shadowTex },
-      uMapLoaded: { value: 0.0 },
-      uOpacity: { value: opacity ?? 0.7 },
-    },
-    vertexShader: `
-      uniform vec3 uStarPos;
-      varying vec2 vUv;
-      varying vec3 vWorldPos;
-      varying vec3 vWorldN;
-      void main() {
-        vWorldN = normalize(mat3(modelMatrix) * normal);
-        vec4 wPos = modelMatrix * vec4(position, 1.0);
-        // Project towards the light across the gap between the two spheres.
-        vec3 L = normalize((uStarPos - wPos.xyz) * mat3(modelMatrix));
-        vec3 T = vec3(sin(uv.x * 6.283185), 0.0, cos(uv.x * 6.283185));
-        vec2 slope = vec2(dot(L, T), dot(L, cross(normal, T)));
-        vUv = uv + slope * (0.018 / max(0.28, dot(normal, L)))
-                   / vec2(6.283185 * max(0.12, length(normal.xz)), 3.141593);
-        vWorldPos = wPos.xyz;
-        gl_Position = projectionMatrix * viewMatrix * wPos;
-      }
-    `,
-    fragmentShader: `
-      precision highp float;
-      uniform sampler2D uMap;
-      uniform float uMapLoaded;
-      uniform float uOpacity;
-      ${eclipseGLSL}
-      varying vec2 vUv;
-      varying vec3 vWorldPos;
-      varying vec3 vWorldN;
-      void main() {
-        if (uMapLoaded < 0.5) discard;
-        vec3 N = normalize(vWorldN);
-        vec3 V = normalize(cameraPosition - vWorldPos);
-        if (dot(N, V) < 0.19) discard;
-        vec3 L = normalize(uStarPos - vWorldPos);
-        vec4 shadow = texture2D(uMap, vUv);
-        float sunFade = smoothstep(0.0, 0.35, dot(N, L)) * sunlightAt(vWorldPos);
-        gl_FragColor = vec4(shadow.rgb, shadow.a * uOpacity * 0.52 * sunFade);
-      }
-    `,
-    ...blendByOpacity,
-    transparent: true,
-    depthWrite: false,
-  });
-}
-
-function createCloudMaterial(cloudTex, cloudNormTex, clouds, lighting, eclipse, citySmog) {
+function createCloudMaterial(cloudTex, clouds, lighting, eclipse, citySmog) {
   const lt = lighting || {};
   return new THREE.ShaderMaterial({
     ...blendByOpacity,
@@ -919,14 +939,10 @@ function createCloudMaterial(cloudTex, cloudNormTex, clouds, lighting, eclipse, 
     uniforms: {
       ...eclipse.uniforms,
       uMap: { value: cloudTex },
-      uNormal: { value: cloudNormTex || cloudTex },
       uMapLoaded: { value: 0.0 },
-      uNormalLoaded: { value: 0.0 },
-      uHasNormal: { value: cloudNormTex ? 1.0 : 0.0 },
       uOpacity: { value: clouds.opacity ?? 0.75 },
       uTint: { value: new THREE.Color(clouds.tint ?? '#ffffff')
         .multiply(new THREE.Color(...(clouds.albedoGain ?? [1, 1, 1]))) },
-      uNormalScale: { value: clouds.normalScale ?? 1.65 },
       uWhiteMix: { value: clouds.whiteMix ?? 0.36 },
       uStarColor: { value: new THREE.Color(lt.starColor || '#f0e8cc') },
       uStarIntensity: { value: lt.starIntensity ?? 2.5 },
@@ -937,17 +953,11 @@ function createCloudMaterial(cloudTex, cloudNormTex, clouds, lighting, eclipse, 
       varying vec2 vUv;
       varying vec3 vWorldPos;
       varying vec3 vWorldN;
-      varying vec3 vWorldT;
-      varying vec3 vWorldB;
       void main() {
         vUv = uv;
         vec3 localN = normalize(normal);
-        vec3 upRef = abs(localN.y) > 0.999 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 1.0, 0.0);
-        vec3 localT = normalize(cross(upRef, localN));
         mat3 m3 = mat3(modelMatrix);
         vWorldN = normalize(m3 * localN);
-        vWorldT = normalize(m3 * localT);
-        vWorldB = normalize(cross(vWorldN, vWorldT));
         vec4 wPos = modelMatrix * vec4(position, 1.0);
         vWorldPos = wPos.xyz;
         gl_Position = projectionMatrix * viewMatrix * wPos;
@@ -957,14 +967,10 @@ function createCloudMaterial(cloudTex, cloudNormTex, clouds, lighting, eclipse, 
       precision highp float;
       ${eclipseGLSL}
       uniform sampler2D uMap;
-      uniform sampler2D uNormal;
       uniform float uMapLoaded;
-      uniform float uNormalLoaded;
-      uniform float uHasNormal;
       uniform float uOpacity;
       uniform vec3 uTint;
       uniform float uWhiteMix;
-      uniform float uNormalScale;
       uniform vec3 uStarColor;
       uniform float uStarIntensity;
       uniform vec3 uBackLightColor;
@@ -972,38 +978,28 @@ function createCloudMaterial(cloudTex, cloudNormTex, clouds, lighting, eclipse, 
       varying vec2 vUv;
       varying vec3 vWorldPos;
       varying vec3 vWorldN;
-      varying vec3 vWorldT;
-      varying vec3 vWorldB;
       void main() {
         if (uMapLoaded < 0.5) discard;
         vec3 geomN = normalize(vWorldN);
         vec3 V = normalize(cameraPosition - vWorldPos);
-        // Точный clip облаков с лимба из pdxmesh.shader:613
-        if (dot(geomN, V) < 0.27) discard;
 
         vec4 tex = texture2D(uMap, vUv);
-        float alpha = tex.a * uOpacity;
+        float alpha = tex.a * uOpacity * smoothstep(0.0, 0.27, dot(geomN, V));
         if (alpha < 0.01) discard;
 
         vec3 L = normalize(uStarPos - vWorldPos);
         vec3 N = normalize(mix(geomN, L, 0.01 + 0.10 * tex.a));
-        float relief = uHasNormal * uNormalLoaded;
-        if (relief > 0.5) {
-          vec3 nTex = texture2D(uNormal, vUv).rgb * 2.0 - 1.0;
-          nTex.xy *= uNormalScale;
-          N = normalize(normalize(vWorldT) * nTex.x + normalize(vWorldB) * nTex.y + N * nTex.z);
-        }
         float mu = dot(geomN, L);
         float day = smoothstep(-0.09, 0.12, mu) * sunlightAt(vWorldPos);
         float diffuse = max(dot(N, L), 0.0);
         vec3 sun = uStarColor * uStarIntensity * 0.72 * day;
-        // A soft back light picks up cloud relief across the terminator.
+        // Keep the original night scattering after removing the cloud normal map.
         // Leave the night surface and lights visible through the cloud layer.
         float back = max(-dot(N, L), 0.0);
         vec3 ambient = max(uAmbientColor, vec3(0.055, 0.070, 0.095));
         vec3 base = mix(tex.rgb, vec3(1.0), uWhiteMix) * uTint;
         // A little scattered light keeps dark, tinted clouds distinct from the ground.
-        float night = (1.0 - day) * relief;
+        float night = 1.0 - day;
         vec3 scatter = mix(base, sqrt(max(base, vec3(0.0))), 0.5 * night);
         vec3 fill = uBackLightColor * back * (0.22 + 0.16 * night) + ambient * 0.14;
         #ifdef CITY_SMOG
@@ -1012,7 +1008,7 @@ function createCloudMaterial(cloudTex, cloudNormTex, clouds, lighting, eclipse, 
           fill += vec3(0.090, 0.086, 0.082) * (1.0 - day) * (0.5 + 0.5 * tex.a);
           float nightOpacity = 0.56;
         #else
-          float nightOpacity = mix(0.16, 0.32, relief);
+          float nightOpacity = 0.32;
         #endif
         gl_FragColor = vec4(base * sun * diffuse + scatter * fill,
                             alpha * mix(nightOpacity, 1.0, day));
@@ -2996,8 +2992,10 @@ export function createSystem3DView(container, systemData, options = {}) {
     };
   }
 
+  const closeSphere = new THREE.SphereGeometry(1, 96, 64);
   const highSphere = new THREE.SphereGeometry(1, 56, 40);
   const medSphere = new THREE.SphereGeometry(1, 32, 24);
+  geometries.add(closeSphere);
   geometries.add(highSphere);
   geometries.add(medSphere);
 
@@ -3328,6 +3326,7 @@ export function createSystem3DView(container, systemData, options = {}) {
     const palette = b.isStar ? starPalette(b, isSol) : null;
     const isBlackHole = b.starKind === 'blackHole';
     const isBrownDwarf = b.starKind === 'brownDwarf';
+    const isAst = isAsteroid(b);
     const solarEarth = isSol && b.rawName === 'NAME_Earth';
     const nightLevel = solarEarth ? undefined : Math.floor(0.99 + (b.buildings ?? 0) * 4 / 14) / 3;
     let mat;
@@ -3368,6 +3367,8 @@ export function createSystem3DView(container, systemData, options = {}) {
       const useFlow = emissiveFlow || (b.surfaceShader ? b.surfaceShader === 'PdxMeshGasGiant' : b.planetClass === 'pc_gas_giant');
       pm = createPlanetMaterial({
         eclipse,
+        spherical: !isAst && !preserveAbyss,
+        clouds: b.clouds?.map ? b.clouds : null,
         diffuse: diffTex,
         normal: normTex,
         useFlow, emissiveFlow, lightsAlways, planetClass: b.planetClass,
@@ -3403,11 +3404,11 @@ export function createSystem3DView(container, systemData, options = {}) {
     }
     materials.add(mat);
 
-    const isAst = isAsteroid(b);
     const bodyGeo = isAst ? asteroidGeometry(b.id, b.planetClass === 'pc_ice_asteroid', 4)
       : (b.isMoon ? medSphere : highSphere);
     if (isAst) geometries.add(bodyGeo);
     const mesh = new THREE.Mesh(bodyGeo, mat);
+    if (!isAst && !preserveAbyss && (!b.isStar || isBrownDwarf)) state.surfaceMesh = mesh;
     // Write horizon depth before luminous surfaces can write alpha behind it.
     if (isBlackHole && !preserveAbyss) mesh.renderOrder = -1;
     mesh.scale.setScalar(r);
@@ -3500,37 +3501,27 @@ export function createSystem3DView(container, systemData, options = {}) {
     }
 
     // Двухслойные облака WP's New Worlds (тень 1.018× + облака 1.036×)
-    if (b.clouds && b.clouds.map) {
-      if (b.clouds.shadowMap) {
-        let sMat = null;
-        const sTex = loadCachedTexture(b.clouds.shadowMap, true, false, () => {
-          if (sMat) sMat.uniforms.uMapLoaded.value = 1.0;
-        });
-        sMat = createCloudShadowMaterial(sTex, b.clouds.opacity ?? 0.72, eclipse);
-        if (sTex.userData.loaded) sMat.uniforms.uMapLoaded.value = 1.0;
-        materials.add(sMat);
-        const sMesh = new THREE.Mesh(medSphere, sMat);
-        sMesh.scale.setScalar(r * 1.018);
-        tiltGroup.add(sMesh);
-        animated.push({ mesh: sMesh, speed: spin + (b.clouds.speed || 0.04) });
-      }
+    if (b.clouds?.map) {
       let cMat = null;
-      let cNorm = null;
       const cTex = loadCachedTexture(b.clouds.map, true, false, () => {
         if (cMat) cMat.uniforms.uMapLoaded.value = 1.0;
       });
-      cNorm = b.clouds.normalMap ? loadCachedTexture(b.clouds.normalMap, false, false, () => {
-        if (cMat) cMat.uniforms.uNormalLoaded.value = 1.0;
-      }) : null;
-      const citySmog = !preserveAbyss && b.planetClass === 'pc_city' && !b.clouds.normalMap;
-      cMat = createCloudMaterial(cTex, cNorm, b.clouds, lightingCfg, eclipse, citySmog);
+      const citySmog = !preserveAbyss && b.planetClass === 'pc_city';
+      cMat = createCloudMaterial(cTex, b.clouds, lightingCfg, eclipse, citySmog);
       if (cTex.userData.loaded) cMat.uniforms.uMapLoaded.value = 1.0;
-      if (cNorm && cNorm.userData.loaded) cMat.uniforms.uNormalLoaded.value = 1.0;
       materials.add(cMat);
       const cMesh = new THREE.Mesh(medSphere, cMat);
-      cMesh.scale.setScalar(r * 1.036);
+      cMesh.scale.setScalar(r * 1.022);
       tiltGroup.add(cMesh);
       animated.push({ mesh: cMesh, speed: spin + (b.clouds.speed || 0.04) });
+      if (mat.uniforms?.uCloudInverse) {
+        mat.uniforms.uCloudMap.value = cTex;
+        mat.uniforms.uCloudLoaded = cMat.uniforms.uMapLoaded;
+        // The scene matrices already include this frame's spin, tilt and orbital motion.
+        mesh.onBeforeRender = () => {
+          mat.uniforms.uCloudInverse.value.copy(cMesh.matrixWorld).invert();
+        };
+      }
     }
 
     // Внешняя атмосфера (BackSide r * 1.167, PixelPdxMeshAtmosphere)
@@ -4063,7 +4054,7 @@ export function createSystem3DView(container, systemData, options = {}) {
           paths.add(body.texture);
           if (body === b) {
             for (const path of [b.normalMap, b.specularMap, b.nightLights, b.ringTexture,
-              b.clouds?.map, b.clouds?.normalMap, b.clouds?.shadowMap]) paths.add(path);
+              b.clouds?.map]) paths.add(path);
           }
         }
       }
@@ -4320,6 +4311,21 @@ export function createSystem3DView(container, systemData, options = {}) {
     }
   }
 
+  function updateSurfaceDetail() {
+    let near = 0.5;
+    for (const { surfaceMesh, group, radius, body } of bodies) {
+      if (!surfaceMesh) continue;
+      const d2 = camera.position.distanceToSquared(group.position);
+      // Use the finer sphere only at close range, including manual zoom and flybys.
+      surfaceMesh.geometry = d2 < 64 * radius * radius ? closeSphere : (body.isMoon ? medSphere : highSphere);
+      if (d2 < (radius + 1) ** 2) near = Math.min(near, Math.max(0.02, radius * 0.05));
+    }
+    if (camera.near !== near) {
+      camera.near = near;
+      camera.updateProjectionMatrix();
+    }
+  }
+
   function tick(now) {
     if (disposed) return;
     if (paused || document.hidden) {
@@ -4379,6 +4385,7 @@ export function createSystem3DView(container, systemData, options = {}) {
       }
     }
     controls.update();
+    updateSurfaceDetail();
     if (markers && viewH) markers.update(camera, viewH);
 
     if (useBloom && bloom) {

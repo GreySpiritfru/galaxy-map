@@ -17,6 +17,9 @@ import json
 import math
 import re
 import struct
+import subprocess
+import tempfile
+import shutil
 import sys
 import zipfile
 from pathlib import Path
@@ -240,6 +243,24 @@ def is_lossless_webp(path: Path) -> bool:
         return stream.read(16)[12:16] == b"VP8L"
 
 
+def save_rgb(im, dst, level, preserve_blue=False):
+    """Use libwebp cwebp from PATH. Never apply near-lossless to flow maps."""
+    exe = shutil.which("cwebp")
+    if not exe:
+        raise FileNotFoundError("Install libwebp cwebp and add it to PATH")
+    with tempfile.TemporaryDirectory() as tmp:
+        src, result = Path(tmp) / "rgb.png", Path(tmp) / "rgb.webp"
+        im.save(src, compress_level=1)
+        subprocess.run([exe, "-quiet", "-near_lossless", str(level), "-m", "4",
+                        str(src), "-o", str(result)], check=True)
+        if preserve_blue:
+            with Image.open(result) as encoded:
+                rgb = encoded.convert("RGB")
+            rgb = Image.merge("RGB", (*rgb.split()[:2], im.getchannel("B")))
+            rgb.save(result, "WEBP", lossless=True, exact=True, method=4)
+        shutil.copyfile(result, dst)
+
+
 def convert_dds_webp(
     src: Path,
     dst: Path,
@@ -251,6 +272,7 @@ def convert_dds_webp(
     rebuild: bool = False,
     data_map: bool = False,
     premultiply_fade_edges: bool = False,
+    packing: str = "",
 ) -> str:
     dst.parent.mkdir(parents=True, exist_ok=True)
     if rebuild or not dst.exists() or (data_map and not is_lossless_webp(dst)):
@@ -282,7 +304,20 @@ def convert_dds_webp(
                 im = im.resize((max_w, max_h), Image.Resampling.LANCZOS)
         elif premultiply_fade_edges and (im.width < max_w or im.height < max_h):
             im = im.resize((max_w, max_h), Image.Resampling.LANCZOS)
-        im.save(dst, "WEBP", quality=quality, method=4, lossless=data_map, exact=data_map)
+        if packing == "nl40":
+            save_rgb(im, dst, 40)
+        elif packing == "spec":
+            values = np.array(im)
+            values[:, :, 1:] &= 0xF8  # R keeps the full shoreline mask.
+            Image.fromarray(values).save(dst, "WEBP", lossless=True, exact=True, method=4)
+        elif packing == "cloud":
+            # Keep the tested q82 base, then filter only the polar caps.
+            buf = io.BytesIO()
+            im.save(buf, "WEBP", quality=quality, method=4)
+            cap = smooth_polar_cloud_rgba(np.asarray(Image.open(buf).convert("RGBA")))
+            Image.fromarray(cap).save(dst, "WEBP", lossless=True, exact=True, method=4)
+        else:
+            im.save(dst, "WEBP", quality=quality, method=4, lossless=data_map, exact=data_map)
     return str(dst.relative_to(ROOT / "sys3d")).replace("\\", "/")
 
 
@@ -294,6 +329,7 @@ def convert_normal_dds_webp(
     quality: int = 88,
     rebuild: bool = False,
     allow_emissive: bool = True,
+    flow: bool = False,
 ) -> tuple[str, bool]:
     """
     Распаковывает DXT5nm normal map Stellaris (standardfuncsgfx.fxh:542-549):
@@ -365,7 +401,10 @@ def convert_normal_dds_webp(
             )
         out_im = Image.fromarray(out_arr)
 
-    out_im.save(dst, "WEBP", quality=quality, method=4, lossless=True)
+    if flow:
+        out_im.save(dst, "WEBP", quality=quality, method=4, lossless=True)
+    else:
+        save_rgb(out_im, dst, 30, preserve_blue=has_emissive)
     return str(dst.relative_to(ROOT / "sys3d")).replace("\\", "/"), has_emissive
 
 
@@ -595,16 +634,12 @@ class PlanetAssets:
         if not diffuse:
             raise FileNotFoundError(f"Нет материала для {name}")
         clouds = layers.get("clouds_geosphereShape", "")
-        shadow = layers.get("clouds_shadow_geosphereShape", "")
         if not clouds and field(body, "pdxmesh") == "planet_clouded_mesh":
             # Встроенный материал planet_clouded.mesh при отсутствии переопределения (Марс).
-            clouds = "texture_diffuse=clouds_medium_diffuse.dds texture_normal=clouds_medium_normal.dds"
-            shadow = "texture_diffuse=clouds_medium_shadow_diffuse.dds"
-        cloud_maps = (self.texture(field(clouds, "texture_diffuse")),
-                      self.texture(field(clouds, "texture_normal")),
-                      self.texture(field(shadow, "texture_diffuse")))
+            clouds = "texture_diffuse=clouds_medium_diffuse.dds"
+        cloud_map = self.texture(field(clouds, "texture_diffuse"))
         night = self.texture("night_lights.dds") if b["colonized"] else None
-        return diffuse.stem.lower().removesuffix("_diffuse"), diffuse, normal, spec, night, cloud_maps
+        return diffuse.stem.lower().removesuffix("_diffuse"), diffuse, normal, spec, night, cloud_map
 
 
 class SystemAssets:
@@ -861,7 +896,7 @@ MANUAL_PLANET_GRADES = {
     ("b_star", "toxic_planet_05_entity"): {
         "atmosphere": {"color": "#9e92e8"},
         "body": {"albedoGain": [0.65, 0.7, 3.6], "normalScale": 5.0, "hazeReflection": 1.35},
-        "clouds": {"albedoGain": [0.86, 0.93, 1.55], "normalScale": 5.0, "whiteMix": 0.12},
+        "clouds": {"albedoGain": [0.86, 0.93, 1.55], "whiteMix": 0.12},
     },
 }
 
@@ -899,36 +934,57 @@ def normal_amplitude_std(src: Path, max_w: int, max_h: int) -> float:
 
 
 def normal_relief_profile(src: Path | None, max_w: int, max_h: int, *, is_asteroid: bool, pclass: str,
-                          surface_shader: str = "", is_cloud: bool = False) -> float | None:
+                          surface_shader: str = "") -> float | None:
     """Continuous gain for quiet maps. Leave high-contrast normals at the shader default."""
     if (not src or is_asteroid or surface_shader == "PdxMeshGasGiant"
             or pclass == "pc_gas_giant" or "nonormal" in src.stem.lower()):
         return None
     std = normal_amplitude_std(src, max_w, max_h)
-    base, target, ceiling = (1.65, 19.0, 4.0) if is_cloud else (1.25, 7.7, 5.0)
+    base, target, ceiling = 1.25, 7.7, 5.0
     # Smooth max of the base gain and the gain required for the target RMS.
     scale = min(ceiling, (base**4 + (target / max(std, 0.5))**4)**0.25)
     return round(scale, 2) if round(scale, 2) > base else None
 
 
-def export_clouds(sources, dest, width, rebuild):
-    diffuse, normal, shadow = sources
+def smooth_polar_cloud_rgba(arr: np.ndarray, cap_deg: float = 8.0) -> np.ndarray:
+    a = arr.copy()
+    h, w = a.shape[:2]
+    for j in range(round(h * cap_deg / 180)):
+        dist = (j + 0.5) * 180 / h
+        t = max(0.0, 1.0 - dist / cap_deg)
+        t = t * t * (3.0 - 2.0 * t)
+        for i in (j, h - 1 - j):
+            src_row = a[i].astype(float)
+            alpha_row = src_row[:, 3:4] / 255.0
+            a_sum = float(alpha_row.sum())
+            if a_sum > 1e-3:
+                row_avg_rgb = (src_row[:, :3] * alpha_row).sum(axis=0) / a_sum
+            else:
+                row_avg_rgb = src_row[:, :3].mean(axis=0)
+            v = src_row.copy()
+            v[:, :3] *= alpha_row
+            kernel = np.exp(-2 * np.pi**2 * (np.fft.rfftfreq(w) * min(w, 18 * t / dist))**2)
+            line = np.fft.irfft(np.fft.rfft(v, axis=0) * kernel[:, None], n=w, axis=0)
+            k = np.clip((dist - 0.15) / 2.5, 0.0, 1.0)
+            k = k * k * (3.0 - 2.0 * k)
+            line = line * k + v.mean(axis=0) * (1.0 - k)
+            out_a = np.clip(line[:, 3:4], 0.0, 255.0)
+            valid = out_a[:, 0] >= 1.0
+            rgb = np.empty_like(line[:, :3])
+            rgb[valid] = line[valid, :3] * (255.0 / out_a[valid])
+            rgb[~valid] = row_avg_rgb
+            line[:, :3] = np.clip(rgb, 0.0, 255.0)
+            line[:, 3:4] = out_a
+            a[i] = np.rint(line).clip(0, 255).astype(np.uint8)
+    return a
+
+
+def export_clouds(diffuse, dest, width, rebuild):
     if not diffuse:
         return None
-    height = width // 2
-    result = {}
-    for key, path in zip(("map", "normalMap", "shadowMap"), sources):
-        if not path:
-            result[key] = None
-            continue
-        target = dest / f"{path.stem.lower()}_{width}.webp"
-        if key == "normalMap":
-            result[key], _ = convert_normal_dds_webp(
-                path, data_map_path(target), width, height, quality=80, rebuild=rebuild, allow_emissive=False
-            )
-        else:
-            result[key] = convert_dds_webp(path, target, width, height, rgba=True, quality=82, rebuild=rebuild)
-    return result
+    target = dest / f"{diffuse.stem.lower()}_{width}.webp"
+    return {"map": convert_dds_webp(diffuse, target, width, width // 2, rgba=True,
+                                    quality=82, rebuild=rebuild, packing="cloud")}
 
 
 def build_system(slug_ru: str, save_path: Path, mod_dir: Path, game_dir: Path, rebuild: bool = False,
@@ -1096,7 +1152,7 @@ def build_system(slug_ru: str, save_path: Path, mod_dir: Path, game_dir: Path, r
                 entity_scale = 1.5
             else:
                 entity_scale = 11.0
-            tex_slug, diff_src, norm_src, spec_src, night_src, cloud_maps = catalog.resolve(b)
+            tex_slug, diff_src, norm_src, spec_src, night_src, cloud_map = catalog.resolve(b)
             if dwarf_surface:
                 diff_src, norm_src, spec_src = (catalog.texture(name) for name in dwarf_surface)
                 if not all((diff_src, norm_src, spec_src)):
@@ -1110,8 +1166,12 @@ def build_system(slug_ru: str, save_path: Path, mod_dir: Path, game_dir: Path, r
                 max_w, max_h = 2048, 2048
             else:
                 max_w, max_h = 2048, 1024
+            # The frozen Abyss scene still uses the original barren_01 colour.
+            suffix = "_nl40" if tex_slug == "barren_01" else ""
             tex_rel = convert_dds_webp(
-                diff_src, assets_dir / "planets" / f"{tex_slug}_{max_w}.webp", max_w, max_h, rgba=False, quality=88, check_equirect=not is_asteroid or bool(dwarf_surface), rebuild=rebuild
+                diff_src, assets_dir / "planets" / f"{tex_slug}_{max_w}{suffix}.webp",
+                max_w, max_h, check_equirect=not is_asteroid or bool(dwarf_surface),
+                rebuild=rebuild, packing="nl40"
             )
 
             normal_rel = None
@@ -1124,7 +1184,7 @@ def build_system(slug_ru: str, save_path: Path, mod_dir: Path, game_dir: Path, r
                 norm_slug = norm_src.stem.replace("_normals", "").replace("_normal", "").lower()
                 normal_rel, normal_emissive = convert_normal_dds_webp(
                     norm_src, data_map_path(assets_dir / "planets" / f"{norm_slug}_normal_{max_w}.webp"),
-                    max_w, max_h, rebuild=rebuild
+                    max_w, max_h, rebuild=rebuild, flow=surf_shader in ("PdxMeshGasGiant", "PdxMeshMoltenPlanet")
                 )
             # Газовые гиганты без карты нормалей (или с nonormal.dds) получают мягкое затенение полос по diffuse (приближение).
             if pclass == "pc_gas_giant" and not normal_rel and surf_shader != "PdxMeshGasGiant":
@@ -1136,7 +1196,7 @@ def build_system(slug_ru: str, save_path: Path, mod_dir: Path, game_dir: Path, r
                 spec_slug = spec_src.stem.replace("_specular", "").replace("_spec", "").lower()
                 spec_rel = convert_dds_webp(
                     spec_src, data_map_path(assets_dir / "planets" / f"{spec_slug}_spec_{max_w}.webp"),
-                    max_w, max_h, rgba=True, data_map=True, rebuild=rebuild
+                    max_w, max_h, rgba=True, data_map=True, rebuild=rebuild, packing="spec"
                 )
                 if pclass not in ("pc_molten", "pc_city"):
                     with Image.open(spec_src) as spec_im:
@@ -1166,17 +1226,11 @@ def build_system(slug_ru: str, save_path: Path, mod_dir: Path, game_dir: Path, r
                     night_src, assets_dir / "planets/night_lights_2048.webp", 2048, 1024, rgba=True, quality=88, check_equirect=True, rebuild=rebuild
                 )
 
-            cloud_relief = normal_relief_profile(
-                cloud_maps[1] if cloud_maps and len(cloud_maps) > 1 else None, max_w, max_h,
-                is_asteroid=False, pclass=pclass, is_cloud=True
-            )
-            clouds = export_clouds(cloud_maps, assets_dir / "clouds", max_w, rebuild)
+            clouds = export_clouds(cloud_map, assets_dir / "clouds", max_w, rebuild)
             if clouds:
-                if cloud_relief:
-                    clouds["normalScale"] = cloud_relief
                 clouds["opacity"] = 0.9 if pclass == "pc_continental" else 0.65
                 clouds["speed"] = 0.042
-                if "purple" in cloud_maps[0].stem.lower():
+                if "purple" in cloud_map.stem.lower():
                     # PdxMeshClouds использует исходный RGB, без подмешивания белого.
                     clouds.update(whiteMix=0.0, opacity=0.90)
 

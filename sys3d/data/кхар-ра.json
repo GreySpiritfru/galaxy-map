@@ -348,9 +348,6 @@
       "buildings": 4,
       "clouds": {
         "map": "assets/clouds/wp_nw_clouds_thin_05_4k_diffuse_2048.webp",
-        "normalMap": "assets/clouds/wp_nw_clouds_thin_05_4k_normal_2048.webp",
-        "shadowMap": "assets/clouds/wp_nw_clouds_thin_05_2k_shadow_diffuse_2048.webp",
-        "normalScale": 3.01,
         "opacity": 0.65,
         "speed": 0.042
       },
@@ -516,9 +513,6 @@
       "nightLights": null,
       "clouds": {
         "map": "assets/clouds/clouds_thin_diffuse_2048.webp",
-        "normalMap": "assets/clouds/clouds_thin_normal_2048_lossless.webp",
-        "shadowMap": "assets/clouds/clouds_thin_shadow_diffuse_2048.webp",
-        "normalScale": 2.99,
         "opacity": 0.65,
         "speed": 0.042
       },

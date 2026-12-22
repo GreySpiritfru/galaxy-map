@@ -1670,9 +1670,6 @@
       "nightLights": null,
       "clouds": {
         "map": "assets/clouds/toxic_clouds_purple_diffuse_2048.webp",
-        "normalMap": "assets/clouds/toxic_clouds_normal_2048.webp",
-        "shadowMap": "assets/clouds/toxic_cloud_shadow_diffuse_2048.webp",
-        "normalScale": 1.87,
         "opacity": 0.78,
         "speed": 0.042,
         "whiteMix": 0.0,
@@ -1721,9 +1718,6 @@
       "buildings": 1,
       "clouds": {
         "map": "assets/clouds/wp_nw_clouds_medium_05_4k_diffuse_2048.webp",
-        "normalMap": "assets/clouds/wp_nw_clouds_medium_05_4k_normal_2048_lossless.webp",
-        "shadowMap": "assets/clouds/wp_nw_clouds_medium_05_2k_shadow_diffuse_2048.webp",
-        "normalScale": 3.06,
         "opacity": 0.65,
         "speed": 0.042
       },
@@ -1792,9 +1786,6 @@
       "nightLights": null,
       "clouds": {
         "map": "assets/clouds/wp_nw_clouds_toxic_01_4k_diffuse_2048.webp",
-        "normalMap": "assets/clouds/wp_nw_clouds_toxic_01_2k_normal_2048.webp",
-        "shadowMap": "assets/clouds/wp_nw_clouds_toxic_01_2k_shadow_diffuse_2048.webp",
-        "normalScale": 5.0,
         "opacity": 0.65,
         "speed": 0.042,
         "albedoGain": [
