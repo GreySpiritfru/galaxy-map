@@ -9,7 +9,7 @@
    в модале, район/здание — Феном на вкладке схемы.
    options: {tab, instant} — вкладка (rolls, notes) и без перелёта камеры.
    ============================================================ */
-import { resolveAddress } from './records.js?v=300';
+import { resolveAddress } from './records.js?v=301';
 
 let registry = null;
 let markReady;

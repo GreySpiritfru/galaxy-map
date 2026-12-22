@@ -699,7 +699,8 @@ class SystemAssets:
         src = self.asset(path)
         if src:
             return export_cubemap_webp(src, self.dest / folder / (name or src.stem.lower()),
-                                       size=size, quality=84, rebuild=self.rebuild)
+                                       size=size, quality=88 if folder == "skybox" and size == 2048 else 84,
+                                       rebuild=self.rebuild)
         return None
 
     def world_for(self, star_class, stars):
@@ -1340,19 +1341,79 @@ def build_system(slug_ru: str, save_path: Path, mod_dir: Path, game_dir: Path, r
     return data_path
 
 
+def build_previews(systems, mod, game, rebuild):
+    """Derive small maps from the shipped materials, including the frozen Abyss."""
+    base = ROOT / "sys3d"
+    maps, skies = {}, set()
+    for path in systems:
+        system = json.loads(path.read_text("utf-8"))
+        if system.get("skybox"):
+            skies.add(Path(system["skybox"]["px"]).parent)
+        if system.get("belts"):
+            for name in ("asteroid", "ice_asteroids"):
+                maps[f"assets/planets/{name}_2048.webp"] = "texture"
+        for body in system["bodies"]:
+            for key in ("texture", "normalMap", "specularMap", "nightLights", "cloud"):
+                rel = (body.get("clouds") or {}).get("map") if key == "cloud" else body.get(key)
+                if not rel:
+                    continue
+                kind = key
+                if key == "normalMap":
+                    if body.get("surfaceShader") in ("PdxMeshGasGiant", "PdxMeshMoltenPlanet"):
+                        kind = "flow"
+                    elif body.get("normalHasEmissive"):
+                        kind = "emissive"
+                if maps.setdefault(rel, kind) != kind:
+                    raise ValueError(f"Inconsistent material usage: {rel}")
+    for folder in sorted(skies):
+        src = next(p / "gfx/map" / (folder.name + ".dds") for p in (mod, game)
+                   if (p / "gfx/map" / (folder.name + ".dds")).is_file())
+        export_cubemap_webp(src, base / folder, 2048, 88, rebuild)
+        export_cubemap_webp(src, base / "preview" / folder, 512, 86, rebuild)
+    for rel, kind in sorted(maps.items()):
+        src, dst = base / rel, base / "preview" / rel
+        if not rebuild and dst.exists() and dst.stat().st_mtime_ns >= src.stat().st_mtime_ns:
+            continue
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        with Image.open(src) as im:
+            size = (256, round(256 * im.height / im.width))
+            if kind in ("normalMap", "emissive"):
+                n = np.asarray(im.convert("RGB"), dtype=np.float32) / 127.5 - 1
+                if kind == "emissive":
+                    blue = im.getchannel("B").resize(size, Image.Resampling.BILINEAR)
+                    n[:, :, 2] = np.sqrt(np.maximum(0, 1 - np.sum(n[:, :, :2] ** 2, axis=2)))
+                small = np.stack([np.asarray(Image.fromarray(ch).resize(size, Image.Resampling.BILINEAR))
+                                  for ch in np.moveaxis(n, -1, 0)], axis=-1)
+                small /= np.maximum(np.linalg.norm(small, axis=2, keepdims=True), 1e-8)
+                result = Image.fromarray(np.uint8(np.clip(np.rint((small + 1) * 127.5), 0, 255)))
+                if kind == "emissive":
+                    result = Image.merge("RGB", (*result.split()[:2], blue))
+            elif kind in ("flow", "specularMap", "nightLights"):
+                # Resize data channels independently, including RGB under zero alpha.
+                result = Image.merge(im.mode, [ch.resize(size, Image.Resampling.BILINEAR) for ch in im.split()])
+            else:
+                result = im.resize(size, Image.Resampling.LANCZOS)
+            result.save(dst, "WEBP", lossless=True, exact=True, method=4)
+    print(f"Preview maps: {len(maps)}, skyboxes: {len(skies)}", flush=True)
+
+
 def main():
     ap = argparse.ArgumentParser(description="Сборка 3D-данных и WebP-текстур системы из сейва Stellaris")
     ap.add_argument("--system", default="солнце", help="Название или слаг системы (по умолчанию солнце)")
     ap.add_argument("--all", action="store_true", help="Собрать все системы из sys3d/data/manifest.json")
+    ap.add_argument("--previews-only", action="store_true", help="Обновить фоны и превью по готовым JSON")
     ap.add_argument("--save", type=Path, default=DEFAULT_SAVE)
     ap.add_argument("--mod", type=Path, default=DEFAULT_MOD)
     ap.add_argument("--game", type=Path, default=DEFAULT_GAME)
     ap.add_argument("--rebuild", action="store_true", help="Пересобрать существующие WebP-ассеты")
     args = ap.parse_args()
 
+    data_dir = ROOT / "sys3d/data"
+    manifest = json.loads((data_dir / "manifest.json").read_text("utf-8"))
+    if args.previews_only:
+        build_previews([data_dir / f for f in manifest.values()], args.mod, args.game, args.rebuild)
+        return
     if args.all:
-        data_dir = ROOT / "sys3d/data"
-        manifest = json.loads((data_dir / "manifest.json").read_text("utf-8"))
         snapshot = SaveSnapshot(args.save)
         planets = PlanetAssets(args.mod, args.game)
         visuals = SystemAssets(args.mod, args.game, ROOT / "sys3d/assets", args.rebuild)
@@ -1364,9 +1425,11 @@ def main():
             if path.name != filename:
                 raise ValueError(f"{slug}: собрано {path.name}, в manifest указано {filename}")
             print(f"Built 3D system JSON: {path.name}", flush=True)
+        build_previews([data_dir / f for f in manifest.values()], args.mod, args.game, args.rebuild)
     else:
         path = build_system(args.system, args.save, args.mod, args.game, rebuild=args.rebuild)
         print(f"Built 3D system JSON: {path}")
+        build_previews([path], args.mod, args.game, args.rebuild)
 
 
 if __name__ == "__main__":

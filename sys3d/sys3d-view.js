@@ -1,7 +1,8 @@
 import * as THREE from '../js/vendor/three/three.module.min.js?v=1';
 import { OrbitControls } from '../js/vendor/three/OrbitControls.js?v=1';
-import { createMarkers, phenomMarker } from './markers.js?v=45';
-import { makeStructureFallback } from './structures.js?v=45';
+import { createMarkers, phenomMarker } from './markers.js?v=46';
+import { makeStructureFallback } from './structures.js?v=46';
+import { createProgressive } from './progressive.js?v=46';
 
 const SYSTEM_FOV = 30;
 const ORBIT_SEGMENTS = 128;
@@ -2899,8 +2900,14 @@ export function createSystem3DView(container, systemData, options = {}) {
     queue.sort((a, b) => rank(a) - rank(b));
     pump();
   }
-  const onOnline = () => prioritize();
+  const onOnline = () => { progressive.retry(); prioritize(); };
   window.addEventListener('online', onOnline);
+
+  function bodyMap(path, ...args) {
+    const tex = loadCachedTexture('preview/' + path, ...args);
+    tex.userData.detailPath = path;
+    return tex;
+  }
 
   function loadCachedTexture(relUrl, srgb = true, repeatY = false, onLoad = null, priority = 2) {
     const key = `${relUrl}|${srgb}|${repeatY}`;
@@ -2943,7 +2950,8 @@ export function createSystem3DView(container, systemData, options = {}) {
 
   // Скайбокс (порядок Three.js CubeTextureLoader: px, nx, py, ny, pz, nz)
   if (systemData.skybox) {
-    scene.background = loadCubemap(systemData.skybox, true);
+    const small = Object.fromEntries(Object.entries(systemData.skybox).map(([k, v]) => [k, 'preview/' + v]));
+    scene.background = loadCubemap(small, true);
     const warmNebula = systemData.slug === 'компас_хора' || systemData.slug === 'кхар-ра';
     const defaultIntensity = isSol ? 0.34 : 0.78;
     scene.backgroundIntensity = systemData.backgroundIntensity ?? defaultIntensity * (warmNebula ? 1.12 : 1);
@@ -2951,6 +2959,7 @@ export function createSystem3DView(container, systemData, options = {}) {
     scene.background = new THREE.Color(0x05070e);
   }
 
+  const progressive = createProgressive(renderer, scene, camera, systemData.skybox, scene.background, assetBase, version);
   const envMapTex = systemData.envMap ? loadCubemap(systemData.envMap, true, 2) : null;
   const lightingCfg = { ...systemData.lighting };
   if (useBloom && lightingCfg.colorLut) {
@@ -3251,7 +3260,7 @@ export function createSystem3DView(container, systemData, options = {}) {
       const rock = systemData.bodies.find(b => b.planetClass === type && isAsteroid(b) && b.texture);
       // A belt can exist without any individually named asteroids of its type.
       const atlas = isOuterIce ? 'ice_asteroids' : 'asteroid';
-      const rockTex = loadCachedTexture(rock?.texture ?? `assets/planets/${atlas}_2048.webp`, true, false, null, 1);
+      const rockTex = bodyMap(rock?.texture ?? `assets/planets/${atlas}_2048.webp`, true, false, null, 1);
       const ab = createAsteroidBeltMesh(belt.radius, belt.width || 18, 420, isOuterIce, rockTex, dustTex, lightingCfg, lightPosition);
       geometries.add(ab.geo);
       materials.add(ab.mat);
@@ -3264,6 +3273,7 @@ export function createSystem3DView(container, systemData, options = {}) {
       const state = { ...ab, baseOrbit, width: belt.width || 18, radius: 0, orbit: baseOrbit,
         omega: period ? TAU / period : orbitOmega(baseOrbit, false) };
       beltStates.push(state);
+      progressive.register(state, [ab.mat.uniforms.uRock]);
       states.set(`belt_${baseOrbit}`, state);
     }
   }
@@ -3347,18 +3357,18 @@ export function createSystem3DView(container, systemData, options = {}) {
       starShaders.push(mat);
     } else {
       let pm = null;
-      const diffTex = b.texture ? loadCachedTexture(b.texture, true, false, () => {
+      const diffTex = b.texture ? bodyMap(b.texture, true, false, () => {
         if (pm) fadeItems.push({ uniform: pm.uniforms.uDiffuseLoaded, start: performance.now() });
       }, 1) : null;
-      const normTex = b.normalMap ? loadCachedTexture(b.normalMap, false, false, () => {
+      const normTex = b.normalMap ? bodyMap(b.normalMap, false, false, () => {
         if (pm) pm.uniforms.uNormalLoaded.value = 1.0;
       }) : null;
-      const specTex = b.specularMap ? loadCachedTexture(b.specularMap, false, false, () => {
+      const specTex = b.specularMap ? bodyMap(b.specularMap, false, false, () => {
         if (pm) pm.uniforms.uSpecLoaded.value = 1.0;
       }) : null;
       const noPlanetEmission = b.surfaceShader === 'PdxMeshPlanetEmissive' ||
         b.surfaceShader === 'PdxMeshMoltenPlanet' || (!b.surfaceShader && b.planetClass === 'pc_molten');
-      const nightTex = b.nightLights && !noPlanetEmission ? loadCachedTexture(b.nightLights, true, false, () => {
+      const nightTex = b.nightLights && !noPlanetEmission ? bodyMap(b.nightLights, true, false, () => {
         if (pm) pm.uniforms.uNightLoaded.value = 1.0;
       }) : null;
       // Some toxic worlds (Venus) also use the gas giant flow shader.
@@ -3501,13 +3511,15 @@ export function createSystem3DView(container, systemData, options = {}) {
     }
 
     // Облака на 1.022 R. Та же альфа задаёт тень в шейдере поверхности.
+    let cloudSlot;
     if (b.clouds?.map) {
       let cMat = null;
-      const cTex = loadCachedTexture(b.clouds.map, true, false, () => {
+      const cTex = bodyMap(b.clouds.map, true, false, () => {
         if (cMat) cMat.uniforms.uMapLoaded.value = 1.0;
       });
       const citySmog = !preserveAbyss && b.planetClass === 'pc_city';
       cMat = createCloudMaterial(cTex, b.clouds, lightingCfg, eclipse, citySmog);
+      cloudSlot = cMat.uniforms.uMap;
       if (cTex.userData.loaded) cMat.uniforms.uMapLoaded.value = 1.0;
       materials.add(cMat);
       const cMesh = new THREE.Mesh(medSphere, cMat);
@@ -3573,7 +3585,11 @@ export function createSystem3DView(container, systemData, options = {}) {
       }
     }
 
+    const u = mat.uniforms;
+    progressive.register(state, [u?.uDiffuse, u?.uNormal, u?.uSpec, u?.uNightLights, u?.uCloudMap, cloudSlot]);
   }
+  // The lens material retains the preview cube. The sky mesh draws the visible background.
+  if (systemData.skybox) scene.background = null;
 
   if (markers?.phenom && !markerLab) {
     const el = document.createElement('div');
@@ -3826,6 +3842,7 @@ export function createSystem3DView(container, systemData, options = {}) {
     prioritize();
   }
 
+  const waitingShips = [];
   for (const ship of shipsList) {
     const [x, y, z] = ship.pos;
     const body = { ...ship, x, y: z };
@@ -3833,9 +3850,9 @@ export function createSystem3DView(container, systemData, options = {}) {
     states.set(ship.id, state);
     followers.push(state);
     pendingShips++;
-    loadShipModel(state).catch(() => {
+    waitingShips.push(() => loadShipModel(state).catch(() => {
       if (!disposed) failedShips.add(ship.bin);
-    }).finally(() => pendingShips--);
+    }).finally(() => pendingShips--));
   }
 
   // Плавный перелёт камеры
@@ -4038,6 +4055,7 @@ export function createSystem3DView(container, systemData, options = {}) {
       return;
     }
     followTarget = state;
+    progressive.retry();
     followBacklit = backlit;
     const { x, y, z } = state.group.position;
     const paths = new Set();
@@ -4059,6 +4077,7 @@ export function createSystem3DView(container, systemData, options = {}) {
         }
       }
     }
+    for (const path of [...paths]) if (path) paths.add('preview/' + path);
     prioritize(paths);
     const minHalf = halfFrameAngle();
     const r = state.radius;
@@ -4386,6 +4405,8 @@ export function createSystem3DView(container, systemData, options = {}) {
     }
     controls.update();
     updateSurfaceDetail();
+    if (!pendingLoads && waitingShips.length) for (const start of waitingShips.splice(0)) start();
+    progressive.update(now, viewH, tween ? followTarget : null, !pendingLoads);
     if (markers && viewH) markers.update(camera, viewH);
 
     if (useBloom && bloom) {
@@ -4430,6 +4451,7 @@ export function createSystem3DView(container, systemData, options = {}) {
     onContextLost();
   };
   const onCtxRestored = () => {
+    progressive.reset();
     startLoop();
   };
   canvas.addEventListener('webglcontextlost', onCtxLost);
@@ -4438,6 +4460,7 @@ export function createSystem3DView(container, systemData, options = {}) {
   startLoop();
 
   function getStats() {
+    const detail = progressive.stats();
     const n = frameSamples.length;
     const span = n >= 2 ? Math.max(1, frameSamples[n - 1].ts - frameSamples[0].ts) : 500;
     const dts = frameSamples.map((s) => s.dt).sort((a, b) => a - b);
@@ -4456,9 +4479,11 @@ export function createSystem3DView(container, systemData, options = {}) {
       textures: renderer.info.memory.textures,
       calls: renderer.info.render.calls,
       triangles: renderer.info.render.triangles,
-      pendingLoads: pendingLoads + pendingShips + pendingStructures,
+      pendingLoads: pendingLoads + pendingShips + pendingStructures + detail.pending,
+      skyFaces: detail.skyFaces,
+      detailLayers: detail.layers,
       activeLoads: active.size,
-      failedLoads: [...failed.keys(), ...failedShips, ...failedStructures],
+      failedLoads: [...failed.keys(), ...failedShips, ...failedStructures, ...detail.failed],
       retries,
       missingDiffuse: pickables.filter(m =>
         m.material?.uniforms?.uDiffuseLoaded &&
@@ -4524,6 +4549,8 @@ export function createSystem3DView(container, systemData, options = {}) {
   function dispose() {
     if (disposed) return null;
     disposed = true;
+    progressive.dispose();
+    waitingShips.length = 0;
     shipAbort.abort();
     structureAbort.abort();
     window.removeEventListener('online', onOnline);
