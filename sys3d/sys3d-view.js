@@ -1,7 +1,7 @@
 import * as THREE from '../js/vendor/three/three.module.min.js?v=1';
 import { OrbitControls } from '../js/vendor/three/OrbitControls.js?v=1';
-import { createMarkers, phenomMarker } from './markers.js?v=44';
-import { makeStructureFallback } from './structures.js?v=44';
+import { createMarkers, phenomMarker } from './markers.js?v=45';
+import { makeStructureFallback } from './structures.js?v=45';
 
 const SYSTEM_FOV = 30;
 const ORBIT_SEGMENTS = 128;
@@ -3500,7 +3500,7 @@ export function createSystem3DView(container, systemData, options = {}) {
       trafficShaders.push(traffic.material);
     }
 
-    // Двухслойные облака WP's New Worlds (тень 1.018× + облака 1.036×)
+    // Облака на 1.022 R. Та же альфа задаёт тень в шейдере поверхности.
     if (b.clouds?.map) {
       let cMat = null;
       const cTex = loadCachedTexture(b.clouds.map, true, false, () => {

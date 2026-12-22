@@ -315,7 +315,14 @@ def convert_dds_webp(
             buf = io.BytesIO()
             im.save(buf, "WEBP", quality=quality, method=4)
             cap = smooth_polar_cloud_rgba(np.asarray(Image.open(buf).convert("RGBA")))
-            Image.fromarray(cap).save(dst, "WEBP", lossless=True, exact=True, method=4)
+            # The same alpha drives the visible layer and its projected shadow.
+            packed = io.BytesIO()
+            Image.fromarray(cap).save(packed, "WEBP", quality=92, alpha_quality=100,
+                                      exact=True, method=4)
+            with Image.open(packed) as check:
+                if not np.array_equal(np.asarray(check.convert("RGBA"))[:, :, 3], cap[:, :, 3]):
+                    raise ValueError(f"Cloud alpha changed during encoding: {dst.name}")
+            dst.write_bytes(packed.getvalue())
         else:
             im.save(dst, "WEBP", quality=quality, method=4, lossless=data_map, exact=data_map)
     return str(dst.relative_to(ROOT / "sys3d")).replace("\\", "/")
