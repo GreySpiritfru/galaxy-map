@@ -1,12 +1,12 @@
 /* ============================================================
    П.3: полноэкранный просмотр системы (2D SVG «Схема» + 3D «Графика»)
    ============================================================ */
-import { createPanZoom } from './panzoom.js?v=301';
-import { openIframeModal, closeModal, isDockedWith, escapeHtml } from './modal.js?v=301';
-import { renderNodeLinks } from './node-window.js?v=301';
-import { fetchT } from './net.js?v=301';
+import { createPanZoom } from './panzoom.js?v=302';
+import { openIframeModal, closeModal, isDockedWith, escapeHtml } from './modal.js?v=302';
+import { renderNodeLinks } from './node-window.js?v=302';
+import { fetchT } from './net.js?v=302';
 
-const SYS3D_VERSION = 46;
+const SYS3D_VERSION = 47;
 const SYSTEM_MODE_KEY = 'galaxySystemViewMode';
 
 const systemOverlay = document.getElementById('systemOverlay');

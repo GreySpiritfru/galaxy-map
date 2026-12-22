@@ -1,11 +1,14 @@
 import * as THREE from '../js/vendor/three/three.module.min.js?v=1';
 
 const faces = ['px', 'nx', 'py', 'ny', 'pz', 'nz'];
+const SKY_FOV = 60;
+const skyHalfHeight = Math.tan(THREE.MathUtils.degToRad(SKY_FOV / 2));
 const vertexShader = `
   varying vec3 ray;
+  uniform float skyScale;
   void main() {
     gl_Position = vec4(position.xy, 1., 1.);
-    ray = vec3(position.x/projectionMatrix[0][0], position.y/projectionMatrix[1][1], -1.) * mat3(viewMatrix);
+    ray = vec3(skyScale*position.x/projectionMatrix[0][0], skyScale*position.y/projectionMatrix[1][1], -1.) * mat3(viewMatrix);
     ray.x = -ray.x;
   }
 `;
@@ -50,7 +53,7 @@ const fragmentShader = `
 function createSky(scene, preview, intensity) {
   const maps = Array(6).fill(null), weights = new Float32Array(6);
   const material = new THREE.ShaderMaterial({
-    uniforms: { preview: { value: preview }, maps: { value: maps },
+    uniforms: { skyScale: { value: 1 }, preview: { value: preview }, maps: { value: maps },
       weights: { value: weights }, intensity: { value: intensity } },
     vertexShader, fragmentShader, depthWrite: false, depthTest: false,
   });
@@ -65,6 +68,7 @@ function createSky(scene, preview, intensity) {
   const grid = [0, -1, 1, -.5, .5];
   function directions(camera, rotation, margin, limit) {
     const p = camera.projectionMatrix.elements;
+    margin *= material.uniforms.skyScale.value;
     for (const x of grid) for (const y of grid) {
       if (wanted.size >= limit) return;
       ray.set(x * margin / p[0], y * margin / p[5], -1).applyQuaternion(rotation);
@@ -75,6 +79,8 @@ function createSky(scene, preview, intensity) {
   }
   function predict(camera, now) {
     const dt = now - time, rot = camera.quaternion;
+    // Keep the sky and its predictive face selection on the same vertical FOV.
+    material.uniforms.skyScale.value = skyHalfHeight * camera.projectionMatrix.elements[5];
     wanted.clear();
     directions(camera, rot, 1, 6);
     directions(camera, rot, 1.32, 3);

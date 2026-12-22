@@ -1,8 +1,8 @@
 import * as THREE from '../js/vendor/three/three.module.min.js?v=1';
 import { OrbitControls } from '../js/vendor/three/OrbitControls.js?v=1';
-import { createMarkers, phenomMarker } from './markers.js?v=46';
-import { makeStructureFallback } from './structures.js?v=46';
-import { createProgressive } from './progressive.js?v=46';
+import { createMarkers, phenomMarker } from './markers.js?v=47';
+import { makeStructureFallback } from './structures.js?v=47';
+import { createProgressive } from './progressive.js?v=47';
 
 const SYSTEM_FOV = 30;
 const ORBIT_SEGMENTS = 128;
