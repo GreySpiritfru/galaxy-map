@@ -1,4 +1,4 @@
-import * as THREE from '../js/vendor/three/three.module.min.js?v=1';
+import * as THREE from '../js/vendor/three/three.module.min.js?v=2';
 
 export function makeStructureFallback(geometry, color) {
   const material = new THREE.MeshBasicMaterial({ color });

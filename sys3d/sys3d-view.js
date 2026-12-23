@@ -1,8 +1,8 @@
-import * as THREE from '../js/vendor/three/three.module.min.js?v=1';
-import { OrbitControls } from '../js/vendor/three/OrbitControls.js?v=1';
-import { createMarkers, phenomMarker } from './markers.js?v=48';
-import { makeStructureFallback } from './structures.js?v=48';
-import { createProgressive } from './progressive.js?v=48';
+import * as THREE from '../js/vendor/three/three.module.min.js?v=2';
+import { OrbitControls } from '../js/vendor/three/OrbitControls.js?v=2';
+import { createMarkers, phenomMarker } from './markers.js?v=49';
+import { makeStructureFallback } from './structures.js?v=49';
+import { createProgressive } from './progressive.js?v=49';
 
 const SYSTEM_FOV = 30;
 const ORBIT_SEGMENTS = 128;
@@ -2767,6 +2767,34 @@ export function createSystem3DView(container, systemData, options = {}) {
     alpha: false,
     powerPreference: 'high-performance',
   });
+  // On Android each info log can force a synchronous round trip to the GPU.
+  // The local Three.js hook only queues programs that passed LINK_STATUS.
+  const programLogs = [];
+  let logTask = null;
+  const idleLogs = typeof window.requestIdleCallback === 'function';
+  function scheduleLog() {
+    if (logTask !== null || !programLogs.length) return;
+    logTask = idleLogs
+      ? window.requestIdleCallback(readLog, { timeout: 500 })
+      : setTimeout(readLog, 50);
+  }
+  function readLog() {
+    logTask = null;
+    programLogs.shift()?.();
+    scheduleLog();
+  }
+  function clearLogs() {
+    if (logTask !== null) {
+      if (idleLogs) window.cancelIdleCallback(logTask);
+      else clearTimeout(logTask);
+    }
+    logTask = null;
+    programLogs.length = 0;
+  }
+  renderer.debug.deferProgramLogs = read => {
+    programLogs.push(read);
+    scheduleLog();
+  };
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.NoToneMapping;
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, dprCap));
@@ -4443,6 +4471,7 @@ export function createSystem3DView(container, systemData, options = {}) {
 
   const onCtxLost = (e) => {
     e.preventDefault();
+    clearLogs();
     if (rafId) {
       cancelAnimationFrame(rafId);
       rafId = 0;
@@ -4548,6 +4577,7 @@ export function createSystem3DView(container, systemData, options = {}) {
   function dispose() {
     if (disposed) return null;
     disposed = true;
+    clearLogs();
     progressive.dispose();
     waitingShips.length = 0;
     shipAbort.abort();
