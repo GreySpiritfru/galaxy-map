@@ -1,8 +1,8 @@
 import * as THREE from '../js/vendor/three/three.module.min.js?v=2';
 import { OrbitControls } from '../js/vendor/three/OrbitControls.js?v=2';
-import { createMarkers, phenomMarker } from './markers.js?v=49';
-import { makeStructureFallback } from './structures.js?v=49';
-import { createProgressive } from './progressive.js?v=49';
+import { createMarkers, phenomMarker } from './markers.js?v=50';
+import { makeStructureFallback } from './structures.js?v=50';
+import { createProgressive } from './progressive.js?v=50';
 
 const SYSTEM_FOV = 30;
 const ORBIT_SEGMENTS = 128;
@@ -4139,7 +4139,9 @@ export function createSystem3DView(container, systemData, options = {}) {
     flyTo([0, dist * 0.46, dist * 0.88], [0, 0, 0], 560);
   }
 
+  let activeUntil = 0;
   const onControlStart = () => {
+    activeUntil = performance.now() + 250;
     tween = null;
   };
   controls.addEventListener('start', onControlStart);
@@ -4187,6 +4189,7 @@ export function createSystem3DView(container, systemData, options = {}) {
   }
 
   const onPointerDown = (e) => {
+    activeUntil = performance.now() + 250;
     if (e.isPrimary) {
       pointerDownPos.set(e.pointerId, { x: e.clientX, y: e.clientY, type: e.pointerType });
     }
@@ -4301,6 +4304,8 @@ export function createSystem3DView(container, systemData, options = {}) {
   let rafId = 0;
   const bootTime = performance.now();
   let lastFrameTs = bootTime;
+  let nextIdleFrame = 0;
+  const idleInterval = 1000 / 30;
   const frameSamples = [];
 
   function syncLabels() {
@@ -4378,6 +4383,27 @@ export function createSystem3DView(container, systemData, options = {}) {
       rafId = 0;
       return;
     }
+    if (isMobile) {
+      // Following an orbit moves both camera and target. Only user inertia
+      // should keep full rate after a gesture, not that shared translation.
+      const delta = controls._sphericalDelta;
+      if (tween || controls.state !== -1 || Math.abs(delta.theta) + Math.abs(delta.phi) > 1e-5
+          || controls._panOffset.lengthSq() > 1e-10) {
+        activeUntil = now + 250;
+      }
+      if (now < activeUntil) {
+        nextIdleFrame = 0;
+      } else {
+        if (now + 1 < nextIdleFrame) {
+          rafId = requestAnimationFrame(tick);
+          return;
+        }
+        // Snap near 30/60/90/120 Hz to avoid an extra refresh every few seconds.
+        // Keep fractional time on other displays, never catch up after a stall.
+        nextIdleFrame = (now - nextIdleFrame > 1 && now - nextIdleFrame < idleInterval
+          ? nextIdleFrame : now) + idleInterval;
+      }
+    }
     const dt = Math.min(0.1, (now - lastFrameTs) / 1000);
     const dtMs = now - lastFrameTs;
     lastFrameTs = now;
@@ -4452,6 +4478,9 @@ export function createSystem3DView(container, systemData, options = {}) {
   function startLoop() {
     if (!disposed && !paused && !document.hidden && !rafId) {
       lastFrameTs = performance.now();
+      activeUntil = lastFrameTs + 750;
+      nextIdleFrame = 0;
+      frameSamples.length = 0;
       rafId = requestAnimationFrame(tick);
     }
   }

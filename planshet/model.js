@@ -1,4 +1,4 @@
-import {articleText, buildAliases, mentions, buildSearchIndex} from '../js/linker.js?v=304';
+import {articleText, buildAliases, mentions, buildSearchIndex} from '../js/linker.js?v=305';
 
 export let C = null;
 let pending;
