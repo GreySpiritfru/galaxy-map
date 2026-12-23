@@ -109,7 +109,8 @@ export function createProgressive(renderer, scene, camera, skybox, preview, asse
   const retryAfter = new Map();
   const point = new THREE.Vector3();
   const inverse = new THREE.Quaternion();
-  let running = 0, closed = false;
+  const running = new Set();
+  let closed = false;
   function register(state, uniforms) {
     const slots = uniforms.filter(u => u?.value?.userData?.detailPath).map(u => ({
       uniform: u, low: u.value, path: u.value.userData.detailPath,
@@ -117,6 +118,8 @@ export function createProgressive(renderer, scene, camera, skybox, preview, asse
     if (slots.length) bodies.push({ state, slots, near: false, seen: -Infinity });
   }
   function release(path, entry) {
+    running.delete(entry);
+    clearTimeout(entry.timer);
     entry.abort.abort();
     entry.tex?.dispose();
     entry.image?.close?.();
@@ -124,14 +127,22 @@ export function createProgressive(renderer, scene, camera, skybox, preview, asse
   }
   async function decode(path, low) {
     const abort = new AbortController();
-    const entry = { abort, low, seen: performance.now() };
+    const entry = { path, abort, low, seen: performance.now() };
     cache.set(path, entry);
-    running++;
-    const timer = setTimeout(() => abort.abort(), 15000);
+    running.add(entry);
+    const retry = retryAfter.has(path);
+    function fail() {
+      if (cache.get(path) !== entry) return;
+      release(path, entry);
+      if (retry) failed.add(path);
+      else retryAfter.set(path, performance.now() + 700);
+    }
+    // Bitmap decoding itself cannot be aborted. Free the slot even if it stalls.
+    entry.timer = setTimeout(fail, 15000);
     try {
       const url = new URL(assetBase + path, document.baseURI);
       if (version) url.searchParams.set('v', version);
-      const response = await fetch(url, { signal: abort.signal });
+      const response = await fetch(url, { signal: abort.signal, cache: retry ? 'reload' : 'default' });
       if (!response.ok) throw Error('HTTP ' + response.status);
       const blob = await response.blob();
       let image;
@@ -139,12 +150,21 @@ export function createProgressive(renderer, scene, camera, skybox, preview, asse
         image = await createImageBitmap(blob, { imageOrientation: low ? 'flipY' : 'none',
           colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
       } catch {
+        if (abort.signal.aborted) return;
         const src = URL.createObjectURL(blob);
+        image = new Image();
+        const cancel = () => {
+          image.removeAttribute('src');
+          URL.revokeObjectURL(src);
+        };
+        abort.signal.addEventListener('abort', cancel, { once: true });
         try {
-          image = new Image();
           image.src = src;
           await image.decode();
-        } finally { URL.revokeObjectURL(src); }
+        } finally {
+          abort.signal.removeEventListener('abort', cancel);
+          if (!abort.signal.aborted) URL.revokeObjectURL(src);
+        }
       }
       if (closed || cache.get(path) !== entry || abort.signal.aborted) {
         image.close?.();
@@ -153,12 +173,8 @@ export function createProgressive(renderer, scene, camera, skybox, preview, asse
       entry.image = image;
       retryAfter.delete(path);
     } catch {
-      if (cache.get(path) === entry) {
-        cache.delete(path);
-        if (retryAfter.has(path)) failed.add(path);
-        else retryAfter.set(path, performance.now() + 700);
-      }
-    } finally { clearTimeout(timer); running--; }
+      fail();
+    } finally { clearTimeout(entry.timer); running.delete(entry); }
   }
   function upload(entry, now) {
     const { image, low } = entry;
@@ -180,18 +196,16 @@ export function createProgressive(renderer, scene, camera, skybox, preview, asse
     image.close?.();
     entry.image = null;
   }
-  function update(now, height, focus, ready) {
+  function update(now, height, focus, ready, flying) {
     wanted.clear();
     const visible = sky?.predict(camera, now);
     const focal = height * camera.projectionMatrix.elements[5];
     inverse.copy(camera.quaternion).invert();
     const request = item => {
-      if (item.slots.every(s => s.low.userData.loaded && !failed.has(s.path))) {
-        for (const slot of item.slots) wanted.set(slot.path, slot.low);
+      for (const slot of item.slots) {
+        if (slot.low.userData.loaded && !failed.has(slot.path)) wanted.set(slot.path, slot.low);
       }
     };
-    if (focus) for (const item of bodies) if (item.state === focus) request(item);
-    if (sky) for (const i of visible) wanted.set(skybox[faces[i]], null);
     for (const item of bodies) {
       const { state } = item;
       if (!state.body) {
@@ -200,7 +214,6 @@ export function createProgressive(renderer, scene, camera, skybox, preview, asse
         const edge = Math.abs(Math.hypot(x, z) - state.orbit) - state.width * state.orbit / (2 * state.baseOrbit);
         if (Math.hypot(Math.max(0, edge), y) < 12) item.seen = now;
         item.near = now - item.seen < 500;
-        if (item.near) request(item);
         continue;
       }
       point.copy(state.group.position).sub(camera.position).applyQuaternion(inverse);
@@ -209,23 +222,36 @@ export function createProgressive(renderer, scene, camera, skybox, preview, asse
       const inFrame = point.z < 0 && Math.abs(point.x) <= -point.z / camera.projectionMatrix.elements[0] + radius &&
         Math.abs(point.y) <= -point.z / camera.projectionMatrix.elements[5] + radius;
       const threshold = state.body.planetClass === 'pc_city' ? 70 : 86;
-      if (state === focus || (inFrame && size >= (item.near ? threshold * .7 : threshold))) item.seen = now;
+      if ((flying && state === focus) || (inFrame && size >= (item.near ? threshold * .7 : threshold))) item.seen = now;
       item.near = now - item.seen < 500;
-      if (item.near) request(item);
     }
+    // Keep focus first after the flight, but respect zooming back out.
+    if (focus) for (const item of bodies) if (item.near && item.state === focus) {
+      request(item);
+      // Free one slot for the selected body if both downloads are unrelated.
+      if (running.size >= 2 && item.slots.some(s => wanted.has(s.path) &&
+          !cache.has(s.path) && now >= (retryAfter.get(s.path) || 0)) &&
+          ![...running].some(e => wanted.has(e.path))) {
+        const other = running.values().next().value;
+        release(other.path, other);
+      }
+    }
+    if (sky) for (const i of visible) wanted.set(skybox[faces[i]], null);
+    for (const item of bodies) if (item.near && item.state !== focus) request(item);
     let uploaded = false;
     for (const [path, low] of wanted) {
       const entry = cache.get(path);
       if (entry) {
         entry.seen = now;
         if (!uploaded && entry.image) { upload(entry, now); uploaded = true; }
-      } else if (ready && running < 2 && !failed.has(path) && now >= (retryAfter.get(path) || 0)) {
+      } else if ((ready || low) && running.size < 2 && !failed.has(path) && now >= (retryAfter.get(path) || 0)) {
         decode(path, low);
       }
     }
     for (const item of bodies) {
-      const high = item.near && item.slots.every(s => cache.get(s.path)?.tex);
-      for (const s of item.slots) s.uniform.value = high ? cache.get(s.path).tex : s.low;
+      for (const s of item.slots) {
+        s.uniform.value = item.near ? (cache.get(s.path)?.tex ?? s.low) : s.low;
+      }
     }
     for (const [path, entry] of cache) {
       if (wanted.has(path)) continue;

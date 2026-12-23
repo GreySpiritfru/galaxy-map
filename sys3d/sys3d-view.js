@@ -1,8 +1,8 @@
 import * as THREE from '../js/vendor/three/three.module.min.js?v=1';
 import { OrbitControls } from '../js/vendor/three/OrbitControls.js?v=1';
-import { createMarkers, phenomMarker } from './markers.js?v=47';
-import { makeStructureFallback } from './structures.js?v=47';
-import { createProgressive } from './progressive.js?v=47';
+import { createMarkers, phenomMarker } from './markers.js?v=48';
+import { makeStructureFallback } from './structures.js?v=48';
+import { createProgressive } from './progressive.js?v=48';
 
 const SYSTEM_FOV = 30;
 const ORBIT_SEGMENTS = 128;
@@ -3586,7 +3586,7 @@ export function createSystem3DView(container, systemData, options = {}) {
     }
 
     const u = mat.uniforms;
-    progressive.register(state, [u?.uDiffuse, u?.uNormal, u?.uSpec, u?.uNightLights, u?.uCloudMap, cloudSlot]);
+    progressive.register(state, [u?.uDiffuse, u?.uSpec, u?.uNormal, u?.uCloudMap, cloudSlot, u?.uNightLights]);
   }
   // The lens material retains the preview cube. The sky mesh draws the visible background.
   if (systemData.skybox) scene.background = null;
@@ -4055,7 +4055,6 @@ export function createSystem3DView(container, systemData, options = {}) {
       return;
     }
     followTarget = state;
-    progressive.retry();
     followBacklit = backlit;
     const { x, y, z } = state.group.position;
     const paths = new Set();
@@ -4406,7 +4405,7 @@ export function createSystem3DView(container, systemData, options = {}) {
     controls.update();
     updateSurfaceDetail();
     if (!pendingLoads && waitingShips.length) for (const start of waitingShips.splice(0)) start();
-    progressive.update(now, viewH, tween ? followTarget : null, !pendingLoads);
+    progressive.update(now, viewH, followTarget, !pendingLoads, !!tween);
     if (markers && viewH) markers.update(camera, viewH);
 
     if (useBloom && bloom) {
