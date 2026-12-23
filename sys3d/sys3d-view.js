@@ -1,8 +1,8 @@
 import * as THREE from '../js/vendor/three/three.module.min.js?v=2';
 import { OrbitControls } from '../js/vendor/three/OrbitControls.js?v=2';
-import { createMarkers, phenomMarker } from './markers.js?v=50';
-import { makeStructureFallback } from './structures.js?v=50';
-import { createProgressive } from './progressive.js?v=50';
+import { createMarkers, phenomMarker } from './markers.js?v=51';
+import { makeStructureFallback } from './structures.js?v=51';
+import { createProgressive } from './progressive.js?v=51';
 
 const SYSTEM_FOV = 30;
 const ORBIT_SEGMENTS = 128;
@@ -2863,6 +2863,8 @@ export function createSystem3DView(container, systemData, options = {}) {
   // One queue for all images, including the six independent faces of each cube.
   const version = new URL(import.meta.url).searchParams.get('v');
   const queue = [];
+  const readyImages = [];
+  let focusPaths = null;
   const active = new Set();
   const failed = new Map();
   const failedShips = new Set();
@@ -2888,7 +2890,12 @@ export function createSystem3DView(container, systemData, options = {}) {
         clearTimeout(timer);
         img.onload = img.onerror = null;
         active.delete(cancel);
-        if (ok) {
+        if (ok && isMobile) {
+          // A warm cache can deliver dozens of images before the next draw.
+          // Focus may have changed while decode() was still pending.
+          if (followTarget && focusPaths?.has(job.path)) readyImages.unshift({ job, img });
+          else readyImages.push({ job, img });
+        } else if (ok) {
           pendingLoads--;
           job.ready(img);
         } else {
@@ -2905,7 +2912,12 @@ export function createSystem3DView(container, systemData, options = {}) {
         pump();
       }
       active.add(cancel);
-      img.onload = () => finish(true);
+      img.onload = () => {
+        if (!isMobile || !img.decode) return finish(true);
+        // onload already succeeded. Keep the Image fallback if decode is unavailable.
+        const done = () => { if (active.has(cancel)) finish(true); };
+        img.decode().then(done, done);
+      };
       img.onerror = () => finish(false);
       if (isAsset) img.crossOrigin = 'anonymous';
       img.src = url.href;
@@ -2926,6 +2938,10 @@ export function createSystem3DView(container, systemData, options = {}) {
     }
     const rank = job => paths?.has(job.path) ? -1 : job.priority;
     queue.sort((a, b) => rank(a) - rank(b));
+    if (paths) {
+      focusPaths = paths;
+      readyImages.sort((a, b) => rank(a.job) - rank(b.job));
+    }
     pump();
   }
   const onOnline = () => { progressive.retry(); prioritize(); };
@@ -4391,7 +4407,7 @@ export function createSystem3DView(container, systemData, options = {}) {
           || controls._panOffset.lengthSq() > 1e-10) {
         activeUntil = now + 250;
       }
-      if (now < activeUntil) {
+      if (now < activeUntil || readyImages.length) {
         nextIdleFrame = 0;
       } else {
         if (now + 1 < nextIdleFrame) {
@@ -4407,6 +4423,11 @@ export function createSystem3DView(container, systemData, options = {}) {
     const dt = Math.min(0.1, (now - lastFrameTs) / 1000);
     const dtMs = now - lastFrameTs;
     lastFrameTs = now;
+    for (let i = 0; i < 6 && readyImages.length; i++) {
+      const { job, img } = readyImages.shift();
+      pendingLoads--;
+      job.ready(img);
+    }
 
     if (dtMs > 0 && dtMs < 250) {
       frameSamples.push({ ts: now, dt: dtMs });
@@ -4614,6 +4635,7 @@ export function createSystem3DView(container, systemData, options = {}) {
     window.removeEventListener('online', onOnline);
     for (const cancel of active) cancel();
     queue.length = 0;
+    readyImages.length = 0;
     failed.clear();
     if (rafId) cancelAnimationFrame(rafId);
     rafId = 0;
