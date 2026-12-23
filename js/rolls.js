@@ -12,8 +12,8 @@
    — foe / neutral / ally. Ссылок на сообщения и того, кто бросал, нет
    сознательно: группа закрытая, а rolls.json публичный.
    ============================================================ */
-import { escapeHtml } from './modal.js?v=307';
-import { fetchT } from './net.js?v=307';
+import { escapeHtml } from './modal.js?v=308';
+import { fetchT } from './net.js?v=308';
 
 const ROLLS_URL = 'rolls.json';
 let rollsCache = null; // {at, data}

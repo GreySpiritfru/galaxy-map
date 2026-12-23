@@ -1,4 +1,4 @@
-import {pickedStories, viewKind} from './common.js?v=55';
+import {pickedStories, viewKind} from './common.js?v=56';
 
 export const SECTIONS = [['news','События'],['article','Статьи и лор'],['story','Сюжеты'],['place','Маркеры'],['building','Районы и здания'],['character','Персонажи']];
 export function inChip(r, chip) {

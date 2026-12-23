@@ -1,4 +1,4 @@
-import * as THREE from '../js/vendor/three/three.module.min.js?v=2';
+import * as THREE from '../js/vendor/three/three.module.min.js?v=3';
 
 const faces = ['px', 'nx', 'py', 'ny', 'pz', 'nz'];
 const SKY_FOV = 60;
