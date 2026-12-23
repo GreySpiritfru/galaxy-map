@@ -1,6 +1,6 @@
 /* Планшет карты (02.11.2026, перенос планшета): режим «Ноды». С v=219 — не страница во фрейме, а модули,
    которые карта грузит при первом показе и ставит в #planshet (js/planshet.js). Основа — макет mock/n6. */
-import {makeShell} from './shell.js?v=54';
-export {setShared} from './model.js?v=54';
-import {renderMain} from './home.js?v=54';
+import {makeShell} from './shell.js?v=55';
+export {setShared} from './model.js?v=55';
+import {renderMain} from './home.js?v=55';
 export const mount = (root, opts) => makeShell({root, renderMain, ...opts});

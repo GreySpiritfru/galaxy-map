@@ -2,6 +2,12 @@
 <html lang="ru">
 <head>
   <meta charset="utf-8" />
+  <script>
+    if ('serviceWorker' in navigator && window.isSecureContext) {
+      navigator.serviceWorker.register('./cache-worker.js', { updateViaCache: 'none' })
+        .catch(() => {}); // Карта работает и без доступа к хранилищу.
+    }
+  </script>
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
   <title>Карта галактики — Феном</title>
   <!-- Скрипт Telegram — своя копия (v=199): telegram.org из РФ без VPN не
@@ -33,15 +39,15 @@
       }
     })();
   </script>
-  <script src="js/vendor/telegram-web-app.js?v=306"></script>
+  <script src="js/vendor/telegram-web-app.js?v=307"></script>
   <!-- Самый тяжёлый файл на странице (~2.7 МБ после пережатия подложки в WebP,
        см. tools/optimize-map-svg.py) — без preload браузер начинает качать его
        только после разбора HTML и выполнения JS до строки с fetch() в map.js;
        так эта загрузка стартует параллельно с остальным. -->
   <link rel="preload" href="map.svg" as="fetch" crossorigin />
   <link rel="preload" href="images/splash-logo.webp" as="image" />
-  <link rel="stylesheet" href="css/styles.css?v=306" />
-  <link rel="stylesheet" href="css/sheet-card.css?v=306" />
+  <link rel="stylesheet" href="css/styles.css?v=307" />
+  <link rel="stylesheet" href="css/sheet-card.css?v=307" />
 </head>
 <body>
 
@@ -370,6 +376,6 @@
 </section>
 <div class="flappy-overlay" id="flappyOverlay" role="dialog" aria-modal="true" aria-label="Мини-игра Flappy Phenome"></div>
 
-<script type="module" src="js/main.js?v=306" onerror="window.__bootFail && window.__bootFail()"></script>
+<script type="module" src="js/main.js?v=307" onerror="window.__bootFail && window.__bootFail()"></script>
 </body>
 </html>
