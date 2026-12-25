@@ -59,6 +59,25 @@
    "title": "Люциан Вэллард",
    "updated": "2026-12-04"
   },
+  "https://greyspiritfru.github.io/galaxy-map/articles/own/character-orbi": {
+   "file": "articles/own/character-orbi.json",
+   "frozen": true,
+   "hash": "1ca86b454f6610f9",
+   "images": [
+    "articles/img/041133fc59ccfa96.webp",
+    "articles/img/0c705c005e086c75.webp",
+    "articles/img/33ab320910139e1b.webp",
+    "articles/img/51a6590ce4389195.webp",
+    "articles/img/65a125c9158767d3.webp",
+    "articles/img/72b5f17ee8ea597b.webp",
+    "articles/img/a884b86bf617558a.webp",
+    "articles/img/b86f12028e2f3605.webp",
+    "articles/img/bc6ec5d8cebc33fa.webp",
+    "articles/img/de3d7849453d1265.webp"
+   ],
+   "title": "Орби",
+   "updated": "2026-12-25"
+  },
   "https://greyspiritfru.github.io/galaxy-map/articles/own/character-rey-dzhonson": {
    "file": "articles/own/character-rey-dzhonson.json",
    "frozen": true,
