@@ -61,6 +61,9 @@ export default {
       "building_primitive_power_plant",
       "building_urban_dwellings"
     ],
+    "5793": [
+      "building_colony_shelter"
+    ],
     "8507": [
       "building_colony_shelter"
     ],

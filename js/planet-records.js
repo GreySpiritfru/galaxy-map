@@ -1102,5 +1102,45 @@ export default {
       "x": -35.3633,
       "y": -243.00325
     }
+  ],
+  "сейфпорт": [
+    {
+      "id": 5790,
+      "name": "Сейфпорт",
+      "planetClass": "pc_o_hyper_star",
+      "isStar": true,
+      "x": -0.0,
+      "y": 0.0
+    },
+    {
+      "id": 5791,
+      "name": "Сейфпорт I",
+      "planetClass": "pc_nuked",
+      "x": -37.42184,
+      "y": -50.29129
+    },
+    {
+      "id": 5792,
+      "name": "Сейфпорт II",
+      "planetClass": "pc_barren",
+      "x": 79.02673,
+      "y": 26.81083
+    },
+    {
+      "id": 5793,
+      "name": "Мерейнис",
+      "planetClass": "pc_sterile",
+      "x": 23.91027,
+      "y": -129.71342
+    },
+    {
+      "id": 5794,
+      "name": "Сейфпорт IIIa",
+      "planetClass": "pc_barren",
+      "moonOf": 5793,
+      "isMoon": true,
+      "x": 22.64877,
+      "y": -154.71342
+    }
   ]
 };

@@ -1,0 +1,248 @@
+{
+  "systemId": 462,
+  "slug": "сейфпорт",
+  "name": "Сейфпорт",
+  "starClass": "sc_o_hyper",
+  "galaxyCoord": [
+    184.0,
+    -129.0
+  ],
+  "distanceToCorePercent": 0.4263,
+  "inNebula": false,
+  "skybox": {
+    "px": "assets/skybox/4_5_magenta_purple/px.webp",
+    "nx": "assets/skybox/4_5_magenta_purple/nx.webp",
+    "py": "assets/skybox/4_5_magenta_purple/py.webp",
+    "ny": "assets/skybox/4_5_magenta_purple/ny.webp",
+    "pz": "assets/skybox/4_5_magenta_purple/pz.webp",
+    "nz": "assets/skybox/4_5_magenta_purple/nz.webp"
+  },
+  "envMap": {
+    "px": "assets/skybox/env_ldr/px.webp",
+    "nx": "assets/skybox/env_ldr/nx.webp",
+    "py": "assets/skybox/env_ldr/py.webp",
+    "ny": "assets/skybox/env_ldr/ny.webp",
+    "pz": "assets/skybox/env_ldr/pz.webp",
+    "nz": "assets/skybox/env_ldr/nz.webp"
+  },
+  "lighting": {
+    "world": "o_hyper_star",
+    "light": "o_class_star",
+    "sourceId": 5790,
+    "sourceOffset": [
+      0.0,
+      2.0,
+      0.0
+    ],
+    "starColor": "#e6e6e6",
+    "starIntensity": 2.5,
+    "backLightColor": "#7a7d99",
+    "ambientColor": "#000000",
+    "cubemapIntensity": 0.4,
+    "colorGrade": "#decbff",
+    "colorLut": "assets/lut/colorcorrection_o_class.png"
+  },
+  "starMaterial": {
+    "lensColor": "assets/star/lenscolor.webp",
+    "lensDirt": "assets/star/lensdirt.webp",
+    "lavaNoise": {
+      "px": "assets/star/lava_noise/px.webp",
+      "nx": "assets/star/lava_noise/nx.webp",
+      "py": "assets/star/lava_noise/py.webp",
+      "ny": "assets/star/lava_noise/ny.webp",
+      "pz": "assets/star/lava_noise/pz.webp",
+      "nz": "assets/star/lava_noise/nz.webp"
+    },
+    "lavaDiffuse": "assets/star/lava_d.webp",
+    "stoneDiffuse": "assets/star/stone_d.webp",
+    "flares": "assets/star/sun_flairs.webp",
+    "surfaceFire": "assets/star/fire03_des.webp",
+    "flareWide": "assets/star/flare_wide.webp"
+  },
+  "dust": [],
+  "belts": [],
+  "bodies": [
+    {
+      "id": 5790,
+      "name": "Сейфпорт",
+      "rawName": "Сейфпорт",
+      "planetClass": "pc_o_hyper_star",
+      "size": 24,
+      "entityScale": 60.0,
+      "orbit": 0.0,
+      "x": -0.0,
+      "y": 0.0,
+      "isStar": true,
+      "isMoon": false,
+      "moonOf": null,
+      "hasRing": false,
+      "texture": null,
+      "normalMap": null,
+      "normalHasEmissive": false,
+      "specularMap": null,
+      "nightLights": null,
+      "meshScale": 1.0,
+      "renderRadius": 21.6,
+      "starKind": "star",
+      "starColors": [
+        "#9e7db2",
+        "#000000",
+        "#2443b2"
+      ],
+      "starMaterial": {
+        "atmosphereColor": "#7747b2",
+        "coronaColor": "#7747b2",
+        "fireColor": "#3296ff",
+        "flareColor": "#3296ff",
+        "lavaIntensity": [
+          5.0,
+          1.0,
+          5.0
+        ]
+      },
+      "clouds": null,
+      "atmosphere": {
+        "color": "#7747b2",
+        "intensity": 0.8,
+        "width": 1.4
+      },
+      "entity": 0,
+      "entityName": "o_hyper_star_class_star_entity",
+      "ringTexture": null
+    },
+    {
+      "id": 5791,
+      "name": "Сейфпорт I",
+      "rawName": "PLANET_NAME_FORMAT",
+      "planetClass": "pc_nuked",
+      "size": 13,
+      "entityScale": 11.0,
+      "orbit": 62.68,
+      "x": -37.42184,
+      "y": -50.29129,
+      "isStar": false,
+      "isMoon": false,
+      "moonOf": null,
+      "hasRing": false,
+      "texture": "assets/planets/wp_nw_savannah_03_nuked_2k_2048.webp",
+      "normalMap": null,
+      "normalHasEmissive": false,
+      "specularMap": "assets/planets/wp_nw_inselberg_1_spec_2048.webp",
+      "hasWaterMask": true,
+      "nightLights": null,
+      "clouds": {
+        "map": "assets/clouds/wp_nw_clouds_heavy_03_diffuse_2048.webp",
+        "opacity": 0.65,
+        "speed": 0.042
+      },
+      "atmosphere": {
+        "color": "#4c6180",
+        "intensity": 1.0,
+        "width": 0.85
+      },
+      "entity": 8,
+      "entityName": "nuked_planet_09_entity",
+      "ringTexture": null
+    },
+    {
+      "id": 5792,
+      "name": "Сейфпорт II",
+      "rawName": "PLANET_NAME_FORMAT",
+      "planetClass": "pc_barren",
+      "size": 21,
+      "entityScale": 11.0,
+      "orbit": 83.38,
+      "x": 79.02673,
+      "y": 26.81083,
+      "isStar": false,
+      "isMoon": false,
+      "moonOf": null,
+      "hasRing": false,
+      "texture": "assets/planets/wp_nw_barren_46_2k_2048.webp",
+      "normalMap": "assets/planets/wp_nw_barren_46_2k_normal_2048.webp",
+      "normalHasEmissive": false,
+      "specularMap": null,
+      "noSpecular": true,
+      "nightLights": null,
+      "clouds": null,
+      "atmosphere": {
+        "color": "#b2966b",
+        "intensity": 1.0,
+        "width": 0.5
+      },
+      "entity": 44,
+      "entityName": "barren_planet_45_entity",
+      "ringTexture": null,
+      "normalScale": 2.06
+    },
+    {
+      "id": 5793,
+      "name": "Мерейнис",
+      "rawName": "Мерейнис",
+      "planetClass": "pc_sterile",
+      "size": 17,
+      "entityScale": 11.0,
+      "orbit": 131.65,
+      "x": 23.91027,
+      "y": -129.71342,
+      "isStar": false,
+      "isMoon": false,
+      "moonOf": null,
+      "hasRing": false,
+      "texture": "assets/planets/sterile_01_2048.webp",
+      "surfaceShader": "PdxMeshPlanetEmissive",
+      "normalMap": "assets/planets/alpine_01_normal_2048.webp",
+      "normalHasEmissive": false,
+      "specularMap": "assets/planets/alpine_01_spec_2048.webp",
+      "hasWaterMask": true,
+      "nightLights": "assets/planets/night_lights_2048.webp",
+      "colonized": true,
+      "buildings": 1,
+      "clouds": {
+        "map": "assets/clouds/clouds_thin_diffuse_2048.webp",
+        "opacity": 0.65,
+        "speed": 0.042
+      },
+      "atmosphere": {
+        "color": "#adccc8",
+        "intensity": 1.0,
+        "width": 0.5
+      },
+      "entity": 0,
+      "entityName": "sterile_planet_01_entity",
+      "ringTexture": null,
+      "normalScale": 1.26
+    },
+    {
+      "id": 5794,
+      "name": "Сейфпорт IIIa",
+      "rawName": "SUBPLANET_NAME_FORMAT",
+      "planetClass": "pc_barren",
+      "size": 10,
+      "entityScale": 11.0,
+      "orbit": 25.0,
+      "x": 22.64877,
+      "y": -154.71342,
+      "isStar": false,
+      "isMoon": true,
+      "moonOf": 5793,
+      "hasRing": false,
+      "texture": "assets/planets/wp_nw_barren_29_2k_2048.webp",
+      "normalMap": "assets/planets/wp_nw_barren_29_2k_normal_2048.webp",
+      "normalHasEmissive": false,
+      "specularMap": null,
+      "noSpecular": true,
+      "nightLights": null,
+      "clouds": null,
+      "atmosphere": {
+        "color": "#b2966b",
+        "intensity": 1.0,
+        "width": 0.5
+      },
+      "entity": 27,
+      "entityName": "barren_planet_28_entity",
+      "ringTexture": null,
+      "normalScale": 1.28
+    }
+  ]
+}
