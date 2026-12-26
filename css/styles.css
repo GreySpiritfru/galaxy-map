@@ -4174,6 +4174,19 @@ body.system-open .map-dock { z-index: 215; }
   font-weight: 600;
   font-size: 11px;
 }
+.sys3d-label {
+  box-sizing:border-box; height:20px; padding:0 3px; line-height:18px;
+  font-family:Tektur,system-ui,sans-serif; font-size:12px; font-weight:600;
+  border-bottom:1px solid #9edbdfac;
+}
+.sys3d-label::before {
+  content:""; position:absolute; top:100%; right:100%; width:22.63px;
+  border-top:1px solid #9edbdfac; transform-origin:right top; transform:rotate(-45deg);
+}
+.sys3d-label[data-side^="-"]::before { left:100%; right:auto; transform-origin:left top; transform:rotate(45deg); }
+.sys3d-label[data-side$="2"] { border-top:1px solid #9edbdfac; border-bottom:0; }
+.sys3d-label[data-side="2"]::before { top:-1px; transform:rotate(45deg); }
+.sys3d-label[data-side="-2"]::before { top:-1px; transform:rotate(-45deg); }
 .system-toast {
   position: fixed;
   left: 50%;

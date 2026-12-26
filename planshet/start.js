@@ -1,4 +1,4 @@
-import {C, el, BASE, firstImage, viewKind, newsFor, newsItem, plural, FILTER_SVG, storyFilterButton, filterName} from './common.js?v=59';
+import {C, el, BASE, firstImage, viewKind, newsFor, newsItem, plural, FILTER_SVG, storyFilterButton, filterName} from './common.js?v=60';
 
 export function artOf(r) {
   if (!r) return '';

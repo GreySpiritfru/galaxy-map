@@ -1,5 +1,5 @@
-import { openRecord } from './open-record.js?v=313';
-import buildings from './planet-buildings.js?v=313';
+import { openRecord } from './open-record.js?v=314';
+import buildings from './planet-buildings.js?v=314';
 
 const types = {
   continental: 'Континентальный мир', arid: 'Засушливый мир', ocean: 'Океанический мир',
@@ -133,40 +133,82 @@ export function createInspector({host, change, choose, overview, camera}) {
     parent.append(rows);
   }
   let orbitUI;
-  function frame(radius, w, h, dx=0, dy=0, drift=0) {
+  function frame(radius, w, h, dx=0, dy=0, drift=0, zoom=1) {
+    if (page && zoom === 0) show();
     if (!orbitUI) return;
-    const {orbit, tools, lines} = orbitUI;
+    const {orbit, tools, lines, arcs, leader, heading, actions, dots, companion, link} = orbitUI;
     const wide = w >= h * 1.2;
-    const r = Math.round(Math.min(radius + 9, Math.min(w,h) * .49));
-    orbit.style.translate = Math.round(dx)+'px '+Math.round(dy)+'px';
-    orbit.style.opacity = Math.min(1, (.15-drift)/.05);
-    const key = [r,w,h,Math.round(dx),Math.round(dy)].join('/');
+    const open = zoom*zoom*(3-2*zoom);
+    const reveal = Math.max(0, Math.min(1,(open-.36)/.54));
+    const r = Math.round(Math.min(radius+7+open*3, Math.min(w,h)*.49));
+    dx = Math.round(dx);
+    dy = Math.round(dy);
+    const key = [r,w,h,dx,dy,Math.round(open*500)].join('/');
     if (orbitUI.key === key) return;
     orbitUI.key = key;
-    orbit.style.setProperty('--pv-d', 2*r + 'px');
+    orbit.style.translate = dx+'px '+dy+'px';
+    orbit.style.opacity = Math.min(1, (.15-drift)/.05);
+    orbit.style.setProperty('--pv-d', 2*r+'px');
     orbit.style.visibility = 'visible';
     const bottom = parseFloat(getComputedStyle(root).getPropertyValue('--dock-top')) || 80;
-    const limit = h/2 - bottom - 34;
-    const width = Math.min(90, (w-8)/tools.length);
-    const spread = Math.min((w-width-6)/2, Math.max((tools.length-1)*width/2, r * .88));
-    orbitUI.blocked = [];
+    const cx = w/2+dx, cy = h/2+dy;
+    const titleWidth = Math.min(w-24, wide ? w*.43 : w*.81,
+      Math.max(68, body.name.length*10+12) + Math.min(1,open*2)*(wide ? 136 : 102));
+    const tx = Math.min(w-cx-titleWidth-12, r*.72+16+open*22);
+    const ty = Math.max(40-cy, -r*(wide ? .75 : 1)-18-open*(wide ? 14 : 41));
+    // On narrow screens the diagonal must approach the caption from the left.
+    const angle = Math.atan2(ty, tx - (wide ? 0 : 54*open));
+    const sx = Math.cos(angle)*r, sy = Math.sin(angle)*r;
+    heading.style.cssText = 'left:calc(50% + '+tx+'px);top:calc(50% + '+ty+'px);width:'+titleWidth+'px;font-size:'+(14+open*(wide ? 10 : 7))+'px';
+    heading.lastChild.style.opacity = reveal;
+    leader.setAttribute('d','M'+sx+' '+sy+' L'+tx+' '+ty+' h'+titleWidth);
+    arcs.forEach((arc,i) => {
+      const rad = i<2 ? r : r*.93;
+      const start = angle + (i%2)*Math.PI - .24 - open*.36;
+      const end = start + .58 + open*(i<2 ? 2.26 : 1.64);
+      arc.setAttribute('d','M'+rad*Math.cos(start)+' '+rad*Math.sin(start)+' A'+rad+' '+rad+' 0 0 1 '+rad*Math.cos(end)+' '+rad*Math.sin(end));
+      arc.style.opacity = i<2 ? 1 : .48*open;
+    });
+    actions.style.opacity = reveal;
+    actions.inert = reveal < .65;
+    orbitUI.expanded = open > .25;
+    orbit.classList.toggle('pv-tracking', !orbitUI.expanded);
+    orbitUI.blocked = [[cx+tx+titleWidth/2,cy+ty,titleWidth/2,26],[cx,cy,r,r]];
     orbitUI.bottom = h-bottom;
     orbitUI.r = r;
-    orbitUI.blocked.push([w/2+dx, h/2+dy-Math.min(r+52,h/2-60), 120, 40]);
+    if (reveal < .65) {
+      companion.hidden = true;
+      link.removeAttribute('d');
+    }
+    const below = !wide || (body.hasRing && h/2-bottom > r+66);
+    const width = Math.min(90, (w-8)/tools.length);
+    const spread = Math.min((w-width-6)/2, Math.max((tools.length-1)*width/2, r*.88));
+    const startY = Math.max(85-cy,ty+56);
+    const endY = h-bottom-30-cy;
+    const split = !below && h-bottom < 135+54*(tools.length-1);
+    const rows = split ? Math.ceil(tools.length/2) : tools.length;
+    const step = Math.max(50, Math.min(Math.max(54,r*.52),(endY-startY)/Math.max(1,rows-1)));
     tools.forEach((btn, i) => {
       const t = 2*i/(tools.length-1)-1;
       const portraitAngle = Math.PI/2 - t*.72;
       btn.style.width = width+'px';
-      const x = wide ? Math.min(w/2-48-dx, r+66-Math.abs(t)*12) : t*spread-dx;
-      const y = wide ? t*Math.min(Math.max(27*(tools.length-1),r*.74), (h-bottom-70)/2) - bottom/2 :
-        Math.min(limit-dy, Math.max(50, Math.sin(portraitAngle)*r+62));
-      orbitUI.blocked.push([w/2+dx+x,h/2+dy+y,width/2,26]);
+      const side = split && i < Math.floor(tools.length/2) ? -1 : 1;
+      const row = split ? (side<0 ? i : i-Math.floor(tools.length/2)) : i;
+      const x = below ? t*spread-dx : side*Math.min((side<0 ? cx : w-cx)-48, r+76-Math.abs(t)*12);
+      const span = step*(rows-1);
+      const y = below ? Math.min(endY,Math.sin(portraitAngle)*r+62+(body.hasRing ? 28 : 0)) :
+        Math.min(endY-span,Math.max(startY,-span/2))+row*step;
+      if (reveal > 0) orbitUI.blocked.push([cx+x,cy+y,width/2,26]);
       btn.style.left = x+'px';
       btn.style.top = y+'px';
-      const bx = wide ? x-37 : x, by = wide ? y : y-29;
-      const angle = wide ? Math.atan2(by,bx) : portraitAngle;
-      const ax = Math.cos(angle)*r, ay = Math.sin(angle)*r;
-      lines[i].setAttribute('d', 'M'+ax+' '+ay+' L'+(wide ? bx-10 : bx)+' '+(wide ? by : by-9)+' L'+bx+' '+by);
+      const bx = below ? x : x-side*37, by = below ? y-29 : y;
+      const a = below ? portraitAngle : Math.atan2(by,bx);
+      const ax = Math.cos(a)*r, ay = Math.sin(a)*r;
+      lines[i].setAttribute('d', 'M'+ax+' '+ay+' L'+(below ? bx : bx-side*14)+' '+(below ? by-10 : by)+' L'+bx+' '+by);
+      lines[i].style.strokeDashoffset = 1-reveal;
+      lines[i].style.opacity = dots[i].style.opacity = reveal;
+      dots[i].setAttribute('cx',ax);
+      dots[i].setAttribute('cy',ay);
     });
   }
   function render() {
@@ -206,7 +248,22 @@ export function createInspector({host, change, choose, overview, camera}) {
         const svg = document.createElementNS(ns,'svg');
         svg.setAttribute('class','pv-leaders');
         svg.setAttribute('aria-hidden','true');
-        const lines = tools.map(() => svg.appendChild(document.createElementNS(ns,'path')));
+        const add = tag => svg.appendChild(document.createElementNS(ns,tag));
+        const arcs = Array.from({length:4},()=>add('path'));
+        const leader = add('path');
+        const heading = orbit.querySelector('.pv-title');
+        const lines = tools.map(() => {
+          const line = add('path');
+          line.setAttribute('pathLength','1');
+          line.setAttribute('stroke-dasharray','1');
+          return line;
+        });
+        const dots = tools.map(() => {
+          const dot = add('circle');
+          dot.setAttribute('r','2');
+          dot.setAttribute('fill','#afeeee');
+          return dot;
+        });
         orbit.append(svg);
         orbit.style.visibility = 'hidden';
         const companion = action('', 'book', () => {
@@ -216,7 +273,7 @@ export function createInspector({host, change, choose, overview, camera}) {
         const link = svg.appendChild(document.createElementNS(ns,'path'));
         link.setAttribute('stroke-dasharray','3 5');
         root.append(companion);
-        orbitUI = {orbit, tools, lines, companion, link};
+        orbitUI = {orbit, tools, lines, companion, link, arcs, leader, heading, actions, dots};
       }
       actions.append(...tools);
       orbit.append(actions);
@@ -285,8 +342,9 @@ export function createInspector({host, change, choose, overview, camera}) {
     shift: () => shift,
     active: () => !!body && graphics,
     frame,
+    labelLayout: () => orbitUI?.blocked ? orbitUI : null,
     companion(candidates, cx, cy, w) {
-      if (!orbitUI) return;
+      if (!orbitUI || orbitUI.actions.inert) return;
       const {companion,link,blocked,bottom,r} = orbitUI;
       for (const {body:b,x,y,size} of candidates) {
         const d = Math.hypot(x-cx,y-cy);

@@ -1,8 +1,8 @@
 import * as THREE from '../js/vendor/three/three.module.min.js?v=3';
 import { OrbitControls } from '../js/vendor/three/OrbitControls.js?v=3';
-import { createMarkers, phenomMarker } from './markers.js?v=56';
-import { makeStructureFallback } from './structures.js?v=56';
-import { createProgressive } from './progressive.js?v=56';
+import { createMarkers, phenomMarker } from './markers.js?v=57';
+import { makeStructureFallback } from './structures.js?v=57';
+import { createProgressive } from './progressive.js?v=57';
 
 const SYSTEM_FOV = 30;
 const ORBIT_SEGMENTS = 128;
@@ -4398,9 +4398,11 @@ export function createSystem3DView(container, systemData, options = {}) {
     const d = camera.position.distanceTo(group.position);
     const focal = .5 * viewH * camera.projectionMatrix.elements[5];
     const disk = focal * radius / Math.sqrt(Math.max(.001, d*d - radius*radius));
-    const extent = body.hasRing ? (body.ringOuter || 2.68) * .81 : body.structure ? 2.05 : 1;
-    options.inspector.frame(disk * extent, viewW, viewH, dx, dy, drift);
-    if (body.isStar || options.inspector.depth()) return;
+    const extent = body.hasRing ? 1.53 : body.structure ? 2.05 : 1;
+    // Keep tracking at every distance. Only the reticle folds with zoom.
+    const zoom = Math.min(1, Math.max(0, (focusDistance/d - .29) / .56));
+    options.inspector.frame(disk * extent, viewW, viewH, dx, dy, drift, zoom);
+    if (body.isStar || options.inspector.depth() || zoom < .55) return;
     const visible = [];
     for (const other of bodies) {
       if (other.body.moonOf !== body.id && other.body.id !== body.moonOf) continue;
@@ -4494,56 +4496,72 @@ export function createSystem3DView(container, systemData, options = {}) {
   }
 
   function syncLabels() {
-    if (!viewW || !viewH) return;
+    if (!viewW || !viewH || labelsLayer.classList.contains('labels-hidden')) return;
+    const selection = options.inspector?.active() && inspected;
+    const layout = selection && options.inspector.labelLayout();
     const halfHeight = camera.position.distanceTo(controls.target) / camera.projectionMatrix.elements[5];
     const v = new THREE.Vector3();
     const candidates = [];
+    const placed = layout ? layout.blocked.slice() : [];
+    const bottom = layout ? layout.bottom : viewH - (options.inspector ? 86 : 0);
+    const hide = item => {
+      if (item.lastVis !== false) item.el.style.display = 'none';
+      item.lastVis = false;
+    };
     for (const item of labelItems) {
-      if (item.body.isMoon && halfHeight > 68) {
-        if (item.lastVis !== false) {
-          item.el.style.display = 'none';
-          item.lastVis = false;
-        }
+      if ((selection && (!layout || layout.expanded || item.state === inspected)) ||
+          (item.body.isMoon && halfHeight > 68)) {
+        hide(item);
         continue;
       }
-      v.copy(item.group.position);
-      const labelBelow = item.body.structure === 'macro_test_site_ruined';
-      v.y += (labelBelow ? -1 : 1) * (item.state.radius * 1.18 + 1.5);
-      v.project(camera);
-      if (v.z > 1 || v.z < -1) {
-        if (item.lastVis !== false) {
-          item.el.style.display = 'none';
-          item.lastVis = false;
-        }
+      v.copy(item.group.position).project(camera);
+      if (Math.abs(v.z)>1 || Math.abs(v.x)>1 || Math.abs(v.y)>1) {
+        hide(item);
         continue;
       }
-      const x = (v.x * 0.5 + 0.5) * viewW;
-      const y = (-v.y * 0.5 + 0.5) * viewH;
-      const isAst = isAsteroid(item.body);
-      const prio = item.body.isStar ? 0 : (!item.body.isMoon && !isAst ? 1 : 2);
-      candidates.push({ item, x, y, prio });
+      const x = (1+v.x)*viewW/2, y = (1-v.y)*viewH/2;
+      const rad = item.state.radius || 0;
+      const radius = rad*viewH*camera.projectionMatrix.elements[5] /
+        (2*Math.sqrt(Math.max(.01, camera.position.distanceToSquared(item.group.position)-rad*rad)));
+      const prio = item.body.isStar ? 0 : (item.body.isMoon || isAsteroid(item.body) ? 2 : 1);
+      candidates.push({item,x,y,radius,prio});
+      if (radius > 5) placed.push([x,y,.78*radius,.78*radius,item]);
     }
-
-    candidates.sort((a, b) => a.prio - b.prio);
-    const placed = [];
-    for (const c of candidates) {
-      let y = c.y;
-      for (let step = 0; step < 2; step++) {
-        const hit = placed.some((p) => Math.abs(c.x - p.x) < 54 && Math.abs(y - p.y) < 16);
-        if (!hit) break;
-        y -= 15;
-      }
-      placed.push({ x: c.x, y });
-      const item = c.item;
-      if (item.lastVis !== true) {
-        item.el.style.display = 'block';
+    candidates.sort((a,b) => a.prio-b.prio);
+    for (const {item,x,y,radius} of candidates) {
+      const el = item.el;
+      if (!item.width) {
+        el.style.display = 'block';
         item.lastVis = true;
+        item.width = el.offsetWidth;
       }
-      if (Math.abs(c.x - item.lastX) > 0.3 || Math.abs(y - item.lastY) > 0.3) {
-        item.lastX = c.x;
-        item.lastY = y;
-        item.el.style.transform = `translate(-50%, -100%) translate(${c.x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+      const width = item.width;
+      const gap = Math.max(3,radius*.707);
+      let found = false;
+      for (const side of [1,-1,2,-2]) {
+        const dir = Math.sign(side), above = Math.abs(side) === 1;
+        const ax = x+dir*gap, ay = y+(above ? -gap : gap);
+        const left = ax+(dir>0 ? 16 : -16-width);
+        const top = ay+(above ? -36 : 16);
+        if (left<5 || left+width>viewW-5 || top<8 || top+20>bottom) continue;
+        const cx = left+width/2-dir*7, cy = top+10;
+        if (placed.some(([px,py,hw,hh,owner]) => owner !== item &&
+            Math.abs(cx-px)<hw+width/2+11 && Math.abs(cy-py)<hh+14)) continue;
+        placed.push([cx,cy,width/2+7,11]);
+        if (!item.lastVis) el.style.display = 'block';
+        item.lastVis = found = true;
+        if (item.side !== side) {
+          el.dataset.side = side;
+          item.side = side;
+        }
+        if (Math.abs(left-item.lastX)>.3 || Math.abs(top-item.lastY)>.3) {
+          el.style.transform = 'translate('+left.toFixed(1)+'px,'+top.toFixed(1)+'px)';
+          item.lastX = left;
+          item.lastY = top;
+        }
+        break;
       }
+      if (!found) hide(item);
     }
   }
 
@@ -4653,17 +4671,17 @@ export function createSystem3DView(container, systemData, options = {}) {
     }
     frameInspector(dt);
     controls.update();
-    if (options.inspector?.active() && inspected && !tween) {
+    if (options.inspector?.active() && inspected) {
       camera.updateMatrixWorld();
       const p = sitePoint.copy(inspected.group.position).project(camera);
       const dx = p.x * viewW/2 + offsetX, dy = -p.y * viewH/2 + offsetY;
       const drift = Math.hypot(dx,dy) / Math.min(viewW,viewH);
-      if (p.z > 1 || p.z < -1 || drift > .15 || camera.position.distanceTo(inspected.group.position) > focusDistance * 3.6) {
+      if (p.z <= 1 && p.z >= -1 && drift <= .15) {
+        frameSelection(dx,dy,drift);
+      } else if (!tween) {
         inspected = followTarget = null;
         requestedSite = null;
         options.onOverview?.();
-      } else {
-        frameSelection(dx,dy,drift);
       }
     }
     updateSurfaceDetail();
