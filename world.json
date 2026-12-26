@@ -12,6 +12,10 @@
     "links": [],
     "x": -175,
     "y": -130,
+    "parent": "system:сейфпорт",
+    "systemX": -75,
+    "systemY": -160,
+    "showOnMap": true,
     "submap": {
       "type": "ship"
     }

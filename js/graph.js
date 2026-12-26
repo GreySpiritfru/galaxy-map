@@ -247,7 +247,7 @@ export function buildNodes(sources) {
 
   byId.forEach(node => {
     if (node.parent) node.parent.children.push(node);
-    else node.pinned = true;
+    if (!node.parent || (node.parent.kind === 'system' && node.data.showOnMap)) node.pinned = true;
   });
 
   /* Союзы двусторонние: достаточно прописать links у одного из пары, второй
@@ -270,7 +270,8 @@ export function buildNodes(sources) {
     const node = queue.shift();
     node.children.forEach(child => {
       child.depth = node.depth + 1;
-      child.size = Math.min(child.size, node.size * CHILD_SHRINK);
+      const shownFromSystem = node.mapHidden && !!child.data.showOnMap;
+      if (!shownFromSystem) child.size = Math.min(child.size, node.size * CHILD_SHRINK);
       child.graphSize = Math.min(child.graphSize, node.graphSize * GRAPH_VIEW_SHRINK);
       // Родителя на карте нет — значит и ребёнку не вокруг чего вставать:
       // всё поддерево уходит с карты целиком. Иначе дети "постоянного"
@@ -278,7 +279,9 @@ export function buildNodes(sources) {
       if (!node.onMap) child.onMap = false;
       // Внутри системы — на карте галактики не рисуется (вместо маркера значок у
       // подписи системы, см. renderSystemBadges в map.js), в нодах — как обычно.
-      if (node.mapHidden) child.mapHidden = true;
+      // Исключение: флаг showOnMap (например, корабль-город Феном) оставляет
+      // узел и его детей видимыми на карте галактики на своих x/y.
+      if (node.mapHidden && !child.data.showOnMap) child.mapHidden = true;
       queue.push(child);
     });
   }
@@ -343,10 +346,11 @@ function placeChildren(roots, orient = false) {
 
     // Дети корня занимают весь круг; глубже — дугу прочь от деда, чтобы
     // поддерево росло наружу, а не обратно в родительское кольцо.
-    const outward = node.parent
+    const isMapRoot = !node.parent || (!orient && node.parent.mapHidden);
+    const outward = !isMapRoot
       ? Math.atan2(node.y - node.parent.y, node.x - node.parent.x)
       : -Math.PI / 2;
-    const arc = node.parent ? CHILD_ARC : TWO_PI;
+    const arc = !isMapRoot ? CHILD_ARC : TWO_PI;
     const childR = Math.max(...children.map(radiusOf));
     const radius = ringRadius(radiusOf(node), childR, children.length, arc);
 
@@ -521,7 +525,7 @@ function relax(nodes, threads, linkPull) {
 
   for (let pass = 0; pass < RELAX_PASSES; pass++) {
     nodes.forEach(node => {
-      if (!node.parent) return;
+      if (!node.parent || node.parent.mapHidden) return;
       const dx = node.x - node.parent.x, dy = node.y - node.parent.y;
       const d = Math.hypot(dx, dy) || 1e-6;
       const pull = (d - node.rest) * PARENT_PULL;
@@ -594,7 +598,7 @@ function buildThreads(nodes, far = new Set()) {
 export function layoutNodes(byId) {
   const onMap = [...byId.values()].filter(n => n.onMap);
   const nodes = onMap.filter(n => !n.mapHidden);
-  placeTree(nodes.filter(n => !n.parent));
+  placeTree(nodes.filter(n => !n.parent || n.parent.mapHidden));
   // Далёкость — по стартовой раскладке, ДО пружин: иначе пружина сама и
   // стянула бы союзников в «ближних».
   const far = new Set();

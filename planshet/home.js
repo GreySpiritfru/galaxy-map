@@ -1,4 +1,4 @@
-import {getRegistry} from '../js/open-record.js?v=314';
+import {getRegistry} from '../js/open-record.js?v=315';
 import {C,el,BASE,viewKind,articles,buildings,places,stories,pickedStories,newsFor,storyState,mapLink,MAP_SVG,storyColor,truth,articleModules,plain,EPOCHS,ARCHIVE,img,shortOf,chipList,plural,rows,placeSub,cardSections} from './common.js?v=60';
 import {inChip} from './filters.js?v=60';
 import {newsNow,elTile,zones,artOf,bg} from './start.js?v=60';
