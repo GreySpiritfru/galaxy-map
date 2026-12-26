@@ -47,7 +47,8 @@ if __name__ == '__main__':
     }
     body = (json.dumps({'@versions': versions, **index}, ensure_ascii=False, separators=(',', ':')) + '\n').encode()
     print(len(index), 'files,', sum(v[1] for v in index.values()), 'bytes, index', len(body))
-    if OUTPUT.exists() and OUTPUT.read_bytes() == body:
+    # A Windows checkout may convert the final LF to CRLF after rebase.
+    if OUTPUT.exists() and OUTPUT.read_bytes().replace(b'\r\n', b'\n') == body:
         print('Index current')
     elif '--check' in sys.argv:
         sys.exit('Stale cache-index.json. Run python tools/cache_manifest.py')

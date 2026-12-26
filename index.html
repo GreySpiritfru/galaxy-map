@@ -39,15 +39,15 @@
       }
     })();
   </script>
-  <script src="js/vendor/telegram-web-app.js?v=309"></script>
+  <script src="js/vendor/telegram-web-app.js?v=310"></script>
   <!-- Самый тяжёлый файл на странице (~2.7 МБ после пережатия подложки в WebP,
        см. tools/optimize-map-svg.py) — без preload браузер начинает качать его
        только после разбора HTML и выполнения JS до строки с fetch() в map.js;
        так эта загрузка стартует параллельно с остальным. -->
   <link rel="preload" href="map.svg" as="fetch" crossorigin />
   <link rel="preload" href="images/splash-logo.webp" as="image" />
-  <link rel="stylesheet" href="css/styles.css?v=309" />
-  <link rel="stylesheet" href="css/sheet-card.css?v=309" />
+  <link rel="stylesheet" href="css/styles.css?v=310" />
+  <link rel="stylesheet" href="css/sheet-card.css?v=310" />
 </head>
 <body>
 
@@ -117,9 +117,8 @@
       <!-- Одна панель во всех режимах (v=227–229; владелец): слева плашка «Феном ▴» (шторка: схема корабля, разделы,
            сюжет, вид, помощь) и 🔍 (поиск по Феному, и на карте); справа отдельной плашкой — все три режима, и в «Нодах». -->
       <div class="dock-planshet" id="dockPlanshet">
-        <button type="button" id="systemBack" aria-label="Назад"><svg class="ui-x" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button>
         <button id="planshetBrand" class="dock-brand" aria-haspopup="dialog" aria-expanded="false" title="Схема корабля, разделы, сюжет, помощь">
-          <span class="dock-brand-name">Феном</span><span class="dock-brand-arrow" aria-hidden="true">▴</span>
+          <span class="dock-brand-name"><span>Феном</span></span><span class="dock-brand-arrow" aria-hidden="true">▴</span>
         </button>
         <button id="planshetSearch" class="dock-tool" title="Поиск" aria-label="Поиск"><svg class="dock-svg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg></button>
       </div>
@@ -371,6 +370,6 @@
 </section>
 <div class="flappy-overlay" id="flappyOverlay" role="dialog" aria-modal="true" aria-label="Мини-игра Flappy Phenome"></div>
 
-<script type="module" src="js/main.js?v=309" onerror="window.__bootFail && window.__bootFail()"></script>
+<script type="module" src="js/main.js?v=310" onerror="window.__bootFail && window.__bootFail()"></script>
 </body>
 </html>

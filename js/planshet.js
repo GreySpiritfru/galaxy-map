@@ -11,10 +11,10 @@
    .over-map), шторка — над прозрачной подложкой (тап мимо — закрыть), поиск — своим экраном, как в «Нодах».
    Закрыли и то и другое — поверхность снова прячется. Раздел из шторки и новость из поиска — в «Ноды».
    ============================================================ */
-import { systemMenu } from './system-menu.js?v=309';
-import { loadMirrorDoc } from './reader.js?v=309';
-import { closePostsReader, isPostsReaderOpen } from './posts-reader.js?v=309';
-import { wakePanel } from './panel-idle.js?v=309';
+import { systemMenu } from './system-menu.js?v=310';
+import { loadMirrorDoc } from './reader.js?v=310';
+import { closePostsReader, isPostsReaderOpen } from './posts-reader.js?v=310';
+import { wakePanel } from './panel-idle.js?v=310';
 
 const root = document.getElementById('planshet');
 const dock = document.getElementById('controls');

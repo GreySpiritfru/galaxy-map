@@ -39,16 +39,16 @@
    + записи стопки; по ней, как и раньше, — History API, фокус и ✕/↩.
    Временные слои (Flappy, обучение, статья в модале) — по-прежнему по DOM.
    ============================================================ */
-import { closeModal, isArticleOpen } from './modal.js?v=309';
-import { resetSystemSelection, closeSystem, isSystemOpen, isSystemLoreOpen, showSystemMap, getOpenSystem, isSystemNodesOpen, setSystemNodesOpen } from './system-view.js?v=309';
-import { closePhenom, isPhenomOpen } from './phenom.js?v=309';
-import { closeStory, isStoryOpen } from './stories.js?v=309';
-import { closeCharacter, isCharacterOpen } from './characters.js?v=309';
-import { closeTour, isTourOpen } from './tour.js?v=309';
-import { isViewerOpen, closeViewer } from './viewer.js?v=309';
-import { isPostsReaderOpen, postsReaderDepth, postsReaderBack } from './posts-reader.js?v=309';
-import { planshetDepth, planshetBack } from './planshet.js?v=309';
-import { wakePanel } from './panel-idle.js?v=309';
+import { closeModal, isArticleOpen } from './modal.js?v=310';
+import { resetSystemSelection, closeSystem, isSystemOpen, isSystemLoreOpen, showSystemMap, getOpenSystem, isSystemNodesOpen, setSystemNodesOpen } from './system-view.js?v=310';
+import { closePhenom, isPhenomOpen } from './phenom.js?v=310';
+import { closeStory, isStoryOpen } from './stories.js?v=310';
+import { closeCharacter, isCharacterOpen } from './characters.js?v=310';
+import { closeTour, isTourOpen } from './tour.js?v=310';
+import { isViewerOpen, closeViewer } from './viewer.js?v=310';
+import { isPostsReaderOpen, postsReaderDepth, postsReaderBack } from './posts-reader.js?v=310';
+import { planshetDepth, planshetBack } from './planshet.js?v=310';
+import { wakePanel } from './panel-idle.js?v=310';
 
 /* Мини-игра (js/flappy.js, v=195) — модуль грузится только по нажатию, поэтому
    отсюда его не импортируем: смотрим на класс слоя, закрываем событием. */
@@ -257,7 +257,7 @@ window.addEventListener('popstate', () => {
 });
 
 /* Те же шаги, что у Esc и Telegram BackButton. */
-['systemBack', 'charToolbarClose', 'phenomClose', 'storyClose', 'readerCloseBtn'].forEach(id => {
+['charToolbarClose', 'phenomClose', 'storyClose', 'readerCloseBtn'].forEach(id => {
   document.getElementById(id).addEventListener('click', closeTop);
 });
 
@@ -280,13 +280,13 @@ const visibleBtn = el => el && el.offsetParent !== null ? el : null;
 function topCloseButton() {
   if (isFlappyOpen()) return flappyEl.querySelector('.flappy-close');
   if (isTourOpen()) return visibleBtn(document.querySelector('#tourOverlay button'));
-  if (isArticleOpen()) return visibleBtn(document.getElementById('systemBack')) || visibleBtn(document.getElementById('modalClose'));
+  if (isArticleOpen()) return visibleBtn(document.getElementById('modalClose'));
   if (isCharacterOpen()) return document.getElementById('charToolbarClose');
   if (isStoryOpen()) return document.getElementById('storyClose');
   if (isPhenomOpen()) return document.getElementById('phenomClose');
   if (isSystemOpen()) {
     if (planshetDepth() > 0 || isSystemNodesOpen() || isPostsReaderOpen()) return null;
-    return document.getElementById('systemBack');
+    return document.getElementById('planshetBrand');
   }
   return null;
 }
@@ -315,9 +315,6 @@ function sync() {
       document.getElementById('svgWidget'));
   }
   if (tg && tg.BackButton) { d > 0 ? tg.BackButton.show() : tg.BackButton.hide(); }
-  const sysBack = document.getElementById('systemBack');
-  sysBack.innerHTML = d > 1 ? BACK_SVG : '<svg class="ui-x" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>';
-  sysBack.setAttribute('aria-label', d > 1 ? 'Назад' : 'К галактике');
   const goesBack = d > 1;
   morphButtons.forEach(btn => {
     // v=256: значки линией (общий набор), а не буквы шрифта.

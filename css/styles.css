@@ -1326,11 +1326,7 @@ body:has(.modal-backdrop.open, .phenom-overlay.open, .flappy-overlay.open) .map-
    сюжета и у самой панели статей-справочников/персонажа), но НЕ всегда
    крестик: js/navigation.js подменяет её текст на ↩, когда клик по ней
    вернёт к чему-то (родительскому окну), а не сразу к голой карте — см.
-   `closeTop()`/`sync()` там. Системный тулбар (#systemBack) в этом не
-   участвует и всегда остаётся ✕ (13.09.2026, по замечанию игрока) — там
-   переключение между двумя равноправными вкладками в одном ряду, а не
-   drill-down в статью, и сама вкладка уже читается как "путь назад".
-   Всегда обычный флекс-элемент ПЕРВЫМ в ряду тулбара (а не отдельная
+   `closeTop()`/`sync()` там. Всегда обычный флекс-элемент ПЕРВЫМ в ряду тулбара (а не отдельная
    фиксированная кнопка поверх ряда) — так она едет вместе с рядом при
    горизонтальном свайпе, а не "плавает" отдельно над ним не пристыкованной
    к остальным кнопкам (так и было раньше с #modalClose — выглядело
@@ -4105,26 +4101,20 @@ body.system-open #planshet { z-index: 205; }
 body.system-open .posts-reader-overlay { z-index: 206; }
 body.system-open:has(.posts-reader-overlay.open) #planshet:has(.p-menu:not([hidden])) { z-index: 207; }
 body.system-open .map-dock { z-index: 215; }
-.node-dock[hidden], #systemBack { display: none; }
-.system-open #systemBack {
-  display: grid; place-items: center; flex: 0 0 48px; height: 56px;
-  padding: 0; color: #ececf2; background: none; border: 0;
+.node-dock[hidden] { display: none; }
+/* Резервируем ровно ширину прежнего логотипа, включая смену шрифта и брейкпоинт. */
+.system-name .dock-brand-name { position: relative; }
+.system-name .dock-brand-name::before { content: "Феном"; visibility: hidden; }
+.system-name .dock-brand-name > span {
+  position: absolute; inset: 0 -3px;
+  display: grid; place-content: center;
+  font-size: .79em; line-height: 1.08; white-space: normal; overflow-wrap: anywhere;
 }
-.system-open #systemBack svg { width: 23px; height: 23px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
-.system-open .dock-brand { width: clamp(88px, calc(100vw - 262px), 154px); padding: 0 3px; justify-content: center; gap: 2px; }
-.system-open .dock-brand-name { white-space: normal; font-size: 17px; line-height: 1.12; overflow-wrap: anywhere; }
-.system-open .long-name .dock-brand-name { font: 700 14px/1.12 system-ui, sans-serif; }
-.system-open .dock-brand-arrow { font-size: 11px; margin: 0; }
-@media (max-width: 389px) {
-  .system-open .dock-modes .dock-item { font-size: 11px; padding: 0; min-width: 0; }
-  .system-open .dock-brand-name { font-size: 15px; }
-  .system-open .long-name .dock-brand-name { font-size: 12px; }
+.system-name.long-name .dock-brand-name > span {
+  font: 700 14px/1.1 system-ui, sans-serif;
 }
-@media (max-width: 349px) {
-  .system-open .dock-brand { width: calc(100vw - 258px); }
-  .system-open .dock-brand-arrow { display: none; }
-  .system-open .dock-brand-name { font-size: 12px; }
-  .system-open .long-name .dock-brand-name { font-size: 11px; }
+@media (max-width: 380px) {
+  .system-name.long-name .dock-brand-name > span { font-size: 12px; }
 }
 #planshet .sys-head, #planshet .sys-row { display: flex; align-items: center; border-bottom: 1px solid var(--panel-line, #ffffff20); }
 #planshet .sys-head { justify-content: space-between; font-size: 16px; font-weight: 700; padding-left: 12px; }
