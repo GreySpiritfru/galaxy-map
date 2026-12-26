@@ -1,0 +1,125 @@
+/* Selected body. The globe stays in the live system canvas. */
+.planet-view {
+  position: absolute; inset: 0; pointer-events: none; z-index: 4;
+  color: #f7f8fb; font: 16px/1.4 system-ui, sans-serif;
+  --pv-d: min(72vw, 48dvh, 500px);
+  --pv-line: rgba(215,230,252,.14);
+}
+.planet-view[hidden], .planet-view [hidden], body:has(#planshet.overlay-open) .planet-view { display: none; }
+#systemOverlay:has(.planet-view:not([hidden])) .sys3d-labels { visibility: hidden; }
+.planet-view :is(h2,h3,p,dl,dd) { margin: 0; }
+.planet-view :is(h2,h3) { font-family: Tektur, system-ui, sans-serif; line-height: 1.15; overflow-wrap: anywhere; }
+.planet-view button {
+  cursor: pointer; pointer-events: auto; font: inherit; color: inherit; border: 0;
+  background: none; display: flex; align-items: center; justify-content: center;
+  min-width: 48px; min-height: 48px; padding: 0; gap: 8px; border-radius: 8px;
+}
+.planet-view button:active { background: #afeeee24; }
+.planet-view button:focus-visible { outline: 2px solid #afeeee; outline-offset: -2px; }
+.planet-view button svg { width: 23px; height: 23px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+.pv-orbit {
+  position: absolute; top: 50%; left: 50%; width: var(--pv-d); height: var(--pv-d);
+  transform: translate(-50%,-50%); text-shadow: 0 1px 5px #000, 0 0 12px #000;
+}
+.planet-view:not(.pv-flat) .pv-orbit::before, .planet-view:not(.pv-flat) .pv-orbit::after {
+  content: ''; position: absolute; inset: 0; border-radius: 50%;
+  background: conic-gradient(from 13deg,#aeefec 0 51deg, transparent 51deg 73deg, #aeefec 73deg 122deg, transparent 122deg 146deg, #aeefec 146deg 189deg, transparent 189deg 220deg, #aeefec 220deg 284deg, transparent 284deg 310deg, #aeefec 310deg 343deg, transparent 343deg);
+  mask: radial-gradient(closest-side, transparent calc(100% - 1.3px), black calc(100% - 1px), black calc(100% - .5px), transparent);
+  opacity: .8;
+}
+.planet-view:not(.pv-flat) .pv-orbit::after { inset: 4%; transform: rotate(38deg); opacity: .33; }
+.pv-title { text-align: center; }
+.pv-orbit .pv-title { position: absolute; bottom: calc(100% + 22px); width: min(96vw, 550px); left: 50%; transform: translateX(-50%); }
+.pv-title h2 { font-size: clamp(24px, 7vw, 36px); }
+.pv-title p { margin-top: 5px; font-size: 15px; color: #d3dae2; }
+.pv-actions { position: absolute; display: flex; justify-content: space-around; width: min(97vw, calc(var(--pv-d) * 1.32)); left: 50%; transform: translateX(-50%); top: 90%; }
+.pv-actions button { width: 29%; flex-direction: column; font-size: 14px; font-weight: 600; gap: 4px; text-shadow: inherit; }
+.pv-actions svg { filter: drop-shadow(0 1px 3px #000); }
+.pv-actions button::before { content: ''; background: #afeeee; border-radius: 50%; width: 5px; height: 5px; margin-bottom: 4px; }
+@media (aspect-ratio < 6/5) {
+.planet-view:not(.pv-flat) .pv-actions button:nth-child(2):not(:last-child) { transform: translateY(calc(var(--pv-d) * .14)); }
+.planet-view:not(.pv-flat) .pv-actions:has(button:nth-child(2):last-child) { top: 96%; width: 100%; }
+}
+.pv-sheet, .pv-flat .pv-orbit {
+  box-sizing: border-box; position: absolute; inset: auto auto calc(var(--dock-top, 80px) + 10px) 50%;
+  transform: translateX(-50%); width: min(96vw, 510px); height: auto; padding: 4px 12px 10px;
+  pointer-events: auto; background: rgba(13,14,21,.96); border-radius: 18px; border: 1px solid var(--pv-line);
+}
+.pv-flat .pv-orbit { display:flex; align-items:center; justify-content: space-between; gap:6px; padding: 6px 10px; }
+.pv-flat .pv-title, .pv-flat .pv-actions { position: static; transform: none; width: auto; text-align: left; }
+.pv-flat .pv-title h2 { font-size: 16px; }
+.pv-flat .pv-title { min-width: 0; overflow-wrap: anywhere; }
+.pv-flat .pv-title p { font-size: 12px; }
+.pv-flat .pv-actions button { width:auto; padding: 0 5px; transform:none; font-size:12px; }
+.pv-flat .pv-actions button::before { display:none; }
+.pv-flat .pv-actions { gap:3px; flex-shrink: 0; }
+.pv-heading, .pv-bar { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+.pv-heading h3 { font-size: 18px; padding: 6px 0; }
+.pv-sheet .pv-caption { color:#b5bbcb; font-size:13px; margin: -2px 0 8px; }
+.pv-rows { overflow:auto; max-height: min(27dvh, 260px); overscroll-behavior:contain; }
+.pv-rows .pv-row { width:100%; text-align:left; justify-content:flex-start; font-size:15px; font-weight:550; border-top: 1px solid var(--pv-line); border-radius:0; gap:12px; padding: 6px 4px; }
+.pv-row b { color:#afeeee; width:22px; text-align:center; font-variant-numeric:tabular-nums; }
+.pv-more { margin-left:auto; color:#bcc2cc; font-size:22px; }
+.pv-pin { position:absolute; top:0; left:0; }
+.pv-pin span { border:1.5px solid white; color:white; background:#0b0d16dc; box-shadow:0 2px 6px #0008; border-radius:50%; width:25px; height:25px; font:700 14px/25px system-ui; }
+.pv-pin[aria-current] span { color:#101619; background:#afeeee; border-color:#afeeee; }
+.planet-view .pv-link { font-weight:600; margin-top:8px; gap:10px; padding:0 12px; background:#ffffff0d; }
+.planet-view .pv-description { color:#d5d9e3; line-height:1.5; }
+.pv-article {
+  position:fixed; inset:0; width:100%; max-width:none; height:100dvh; max-height:none;
+  box-sizing:border-box; margin:0; padding:0; border:0; color:#f5f6fb; background:#0c0d13;
+  pointer-events:auto; overscroll-behavior:contain; overflow-y:auto; font:16px/1.6 system-ui, sans-serif;
+}
+.pv-bar { position:sticky; top:0; z-index:1; padding:var(--safe-top) 10px 0; background:#0c0d13fa; border-bottom:1px solid var(--pv-line); justify-content:flex-start; }
+.pv-content { max-width:620px; padding:0 20px calc(38px + var(--safe-bottom)); margin:auto; }
+.pv-hero { padding:24px 0 22px; display:grid; justify-items:center; gap:20px; }
+.pv-globe { width:clamp(115px, 23dvh, 220px); aspect-ratio:1; border-radius:50%; background:#4d535e center / cover; box-shadow:inset -28px -8px 40px 2px #000e,inset 2px 0 7px #c3e6ff80,0 0 32px #94d9ff17; }
+.pv-light { background: radial-gradient(circle,#fff6c1,#ffad41); box-shadow:0 0 50px #ffa62a52; }
+.pv-black { background:black; box-shadow:0 0 0 2px #ffe4ab,0 0 30px #ffcd8b80; }
+.pv-content .pv-stats { display:grid; grid-template-columns: 1fr auto; margin:20px 0; padding:12px 16px; gap:10px; border:1px solid var(--pv-line); border-radius:14px; background:#ffffff08; }
+.pv-stats dt { color:#b9becc; }
+.pv-stats dd { text-align:right; font-weight:650; }
+.pv-content h3 { margin:24px 0 10px; }
+.pv-building { display:block; margin:15px 0 4px; }
+.pv-content .pv-rows { max-height:none; }
+.pv-links { display:flex; flex-wrap:wrap; gap:4px; }
+.pv-links .pv-link { flex:1 1 auto; padding: 0 8px; font-size:14px; }
+.pv-links .pv-link svg { width:18px; }
+.pv-row .pv-art { width:58px; flex:none; margin:0; border-radius:5px; }
+.pv-sheet .pv-row .pv-art { aspect-ratio:16/9; background-size:201% 201%; }
+.pv-row .pv-building-icon { width:58px; flex:none; color:#afeeee; }
+.pv-art {
+  aspect-ratio: 16 / 9; background: url('./planet-sites.webp?v=311') no-repeat;
+  background-size: 201% 201%; border-radius: 10px; margin-top: 12px;
+}
+.pv-sheet .pv-art { aspect-ratio: 2.8; background-size: 201% auto; }
+.pv-sheet { max-height: calc(100dvh - var(--dock-top, 80px) - var(--safe-top) - 25px); overflow-y: auto; }
+.pv-sheet:has(.pv-art) { max-width: 410px; }
+@media (max-height: 680px) and (max-aspect-ratio: 6/5) {
+  .planet-view { --pv-d: min(67vw, 45dvh); }
+  .pv-orbit .pv-title { bottom: calc(100% + 6px); }
+  .pv-orbit .pv-title h2 { font-size: 20px; }
+  .planet-view:not(.pv-flat) .pv-actions { top: 99%; }
+  .planet-view:not(.pv-flat) .pv-actions button:nth-child(2):not(:last-child) { transform: translateY(12%); }
+  .pv-actions button::before { display:none; }
+  .pv-sheet .pv-art { aspect-ratio: 3.8; }
+  .pv-sheet .pv-description { font-size: 14px; }
+  .pv-sheet .pv-heading h3 { font-size:16px; }
+  .pv-rows { max-height: 23dvh; }
+}
+@media (min-aspect-ratio: 6/5) {
+  .pv-sheet, .pv-sheet:has(.pv-art) { width: min(42vw,380px); left: auto; right: 6px; transform:none; }
+  .pv-rows { max-height: 36dvh; }
+  .pv-sheet .pv-art { aspect-ratio: 3.7; }
+  .planet-view:not(.pv-flat) .pv-orbit { --pv-d: min(56vh, 65vw); }
+  .planet-view:not(.pv-flat) .pv-title { bottom: 100%; }
+  .planet-view:not(.pv-flat) .pv-title h2 { font-size:20px; }
+  .planet-view:not(.pv-flat) .pv-actions { position:absolute; top:50%; left:calc(50% + 33vh); transform:translateY(-50%); flex-direction:column; width:90px; }
+  .planet-view:not(.pv-flat) .pv-actions button { width:100%; }
+  .pv-actions button::before { display:none; }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .pv-orbit, .pv-sheet { animation: pv-in .23s ease-out both; }
+  .planet-view:not(.pv-flat) .pv-orbit { animation-delay:.32s; }
+  @keyframes pv-in { from { opacity:0; } to { opacity:1; } }
+}

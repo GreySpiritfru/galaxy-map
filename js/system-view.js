@@ -1,11 +1,12 @@
 /* ============================================================
    П.3: полноэкранный просмотр системы (2D SVG «Схема» + 3D «Графика»)
    ============================================================ */
-import { createPanZoom } from './panzoom.js?v=310';
-import { openIframeModal, closeModal, isDockedWith, escapeHtml } from './modal.js?v=310';
-import { fetchT } from './net.js?v=310';
+import { createInspector } from './planet-view.js?v=311';
+import { createPanZoom } from './panzoom.js?v=311';
+import { openIframeModal, closeModal, isDockedWith, escapeHtml } from './modal.js?v=311';
+import { fetchT } from './net.js?v=311';
 
-export const SYS3D_VERSION = 53;
+export const SYS3D_VERSION = 54;
 const SYSTEM_MODE_KEY = 'galaxySystemViewMode';
 
 const systemOverlay = document.getElementById('systemOverlay');
@@ -81,7 +82,13 @@ function load3dModule() {
   return system3dModulePromise;
 }
 
+export const inspector = createInspector({
+  host: systemOverlay, change: notifySystemChange, choose: selectSystemBody,
+  overview: () => resetSystemSelection(), camera: () => view3d, version: SYS3D_VERSION,
+});
 function notifySystemChange() {
+  inspector.sync(systemNodesOpen ? null : current, sys3dDataCache.get(current?.slug),
+    getSystemViewMode() === 'graphics');
   document.dispatchEvent(new CustomEvent('system-change'));
 }
 
@@ -93,7 +100,7 @@ function hasBlockingOverlay() {
 
 export function sync3DPause() {
   if (!view3d) return;
-  const shouldPause = document.hidden
+  const shouldPause = document.hidden || inspector.reading()
     || !isSystemOpen()
     || systemViewMode !== 'graphics'
     || systemNodesOpen
@@ -326,7 +333,7 @@ async function mount3DView(opened, focusId, token) {
       const provided = markers3dProvider ? markers3dProvider(opened.slug) : { markers: [] };
       system3dContainer.hidden = false;
       view3d = createSystem3DView(system3dContainer, sysData, {
-        assetBase: 'sys3d/',
+        assetBase: 'sys3d/', inspector,
         dprCap: 1.5,
         ships,
         showDemoPhenom: false,

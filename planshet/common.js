@@ -1,4 +1,4 @@
-import { articleText, linkText, search } from '../js/linker.js?v=310';
+import { articleText, linkText, search } from '../js/linker.js?v=311';
 import { C, load, viewKind, pointModules, alsoIn } from './model.js?v=57';
 import {openPicker, closePicker} from './picker.js?v=57';
 // «Назад» (BackButton Telegram, браузер) сначала закрывает открытый список — js/navigation.js closeTop.

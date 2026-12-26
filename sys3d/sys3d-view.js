@@ -1,8 +1,8 @@
 import * as THREE from '../js/vendor/three/three.module.min.js?v=3';
 import { OrbitControls } from '../js/vendor/three/OrbitControls.js?v=3';
-import { createMarkers, phenomMarker } from './markers.js?v=53';
-import { makeStructureFallback } from './structures.js?v=53';
-import { createProgressive } from './progressive.js?v=53';
+import { createMarkers, phenomMarker } from './markers.js?v=54';
+import { makeStructureFallback } from './structures.js?v=54';
+import { createProgressive } from './progressive.js?v=54';
 
 const SYSTEM_FOV = 30;
 const ORBIT_SEGMENTS = 128;
@@ -3901,6 +3901,7 @@ export function createSystem3DView(container, systemData, options = {}) {
 
   // Плавный перелёт камеры
   let tween = null;
+  let requestedSite = null;
   let followTarget = null;
   const cameraDelta = new THREE.Vector3();
   const ringOrientation = new THREE.Quaternion();
@@ -4099,6 +4100,7 @@ export function createSystem3DView(container, systemData, options = {}) {
       return;
     }
     followTarget = state;
+    requestedSite = null;
     followBacklit = backlit;
     const { x, y, z } = state.group.position;
     const paths = new Set();
@@ -4162,7 +4164,7 @@ export function createSystem3DView(container, systemData, options = {}) {
   };
   controls.addEventListener('start', onControlStart);
   const onControlChange = () => {
-    if (controls._panOffset.lengthSq() > 1e-10) followTarget = null;
+    if (controls._panOffset.lengthSq() > 1e-10 && !options.inspector?.active()) followTarget = null;
   };
   controls.addEventListener('change', onControlChange);
 
@@ -4272,6 +4274,7 @@ export function createSystem3DView(container, systemData, options = {}) {
   container.addEventListener('click', onClickCapture, true);
 
   // Ресайз через ResizeObserver с проверкой > 0
+  let offsetX = 0, offsetY = 0;
   let viewW = 0;
   let viewH = 0;
   let hasInitialFrame = false;
@@ -4281,6 +4284,7 @@ export function createSystem3DView(container, systemData, options = {}) {
     viewW = w;
     viewH = h;
     camera.aspect = w / h;
+    if (offsetX || offsetY) camera.setViewOffset(w,h,offsetX,offsetY,w,h);
     camera.updateProjectionMatrix();
     updateCameraLimits();
     if (hasInitialFrame && oldHalf !== halfFrameAngle()) {
@@ -4324,6 +4328,82 @@ export function createSystem3DView(container, systemData, options = {}) {
   let nextIdleFrame = 0;
   const idleInterval = 1000 / 30;
   const frameSamples = [];
+
+  // A save has no geographical coordinates. Place schematic pins once on the
+  // facing hemisphere, then keep those directions in the rotating mesh's space.
+  function frameInspector(dt) {
+    const inspector = options.inspector;
+    if (!inspector) return;
+    controls.enablePan = !inspector.active();
+    if (inspector.active() && followTarget && !tween) {
+      const {body, radius, group} = followTarget;
+      const extent = body.hasRing ? body.ringOuter || 2.68 : body.structure ? 2.05 : 1;
+      const fraction = radius * extent / (camera.position.distanceTo(group.position) * Math.sin(halfFrameAngle()));
+      inspector.frame(fraction > .84 || fraction < .29);
+    }
+    const x = inspector.shift(), y = inspector.lift();
+    if (x === offsetX && y === offsetY) return;
+    const ease = 1 - Math.exp(-dt * 19);
+    offsetX = Math.abs(x-offsetX) < 1 ? x : offsetX + (x-offsetX) * ease;
+    offsetY = Math.abs(y-offsetY) < 1 ? y : offsetY + (y-offsetY) * ease;
+    if (offsetX || offsetY) camera.setViewOffset(viewW,viewH,offsetX,offsetY,viewW,viewH);
+    else camera.clearViewOffset();
+  }
+  const siteNormal = new THREE.Vector3();
+  const sitePoint = new THREE.Vector3();
+  const siteView = new THREE.Vector3();
+  const siteRotation = new THREE.Quaternion();
+  function syncSites() {
+    const count = options.inspector?.pinCount();
+    if (!count) { requestedSite = null; return; }
+    const mesh = followTarget?.surfaceMesh;
+    const hide = i => options.inspector.pin(i, 0, 0, false);
+    if (!mesh || !viewW || !viewH) {
+      for (let i = 0; i < count; i++) hide(i);
+      return;
+    }
+    mesh.getWorldQuaternion(siteRotation);
+    if (!followTarget.sites) {
+      if (tween) return;
+      const inverse = siteRotation.clone().invert();
+      const pattern = [[-.42,.28],[.28,.53],[.48,-.18],[-.18,-.44],[-.68,-.15],[.01,.04]];
+      followTarget.sites = pattern.map(([x,y]) =>
+        new THREE.Vector3(x, y, Math.sqrt(1-x*x-y*y)).applyQuaternion(camera.quaternion).applyQuaternion(inverse));
+    }
+    if (requestedSite !== null) {
+      const index = requestedSite;
+      requestedSite = null;
+      faceSite(index);
+    }
+    const center = followTarget.group.position;
+    siteView.subVectors(camera.position, center);
+    const radius = followTarget.radius;
+    for (let i = 0; i < count; i++) {
+      const local = followTarget.sites[i];
+      if (!local) { hide(i); continue; }
+      siteNormal.copy(local).applyQuaternion(siteRotation);
+      if (siteNormal.dot(siteView) <= radius) { hide(i); continue; }
+      sitePoint.copy(center).addScaledVector(siteNormal,radius).project(camera);
+      const x = (sitePoint.x + 1) * viewW / 2;
+      const y = (1 - sitePoint.y) * viewH / 2;
+      options.inspector.pin(i,x,y,sitePoint.z < 1 && x > 0 && x < viewW && y > 0 && y < viewH);
+    }
+  }
+
+  function faceSite(index) {
+    const local = followTarget?.sites?.[index];
+    if (!local || !followTarget.surfaceMesh) {
+      if (followTarget?.surfaceMesh) requestedSite = index;
+      return;
+    }
+    followTarget.surfaceMesh.getWorldQuaternion(siteRotation);
+    const center = followTarget.group.position;
+    const direction = local.clone().applyQuaternion(siteRotation);
+    const from = camera.position.clone().sub(center).normalize();
+    const distance = followTarget.radius / (Math.sin(halfFrameAngle()) * .62);
+    flyTo(center.clone().addScaledVector(direction, distance).toArray(), center.toArray(), 460);
+    tween.turn = new THREE.Quaternion().setFromUnitVectors(from, direction);
+  }
 
   function syncLabels() {
     if (!viewW || !viewH) return;
@@ -4444,7 +4524,12 @@ export function createSystem3DView(container, systemData, options = {}) {
     if (tween) {
       const p = Math.min(1, (now - tween.startTime) / tween.duration);
       const ease = 1 - Math.pow(1 - p, 3);
-      camera.position.lerpVectors(tween.fromCam, tween.toCam, ease);
+      if (tween.turn) {
+        const radius = THREE.MathUtils.lerp(tween.fromCam.distanceTo(tween.toTarget),
+          tween.toCam.distanceTo(tween.toTarget), ease);
+        camera.position.subVectors(tween.fromCam, tween.toTarget).setLength(radius)
+          .applyQuaternion(siteRotation.identity().slerp(tween.turn, ease)).add(tween.toTarget);
+      } else camera.position.lerpVectors(tween.fromCam, tween.toCam, ease);
       controls.target.lerpVectors(tween.fromTarget, tween.toTarget, ease);
       if (p >= 1) tween = null;
     }
@@ -4478,6 +4563,7 @@ export function createSystem3DView(container, systemData, options = {}) {
         for (const mesh of sa.group.children) mesh.position.y = offset;
       }
     }
+    frameInspector(dt);
     controls.update();
     updateSurfaceDetail();
     if (!pendingLoads && waitingShips.length) for (const start of waitingShips.splice(0)) start();
@@ -4493,6 +4579,7 @@ export function createSystem3DView(container, systemData, options = {}) {
       renderer.render(scene, camera);
     }
     syncLabels();
+    syncSites();
     renderedFrame = true;
     rafId = requestAnimationFrame(tick);
   }
@@ -4696,6 +4783,7 @@ export function createSystem3DView(container, systemData, options = {}) {
   return {
     dispose,
     resetView,
+    faceSite,
     focusBody,
     focusById(id) {
       const state = findState(id);

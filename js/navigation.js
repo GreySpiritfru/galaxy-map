@@ -39,16 +39,16 @@
    + записи стопки; по ней, как и раньше, — History API, фокус и ✕/↩.
    Временные слои (Flappy, обучение, статья в модале) — по-прежнему по DOM.
    ============================================================ */
-import { closeModal, isArticleOpen } from './modal.js?v=310';
-import { resetSystemSelection, closeSystem, isSystemOpen, isSystemLoreOpen, showSystemMap, getOpenSystem, isSystemNodesOpen, setSystemNodesOpen } from './system-view.js?v=310';
-import { closePhenom, isPhenomOpen } from './phenom.js?v=310';
-import { closeStory, isStoryOpen } from './stories.js?v=310';
-import { closeCharacter, isCharacterOpen } from './characters.js?v=310';
-import { closeTour, isTourOpen } from './tour.js?v=310';
-import { isViewerOpen, closeViewer } from './viewer.js?v=310';
-import { isPostsReaderOpen, postsReaderDepth, postsReaderBack } from './posts-reader.js?v=310';
-import { planshetDepth, planshetBack } from './planshet.js?v=310';
-import { wakePanel } from './panel-idle.js?v=310';
+import { closeModal, isArticleOpen } from './modal.js?v=311';
+import { inspector, resetSystemSelection, closeSystem, isSystemOpen, isSystemLoreOpen, showSystemMap, getOpenSystem, isSystemNodesOpen, setSystemNodesOpen } from './system-view.js?v=311';
+import { closePhenom, isPhenomOpen } from './phenom.js?v=311';
+import { closeStory, isStoryOpen } from './stories.js?v=311';
+import { closeCharacter, isCharacterOpen } from './characters.js?v=311';
+import { closeTour, isTourOpen } from './tour.js?v=311';
+import { isViewerOpen, closeViewer } from './viewer.js?v=311';
+import { isPostsReaderOpen, postsReaderDepth, postsReaderBack } from './posts-reader.js?v=311';
+import { planshetDepth, planshetBack } from './planshet.js?v=311';
+import { wakePanel } from './panel-idle.js?v=311';
 
 /* Мини-игра (js/flappy.js, v=195) — модуль грузится только по нажатию, поэтому
    отсюда его не импортируем: смотрим на класс слоя, закрываем событием. */
@@ -133,7 +133,7 @@ function transientDepth() {
 
 function depth() {
   syncScreens();
-  return transientDepth() + (getOpenSystem()?.selectedBody ? 1 : 0) + screens.length + (isSystemOpen() && isSystemNodesOpen() ? 1 : 0) + planshetDepth();
+  return transientDepth() + inspector.depth() + (getOpenSystem()?.selectedBody ? 1 : 0) + screens.length + (isSystemOpen() && isSystemNodesOpen() ? 1 : 0) + planshetDepth();
 }
 
 /* Закрывает ровно один верхний слой. Порядок — по фактическому z-index
@@ -167,6 +167,7 @@ function closeTop() {
     if (postsReaderBack()) return true;
     if (planshetDepth() > 0) return !!planshetBack();
     if (isSystemNodesOpen()) { setSystemNodesOpen(false); return true; }
+    if (inspector.back()) return true;
     if (resetSystemSelection()) return true;
     if (!top) return false;
   }
@@ -285,7 +286,7 @@ function topCloseButton() {
   if (isStoryOpen()) return document.getElementById('storyClose');
   if (isPhenomOpen()) return document.getElementById('phenomClose');
   if (isSystemOpen()) {
-    if (planshetDepth() > 0 || isSystemNodesOpen() || isPostsReaderOpen()) return null;
+    if (inspector.depth() || planshetDepth() > 0 || isSystemNodesOpen() || isPostsReaderOpen()) return null;
     return document.getElementById('planshetBrand');
   }
   return null;
