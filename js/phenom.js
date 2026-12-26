@@ -15,8 +15,8 @@
    submapX/submapY рисуются САМОЙ схемой (window.__ship.setChars, фрейм того же
    сайта — доступ напрямую), координаты — единицы схемы (пиксели бокового
    вида × 10). */
-import { closeModal } from './modal.js?v=311';
-import { renderNodeContent, applyNodeToolbar, renderNodeLinks, syncDock } from './node-window.js?v=311';
+import { closeModal } from './modal.js?v=312';
+import { renderNodeContent, applyNodeToolbar, renderNodeLinks, syncDock } from './node-window.js?v=312';
 
 const phenomOverlay = document.getElementById('phenomOverlay');
 const phenomInfoContent = document.getElementById('phenomInfoContent');
@@ -100,7 +100,10 @@ let phenomArmed = false;
 
 /* Единственная точка входа в это окно снаружи: показывает ЛЮБУЮ мировую
    точку (view из map.js); у точки со своей картой есть вкладка «🗺️ Карта». */
+let worldId;
+export function currentWorldId() { return isPhenomOpen() ? worldId : null; }
 export function openWorldWindow(view, handlers) {
+  worldId = view.id;
   currentSubmap = view.submap || null;
   showBase();
   // Тело окна видно всегда, кроме вкладки «Карта» (v=209: в разметке оставался
@@ -144,7 +147,7 @@ export function openSubmapView() {
   // мог промолчать (плашка в этот момент «в движении»), меряем сами.
   if (card) syncDock(card);
   const frame = document.createElement('iframe');
-  frame.src = 'ship/?v=311';
+  frame.src = 'ship/?v=312';
   frame.title = 'Схема корабля Феном';
   phenomShipEl.appendChild(frame);
   shipFrame = frame;

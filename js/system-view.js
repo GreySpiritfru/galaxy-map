@@ -1,12 +1,12 @@
 /* ============================================================
    П.3: полноэкранный просмотр системы (2D SVG «Схема» + 3D «Графика»)
    ============================================================ */
-import { createInspector } from './planet-view.js?v=311';
-import { createPanZoom } from './panzoom.js?v=311';
-import { openIframeModal, closeModal, isDockedWith, escapeHtml } from './modal.js?v=311';
-import { fetchT } from './net.js?v=311';
+import { createInspector } from './planet-view.js?v=312';
+import { createPanZoom } from './panzoom.js?v=312';
+import { openIframeModal, closeModal, isDockedWith, escapeHtml } from './modal.js?v=312';
+import { fetchT } from './net.js?v=312';
 
-export const SYS3D_VERSION = 54;
+export const SYS3D_VERSION = 55;
 const SYSTEM_MODE_KEY = 'galaxySystemViewMode';
 
 const systemOverlay = document.getElementById('systemOverlay');
@@ -84,7 +84,7 @@ function load3dModule() {
 
 export const inspector = createInspector({
   host: systemOverlay, change: notifySystemChange, choose: selectSystemBody,
-  overview: () => resetSystemSelection(), camera: () => view3d, version: SYS3D_VERSION,
+  overview: () => resetSystemSelection(), camera: () => view3d,
 });
 function notifySystemChange() {
   inspector.sync(systemNodesOpen ? null : current, sys3dDataCache.get(current?.slug),
@@ -100,7 +100,7 @@ function hasBlockingOverlay() {
 
 export function sync3DPause() {
   if (!view3d) return;
-  const shouldPause = document.hidden || inspector.reading()
+  const shouldPause = document.hidden
     || !isSystemOpen()
     || systemViewMode !== 'graphics'
     || systemNodesOpen

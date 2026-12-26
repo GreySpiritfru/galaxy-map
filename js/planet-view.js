@@ -1,4 +1,5 @@
-import buildings from './planet-buildings.js?v=311';
+import { openRecord } from './open-record.js?v=312';
+import buildings from './planet-buildings.js?v=312';
 
 const types = {
   continental: 'Континентальный мир', arid: 'Засушливый мир', ocean: 'Океанический мир',
@@ -9,27 +10,10 @@ const types = {
   broken: 'Расколотый мир', toxic: 'Токсичный мир', shrouded: 'Окутанный мир',
   habitat: 'Орбитальное поселение', black_hole: 'Чёрная дыра',
 };
-function kind(b) {
+export function kind(b) {
   const key = b.planetClass.replace(/^pc_/, '');
   return types[key] || (b.isStar ? 'Звезда класса ' + key[0].toUpperCase() : 'Небесное тело');
 }
-const worldNotes = {
-  pc_continental: 'Океаны разделяют крупные массивы суши. От побережий к центру материков влажный климат сменяется более сухим.',
-  pc_frozen: 'Под слоем льда скрыта твёрдая поверхность. На дневной стороне ледяные поля отражают свет местной звезды.',
-  pc_gas_giant: 'Видимую поверхность образуют верхние слои облаков. Ниже газ становится всё плотнее, чёткой границы для посадки нет.',
-  pc_molten: 'Лава выходит на поверхность сквозь трещины коры. Остывшие участки соседствуют с раскалёнными породами.',
-  pc_arid: 'На открытых равнинах преобладают сухие степи и пустыни. Вода определяет, где могут появиться поселения.',
-  pc_ocean: 'Почти всю поверхность занимает океан. Суша встречается отдельными островами и архипелагами.',
-  pc_alpine: 'Горные хребты разделяют пригодные для жизни долины. Выше границы снегов лежат ледники.',
-  pc_barren: 'Поверхность состоит из открытых горных пород. Плотная атмосфера и устойчивые водоёмы отсутствуют.',
-  pc_barren_cold: 'Холодная каменистая поверхность почти лишена атмосферы. Следы ударов метеоритов сохраняются здесь очень долго.',
-  pc_toxic: 'Плотная атмосфера содержит токсичные соединения. Для работы на поверхности требуется герметичное снаряжение.',
-  pc_city: 'Городская застройка охватывает всю планету. Транспортные сети связывают жилые и промышленные уровни.',
-  pc_habitat: 'Искусственное поселение на орбите. Условия для жизни внутри жилых модулей поддерживают инженерные системы.',
-  pc_black_hole: 'Светящийся диск образован разогретым веществом вокруг чёрной дыры. Вблизи неё искривляются траектории света.',
-  pc_asteroid: 'Небольшое каменистое тело неправильной формы. Его тяготения недостаточно, чтобы удерживать плотную атмосферу.',
-  pc_ice_asteroid: 'Лёд и каменные породы образуют небольшое тело неправильной формы.',
-};
 function isPlanet(b) {
   return !b.isStar && !b.isMoon && !b.isDwarfPlanet && !b.structure &&
     b.planetClass !== 'pc_habitat' && !b.planetClass.includes('asteroid');
@@ -95,12 +79,12 @@ function action(text, icon, fn, cls = '') {
 }
 
 // Navigation owns the outer selection. The inspector owns only its inner pages.
-export function createInspector({host, change, choose, overview, camera, version}) {
+export function createInspector({host, change, choose, overview, camera}) {
   const root = el('section', 'planet-view');
   root.setAttribute('aria-label', 'Выбранный объект');
   host.append(root);
   let sys, body, graphics, bodies, sites, relatives, page = '', index = -1;
-  let pins = [], dialog;
+  let pins = [];
   let lift = 0, shift = 0;
   const measure = new ResizeObserver(entries => {
     const sheet = entries[0]?.target;
@@ -145,66 +129,36 @@ export function createInspector({host, change, choose, overview, camera, version
     });
     parent.append(rows);
   }
-  function article() {
-    dialog = el('dialog', 'pv-article');
-    dialog.setAttribute('aria-label', body.name);
-    dialog.oncancel = e => { e.preventDefault(); back(); };
-    const content = el('article','pv-content');
-    const close = action('Вернуться к объекту', 'back', back, 'pv-icon');
-    const bar = el('div', 'pv-bar');
-    bar.append(close, el('strong','',sys.name));
-    const globe = el('div', 'pv-globe');
-    if (body.texture) globe.style.backgroundImage = 'url("sys3d/preview/' + body.texture + '?v=' + version + '")';
-    else globe.classList.add(body.planetClass === 'pc_black_hole' ? 'pv-black' : 'pv-light');
-    const hero = el('div','pv-hero');
-    hero.append(globe, title());
-    content.append(hero);
-    const parent = bodies.find(b => b.id === body.moonOf);
-    const planets = bodies.filter(isPlanet);
-    const stars = bodies.filter(b => b.isStar);
-    const ordinal = planets.indexOf(body);
-    const intro = [];
-    if (parent) {
-      intro.push((body.isMoon ? 'Естественный спутник' : kind(body)) + ' на орбите объекта «' + parent.name + '».');
-    } else if (body.isStar) {
-      intro.push('Система «' + sys.name + '». Звёздных объектов — ' + stars.length + ', планет — ' + planets.length + '.');
-    } else if (ordinal >= 0 && stars.length === 1) {
-      const order = ['Первая','Вторая','Третья','Четвёртая','Пятая','Шестая','Седьмая','Восьмая','Девятая','Десятая'];
-      intro.push((order[ordinal] || (ordinal + 1) + '-я') + ' планета системы «' + sys.name + '».');
-    } else intro.push(kind(body) + ' в системе «' + sys.name + '».');
-    if (body.hasRing) intro.push('Вокруг планеты видны кольца.');
-    if (body.rawName === 'NAME_Earth') intro.push('Её единственный естественный спутник — Луна.');
-    else if (body.colonized && body.planetClass !== 'pc_habitat') intro.push('На поверхности есть поселения.');
-    if (worldNotes[body.planetClass]) intro.push(worldNotes[body.planetClass]);
-    content.append(el('p','pv-intro',intro.join(' ')));
-    const stats = el('dl','pv-stats');
-    function fact(k,v) { stats.append(el('dt','',k),el('dd','',v)); }
-    if (!body.isStar && body.size) fact('Размер в игре', body.size);
-    if (!body.isStar && !body.structure && !body.planetClass.includes('asteroid')) fact('Колония', body.colonized ? 'Есть' : 'Нет');
-    if (body.buildings) fact('Здания', body.buildings);
-    if (isPlanet(body) && !relatives.length) fact('Спутники', 'Нет');
-    if (stats.childElementCount) content.append(stats);
-    if (relatives.length) {
-      content.append(el('h3','',body.isStar ? 'Планеты системы' : 'Спутники'));
-      list(content, relatives.map(b => b.name), i => choose(relatives[i]));
-    }
-    if (parent) content.append(action(parent.name, 'moon', () => choose(parent), 'pv-link'));
-    if (sites.length) {
-      content.append(el('h3','','Здания'));
-      for (const key of sites) {
-        const art = illustration(key);
-        if (art) content.append(art);
-        content.append(el('strong','pv-building',buildings.titles[key]));
-        content.append(el('p','pv-description',info[key.slice(9)]));
-      }
-    }
-    dialog.append(bar,content);
-    root.append(dialog);
-    dialog.showModal();
+  let orbitUI;
+  function frame(radius, w, h) {
+    if (!orbitUI) return;
+    const {orbit, tools, lines} = orbitUI;
+    const wide = w >= h * 1.2;
+    const r = Math.round(Math.min(radius + 9, Math.min(w,h) * .49));
+    const key = [r,w,h].join('/');
+    if (orbitUI.key === key) return;
+    orbitUI.key = key;
+    orbit.style.setProperty('--pv-d', 2*r + 'px');
+    orbit.style.visibility = 'visible';
+    const bottom = parseFloat(getComputedStyle(root).getPropertyValue('--dock-top')) || 80;
+    const limit = h/2 - bottom - 34;
+    const spread = Math.min((w-92)/2, Math.max(tools.length === 3 ? 91 : 52, r * .88));
+    tools.forEach((btn, i) => {
+      const t = 2*i/(tools.length-1)-1;
+      const portraitAngle = Math.PI/2 - t*.72;
+      const x = wide ? Math.min(w/2-48, r+66-Math.abs(t)*12) : t*spread;
+      const y = wide ? t*Math.min(Math.max(57,r*.74), (h-bottom-70)/2) - bottom/2 :
+        Math.min(limit, Math.max(50, Math.sin(portraitAngle)*r+62));
+      btn.style.left = x+'px';
+      btn.style.top = y+'px';
+      const bx = wide ? x-37 : x, by = wide ? y : y-29;
+      const angle = wide ? Math.atan2(by,bx) : portraitAngle;
+      const ax = Math.cos(angle)*r, ay = Math.sin(angle)*r;
+      lines[i].setAttribute('d', 'M'+ax+' '+ay+' L'+(wide ? bx-10 : bx)+' '+(wide ? by : by-9)+' L'+bx+' '+by);
+    });
   }
   function render() {
-    dialog?.close();
-    dialog = null;
+    orbitUI = null;
     measure.disconnect();
     lift = shift = 0;
     pins = [];
@@ -213,7 +167,6 @@ export function createInspector({host, change, choose, overview, camera, version
     if (!body) return;
     root.classList.toggle('pv-flat', !graphics);
     root.classList.toggle('pv-open', !!page);
-    if (page === 'article') return article();
     const hasSurface = graphics && !body.structure && body.planetClass !== 'pc_habitat';
     const orbit = el('div', 'pv-orbit');
     const actions = el('div','pv-actions');
@@ -224,7 +177,7 @@ export function createInspector({host, change, choose, overview, camera, version
     };
     if (!page) {
       orbit.append(title());
-      const tools = [tool('Статья','book','article')];
+      const tools = [action('Статья','book', () => openRecord('planet:' + sys.slug + ':' + body.id))];
       if (sites.length) {
         if (hasSurface) tools.push(tool('Локации','pin','surface'));
         tools.push(tool('Здания','city','buildings'));
@@ -232,6 +185,16 @@ export function createInspector({host, change, choose, overview, camera, version
         tools.push(tool(body.isStar ? 'Планеты' : 'Спутники','moon','moons'));
       }
       if (tools.length === 1) tools.push(action('Обзор','back',overview));
+      if (graphics) {
+        const ns = 'http://www.w3.org/2000/svg';
+        const svg = document.createElementNS(ns,'svg');
+        svg.setAttribute('class','pv-leaders');
+        svg.setAttribute('aria-hidden','true');
+        const lines = tools.map(() => svg.appendChild(document.createElementNS(ns,'path')));
+        orbit.append(svg);
+        orbit.style.visibility = 'hidden';
+        orbitUI = {orbit, tools, lines};
+      }
       actions.append(...tools);
       orbit.append(actions);
       root.append(orbit);
@@ -297,9 +260,7 @@ export function createInspector({host, change, choose, overview, camera, version
     lift: () => lift,
     shift: () => shift,
     active: () => !!body && graphics,
-    frame(compact) {
-      if (body && graphics && !page) root.classList.toggle('pv-flat', compact);
-    },
+    frame,
     pinCount: () => pins.length,
     pin(i,x,y,visible) {
       const p = pins[i];
@@ -307,6 +268,5 @@ export function createInspector({host, change, choose, overview, camera, version
       p.hidden = !visible;
       if (visible) p.style.transform = 'translate3d(' + Math.round(x-24) + 'px,' + Math.round(y-24) + 'px,0)';
     },
-    reading: () => page === 'article',
   };
 }

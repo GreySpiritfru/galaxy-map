@@ -1,8 +1,8 @@
 import * as THREE from '../js/vendor/three/three.module.min.js?v=3';
 import { OrbitControls } from '../js/vendor/three/OrbitControls.js?v=3';
-import { createMarkers, phenomMarker } from './markers.js?v=54';
-import { makeStructureFallback } from './structures.js?v=54';
-import { createProgressive } from './progressive.js?v=54';
+import { createMarkers, phenomMarker } from './markers.js?v=55';
+import { makeStructureFallback } from './structures.js?v=55';
+import { createProgressive } from './progressive.js?v=55';
 
 const SYSTEM_FOV = 30;
 const ORBIT_SEGMENTS = 128;
@@ -4335,12 +4335,6 @@ export function createSystem3DView(container, systemData, options = {}) {
     const inspector = options.inspector;
     if (!inspector) return;
     controls.enablePan = !inspector.active();
-    if (inspector.active() && followTarget && !tween) {
-      const {body, radius, group} = followTarget;
-      const extent = body.hasRing ? body.ringOuter || 2.68 : body.structure ? 2.05 : 1;
-      const fraction = radius * extent / (camera.position.distanceTo(group.position) * Math.sin(halfFrameAngle()));
-      inspector.frame(fraction > .84 || fraction < .29);
-    }
     const x = inspector.shift(), y = inspector.lift();
     if (x === offsetX && y === offsetY) return;
     const ease = 1 - Math.exp(-dt * 19);
@@ -4565,6 +4559,15 @@ export function createSystem3DView(container, systemData, options = {}) {
     }
     frameInspector(dt);
     controls.update();
+    if (options.inspector?.active() && followTarget && !tween) {
+      // Project the sphere's silhouette at the optical centre (CSS pixels).
+      const {body, radius, group} = followTarget;
+      const d = camera.position.distanceTo(group.position);
+      const focal = .5 * viewH * camera.projectionMatrix.elements[5];
+      const disk = focal * radius / Math.sqrt(Math.max(.001, d*d - radius*radius));
+      const extent = body.hasRing ? (body.ringOuter || 2.68) * .81 : body.structure ? 2.05 : 1;
+      options.inspector.frame(disk * extent, viewW, viewH);
+    }
     updateSurfaceDetail();
     if (!pendingLoads && waitingShips.length) for (const start of waitingShips.splice(0)) start();
     progressive.update(now, viewH, followTarget, !pendingLoads, !!tween);

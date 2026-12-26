@@ -148,6 +148,20 @@ export function buildRecords(data) {
       lore: (systems.lore || {})[slug] || null, mapTargets: [{type: 'system', systemId: 'system:' + slug}]});
   }
 
+  // The planet and its system are distinct records, even when their names match.
+  for (const [slug, objects] of Object.entries(systems.objects || {})) {
+    const parentId = 'system:' + slug;
+    if (!byId.has(parentId)) continue;
+    const points = world.filter(p => p?.parent === parentId);
+    for (const body of objects) {
+      const marker = points.find(p => p.systemBodyId === body.id) ||
+        points.find(p => p.systemBodyId == null && p.systemX === body.x && p.systemY === body.y);
+      add({id: 'planet:' + slug + ':' + body.id, kind: 'planet', title: body.name,
+        parentId, slug, body, markerId: marker?.id, source: {type: 'sys3d', key: body.id},
+        mapTargets: [{type: 'system', systemId: parentId, x: body.x, y: body.y}]});
+    }
+  }
+
   // Районы и здания схемы Фенома — постоянные id из ship/records.json; текст и
   // картинки — лор схемы (ship/lore.json, пути от ship/), арт здания — bld/.
   const lore = data.shipLore || {};

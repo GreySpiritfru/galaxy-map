@@ -1,6 +1,7 @@
-import {C,el,BASE,viewKind,articles,buildings,places,stories,pickedStories,newsFor,storyState,mapLink,MAP_SVG,storyColor,truth,articleModules,plain,EPOCHS,ARCHIVE,img,shortOf,chipList,plural,rows,placeSub,cardSections} from './common.js?v=57';
-import {inChip} from './filters.js?v=57';
-import {newsNow,elTile,zones,artOf,bg} from './start.js?v=57';
+import {getRegistry} from '../js/open-record.js?v=312';
+import {C,el,BASE,viewKind,articles,buildings,places,stories,pickedStories,newsFor,storyState,mapLink,MAP_SVG,storyColor,truth,articleModules,plain,EPOCHS,ARCHIVE,img,shortOf,chipList,plural,rows,placeSub,cardSections} from './common.js?v=58';
+import {inChip} from './filters.js?v=58';
+import {newsNow,elTile,zones,artOf,bg} from './start.js?v=58';
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const EASE = 'cubic-bezier(.2,.7,.2,1)';
 // Выдвинуть/задвинуть: высота коробки плавно идёт от старого содержимого к новому.
@@ -276,6 +277,17 @@ function issue(kind, state, open, opts = {}) {
   } else if (kind === 'place') {
     const withKids = otherPlaces().filter(r => kidsOf(r.id).length);
     const kidTiles = r => chunk(kidsOf(r.id), 3).map(c => el('div', {class: 'grid3'}, c.map(k => elTile(k, open, viewKind(k) === 'story' ? storyState(k.id)[0] : '', 'mini'))));
+    function systemObjects(system) {
+      const reg = getRegistry();
+      const items = (reg?.children.get(system.id) || []).map(id => reg.byId.get(id)).filter(r => r.kind === 'planet');
+      if (!items.length) return null;
+      const list = el('details', {class:'system-objects'}, el('summary', {}, 'Объекты · ' + items.length));
+      list.addEventListener('toggle', () => {
+        if (list.open && !list.querySelector('.rows')) list.append(rows(items, r =>
+          r.body.isStar ? 'Звезда' : r.body.isMoon ? 'Спутник' : '', open));
+      });
+      return list;
+    }
     const sysFull = systems().filter(r => kidsOf(r.id).length), sysRest = systems().filter(r => !sysFull.includes(r));
     out.push(head('Альянсы'), el('div', {class: 'entries'}, factions().map(r => entry(r, open))),
       head('Локации'),
@@ -284,8 +296,8 @@ function issue(kind, state, open, opts = {}) {
       plainMarks().length ? [head('Маркеры'), el('div', {class: 'entries'}, plainMarks().map(r => entry(r, open)))] : null,
       // Системы: где что-то есть (G-UX71 → Гигаструктура, завершён) — скобкой; остальные — списком.
       head('Системы', 'звёздные системы карты'),
-      sysFull.map(r => fam(famHead(r, open, 'система'), kidTiles(r))),
-      rows(sysRest, r => r.lore?.label || '', open),
+      sysFull.map(r => [fam(famHead(r, open, 'система'), kidTiles(r)), systemObjects(r)]),
+      sysRest.map(r => [rows([r], x => x.lore?.label || '', open), systemObjects(r)]),
       library([GALAXY, RACES, TECH, MAGIC], open));
   } else if (kind === 'building') {
     out.push(head('Феном'), el('div', {class: 'entries'}, entry(C.byId.get('phenome'), open, 'корабль-город')),

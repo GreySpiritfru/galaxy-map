@@ -1,27 +1,29 @@
+import objects from './planet-records.js?v=312';
+import { kind as bodyKind } from './planet-view.js?v=312';
 /* ============================================================
    Загрузка и инициализация карты галактики
    ============================================================ */
-import { createPanZoom, prefersReducedMotion } from './panzoom.js?v=311';
-import { closeModal } from './modal.js?v=311';
-import { openSystem, slugify, closeSystem, isSystemOpen, getOpenSystem, setSystemDecorator, setSystemTabs, setSystemPickHandler, trySystemPick, isSystemPicking, getSystemViewMode, setSystemViewMode, isSystemNodesOpen, setSystemNodesOpen, setSystem3DMarkersProvider, setSystemLabelsHidden, areSystemLabelsHidden } from './system-view.js?v=311';
-import { openWorldWindow, setSubmapCharacters, closePhenom, isPhenomOpen, setSubmapPickHandler, openSubmapView, focusSubmap, focusSubmapChar, setSubmapRecordHandler } from './phenom.js?v=311';
-import { initEditor, isEditMode, showEditorList, canEdit, showNodeEditor, applyPendingEdits, showPendingToast } from './editor.js?v=311';
-import { openStory, setCharacterNavigator, closeStory, isStoryOpen } from './stories.js?v=311';
-import { openCharacter, closeCharacter } from './characters.js?v=311';
-import { buildNodes, layoutNodes, layoutGraphView, siblingLinks, WIDE_ASPECT } from './graph.js?v=311';
-import { markerEl } from './node-window.js?v=311';
-import { registerTourHooks, startTour, tourSeen } from './tour.js?v=311';
-import { hideSplash } from './splash.js?v=311';
-import { fetchT, showLoadError } from './net.js?v=311';
-import { noteRecord, setRestorer } from './navigation.js?v=311';
-import { buildRecords, resolveAddress } from './records.js?v=311';
-import { setRegistry, setRecordOpener, openRecord, getRegistry } from './open-record.js?v=311';
-import { decodeAddress } from './address.js?v=311';
-import { findInRecord } from './find-in-text.js?v=311';
-import { setPlanshetPlayer, showPlanshet, isPlanshetShown, planshetSurface, togglePlanshetMenu, openPlanshetSearch, setPlanshetData, warmPlanshet } from './planshet.js?v=311';
-import { REF_ARTICLES } from './articles.js?v=311';
-import { LOCAL_ARTICLES } from './reader.js?v=311';
-import { hasReaderSession, openPostsReader, isPostsReaderOpen, closePostsReader } from './posts-reader.js?v=311';
+import { createPanZoom, prefersReducedMotion } from './panzoom.js?v=312';
+import { closeModal } from './modal.js?v=312';
+import { openSystem, slugify, closeSystem, isSystemOpen, getOpenSystem, setSystemDecorator, setSystemTabs, setSystemPickHandler, trySystemPick, isSystemPicking, getSystemViewMode, setSystemViewMode, isSystemNodesOpen, setSystemNodesOpen, setSystem3DMarkersProvider, setSystemLabelsHidden, areSystemLabelsHidden } from './system-view.js?v=312';
+import { currentWorldId, openWorldWindow, setSubmapCharacters, closePhenom, isPhenomOpen, setSubmapPickHandler, openSubmapView, focusSubmap, focusSubmapChar, setSubmapRecordHandler } from './phenom.js?v=312';
+import { initEditor, isEditMode, showEditorList, canEdit, showNodeEditor, applyPendingEdits, showPendingToast } from './editor.js?v=312';
+import { openStory, setCharacterNavigator, closeStory, isStoryOpen } from './stories.js?v=312';
+import { openCharacter, closeCharacter } from './characters.js?v=312';
+import { buildNodes, layoutNodes, layoutGraphView, siblingLinks, WIDE_ASPECT } from './graph.js?v=312';
+import { markerEl } from './node-window.js?v=312';
+import { registerTourHooks, startTour, tourSeen } from './tour.js?v=312';
+import { hideSplash } from './splash.js?v=312';
+import { fetchT, showLoadError } from './net.js?v=312';
+import { noteRecord, setRestorer } from './navigation.js?v=312';
+import { buildRecords, resolveAddress } from './records.js?v=312';
+import { setRegistry, setRecordOpener, openRecord, getRegistry } from './open-record.js?v=312';
+import { decodeAddress } from './address.js?v=312';
+import { findInRecord } from './find-in-text.js?v=312';
+import { setPlanshetPlayer, showPlanshet, isPlanshetShown, planshetSurface, togglePlanshetMenu, openPlanshetSearch, setPlanshetData, warmPlanshet } from './planshet.js?v=312';
+import { REF_ARTICLES } from './articles.js?v=312';
+import { LOCAL_ARTICLES } from './reader.js?v=312';
+import { hasReaderSession, openPostsReader, isPostsReaderOpen, closePostsReader } from './posts-reader.js?v=312';
 
 setPlanshetPlayer({hasPosts: hasReaderSession, onPosts: openPostsReader, hasEditor: isEditMode, onEditor: showEditorList});
 
@@ -185,7 +187,7 @@ function finishMapPick(p) {
 
   // Замер кадра на живом устройстве — только с ?fps=1 в адресе (js/fps.js).
   if (new URLSearchParams(location.search).has('fps')) {
-    import('./fps.js?v=311').then(m => m.startFpsMeter(svg)).catch(() => {});
+    import('./fps.js?v=312').then(m => m.startFpsMeter(svg)).catch(() => {});
   }
 
   /* Декоративный "космос" для маски — вместо плоской заливки одним цветом.
@@ -2796,7 +2798,7 @@ function finishMapPick(p) {
     const reg = buildRecords({
       world, characters, articlesIndex, shipRecords, shipLore, shipArt, modules, relations, refArticles: REF_ARTICLES,
       localArticles: LOCAL_ARTICLES,
-      systems: {manifest: [...readySlugs], titles, lore: systemLore || {}},
+      systems: {objects, manifest: [...readySlugs], titles, lore: systemLore || {}},
     });
     if (reg.diagnostics.length) console.warn('Реестр записей:', reg.diagnostics);
     setRegistry(reg);
@@ -2887,6 +2889,39 @@ function finishMapPick(p) {
       letter: rec.title.replace(/^[^\p{L}]+/u, '').charAt(0).toUpperCase() || '?',
       shape: rec.kind === 'zone' ? 'circle' : 'event-square', kindLabel: rec.kind === 'zone' ? 'Район' : 'Здание'};
   };
+  function openPlanetWindow(rec, layer) {
+    const point = graphById.get(rec.markerId);
+    if (point) { openNode(point, {layer}); return true; }
+    const reg = getRegistry();
+    const system = reg.byId.get(rec.parentId);
+    const siblings = (reg.children.get(system.id) || []).map(id => reg.byId.get(id)).filter(r => r.kind === 'planet');
+    const parent = siblings.find(r => r.body.id === rec.body.moonOf) || system;
+    const children = siblings.filter(r => r.body.moonOf === rec.body.id);
+    const meta = r => ({...recordMeta(r), shape: 'circle', kindLabel: r.kind === 'system' ? 'Система' : bodyKind(r.body)});
+    const view = {...articleView(rec), ...recordContent(rec.id), self: meta(rec),
+      subtitle: bodyKind(rec.body), parentMeta: meta(parent), children: children.map(meta),
+      insideLabel: 'На орбите', description: [
+        'Система «' + system.title + '».',
+        parent !== system ? 'На орбите объекта «' + parent.title + '».' : '',
+        children.length ? 'На орбите — ' + children.map(r => r.title).join(', ') + '.' : '',
+      ].filter(Boolean).join(' ')};
+    const upper = isPhenomOpen() && layer !== 'phenom';
+    const handlers = {
+      onChild: id => openRecord(id),
+      onParent: () => {
+        if (upper) {
+          closeStory();
+          if (currentWorldId() === parent.id) return;
+        } else closePhenom();
+        if (parent !== system || getOpenSystem()?.slug !== rec.slug) openRecord(parent.id);
+      },
+    };
+    if (upper) { openStoryNodeCurrent = null; openStory(view, handlers); }
+    else { openWorldNodeCurrent = null; openWorldWindow(view, handlers); }
+    noteRecord(rec.id, upper ? 'story' : 'phenom');
+    return true;
+  }
+  setRecordOpener('planet', rec => openPlanetWindow(rec));
   function shipRecordView(rec) {
     const reg = getRegistry();
     const parent = rec.parentId ? reg.byId.get(rec.parentId) : null;
@@ -2969,6 +3004,7 @@ function finishMapPick(p) {
     if (node) { openNode(node, {...entry.opts, layer: entry.layer}); return true; }
     const rec = getRegistry() && getRegistry().byId.get(entry.id);
     if (rec && (rec.kind === 'zone' || rec.kind === 'building')) { openShipWindow(rec); return true; }
+    if (rec?.kind === 'planet') return openPlanetWindow(rec, entry.layer);
     if (rec && rec.kind === 'article') { openArticleWindow(rec, entry.opts.anchor, entry.layer); return true; }
     const sys = typeof entry.id === 'string' && entry.id.startsWith('system:')
       && systemChoices.find(s => s.id === entry.id);
