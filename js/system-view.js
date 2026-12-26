@@ -1,25 +1,21 @@
 /* ============================================================
    П.3: полноэкранный просмотр системы (2D SVG «Схема» + 3D «Графика»)
    ============================================================ */
-import { createPanZoom } from './panzoom.js?v=308';
-import { openIframeModal, closeModal, isDockedWith, escapeHtml } from './modal.js?v=308';
-import { renderNodeLinks } from './node-window.js?v=308';
-import { fetchT } from './net.js?v=308';
+import { createPanZoom } from './panzoom.js?v=309';
+import { openIframeModal, closeModal, isDockedWith, escapeHtml } from './modal.js?v=309';
+import { fetchT } from './net.js?v=309';
 
-const SYS3D_VERSION = 52;
+export const SYS3D_VERSION = 53;
 const SYSTEM_MODE_KEY = 'galaxySystemViewMode';
 
 const systemOverlay = document.getElementById('systemOverlay');
 const systemContainer = document.getElementById('systemContainer');
 const system3dContainer = document.getElementById('system3dContainer');
-const systemStripDock = document.getElementById('systemStripDock');
 const systemToast = document.getElementById('systemToast');
 const systemMapTab = document.getElementById('systemMapTab');
 const systemLoreBtn = document.getElementById('systemLore');
 const systemLoreLabel = systemLoreBtn.querySelector('.tabbar-btn-label');
 const systemToolbarEl = document.querySelector('.system-toolbar');
-const systemLinks = document.getElementById('systemLinks');
-
 let systemViewMode = 'graphics';
 try {
   const saved = localStorage.getItem(SYSTEM_MODE_KEY);
@@ -125,12 +121,6 @@ export function isSystemLoreOpen() {
   return isSystemOpen() && isDockedWith(systemToolbarEl);
 }
 systemMapTab.addEventListener('click', showSystemMap);
-document.getElementById('systemBack').addEventListener('click', () => {
-  document.dispatchEvent(new Event('nav-close'));
-  if (isSystemLoreOpen()) showSystemMap();
-  else closeSystem();
-});
-
 const LORE_PATH = 'systems/lore.json';
 const loreDataPromise = (async () => {
   try {
@@ -198,8 +188,6 @@ export function closeSystem() {
   dispose3D();
   systemOverlay.classList.remove('open');
   document.body.classList.remove('system-open', 'system-nodes');
-  document.documentElement.style.setProperty('--sys-menu-y', '0px');
-  if (systemStripDock) systemStripDock.hidden = true;
   if (systemToast) systemToast.hidden = true;
   clearTimeout(toastTimer);
   systemNodesOpen = false;
@@ -209,7 +197,6 @@ export function closeSystem() {
   systemLoreBtn.classList.remove('visible');
   systemLoreBtn.onclick = null;
   current = null;
-  setSystemTabs([]);
   notifySystemChange();
   if (systemPickHandler) {
     const abort = systemPickAbort;
@@ -225,18 +212,50 @@ let current = null;
 export function getOpenSystem() { return current; }
 
 export function setSystemTabs(items, onSelect) {
-  const title = current?.name || 'Система';
-  renderNodeLinks(systemLinks, {
-    parentMeta: current ? { id: '__galaxy__', label: 'Галактика', kind: 'galaxy', noMarker: true } : null,
-    children: items || [],
-    stripTitle: title,
-  }, {
-    onParent: () => closeSystem(),
-    onChild: (id) => {
-      showSystemMap();
-      if (onSelect) onSelect(id);
-    },
-  }, { fold: 'system', foldedByDefault: true });
+  if (current) current.points = {items, onSelect};
+}
+
+export async function systemBodies(opened) {
+  await opened.schemeReady;
+  return (await load3dSystemData(opened.slug))?.bodies || [];
+}
+
+function trackBody(body) {
+  if (!current) return;
+  current.selectedBody = body;
+  const pz = current.pz;
+  current.selectionRing?.remove();
+  if (pz && body) {
+    pz.focusOn(body.x, body.y, pz.getInitialViewBox().w * (body.isMoon ? 0.065 : 0.12), 0);
+    const ring = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+    const r = Math.max(body.isMoon ? 2 : 5, pz.getViewBox().w * 0.045);
+    for (const [key, val] of Object.entries({cx: body.x, cy: body.y, r, fill: 'none',
+      stroke: '#afeeee', 'stroke-width': 1.6, 'vector-effect': 'non-scaling-stroke',
+      'stroke-dasharray': '11 4', 'pointer-events': 'none'})) ring.setAttribute(key, val);
+    current.svg.append(ring);
+    current.selectionRing = ring;
+  }
+  notifySystemChange();
+}
+
+export function selectSystemBody(body) {
+  trackBody(body);
+  view3d?.focusById(body.id);
+}
+
+export function resetSystemSelection(resetCamera = true) {
+  if (!current?.selectedBody) return false;
+  current.selectionRing?.remove();
+  current.selectedBody = null;
+  current.focusId = null;
+  const pz = current.pz;
+  if (pz) {
+    const {x, y, w, h} = pz.getInitialViewBox();
+    pz.focusOn(x + w / 2, y + h / 2, w, 0);
+  }
+  if (resetCamera) view3d?.resetView();
+  notifySystemChange();
+  return true;
 }
 
 let systemPickHandler = null;
@@ -315,8 +334,16 @@ async function mount3DView(opened, focusId, token) {
         labelsVisible: !systemLabelsHidden,
         isPicking: isSystemPicking,
         onPickPlane: p => trySystemPick(p),
-        onSelectMarker: id => provided.onSelectMarker?.(id),
-        onSelect: () => {},
+        onSelectMarker: id => {
+          resetSystemSelection(false);
+          provided.onSelectMarker?.(id);
+        },
+        onSelect: hit => {
+          const body = sysData.bodies.find(b => b.id === hit.id);
+          if (body) trackBody(body);
+          else resetSystemSelection(false);
+        },
+        onOverview: () => resetSystemSelection(false),
         onContextLost: () => {
           showSystemToast('3D-контекст потерян, переключено на схему');
           void setSystemViewMode('scheme');
@@ -329,7 +356,8 @@ async function mount3DView(opened, focusId, token) {
     systemContainer.hidden = true;
     view3d.setLabelsVisible(!systemLabelsHidden);
     sync3DPause();
-    if (focusId) view3d.focusById(focusId);
+    if (opened.selectedBody) view3d.focusById(opened.selectedBody.id);
+    else if (focusId) view3d.focusById(focusId);
     return true;
   } catch {
     if (!isCurrent()) return false;
@@ -381,7 +409,10 @@ export async function openSystem(name, opts = {}) {
   const token = ++modeToken;
   const slug = slugify(name);
   if (isSystemOpen() && current && current.slug === slug) {
-    if (opts.focusId) current.focusId = opts.focusId;
+    if (opts.focusId) {
+      resetSystemSelection();
+      current.focusId = opts.focusId;
+    }
     const fromNodes = systemNodesOpen;
     if (fromNodes) setSystemNodesOpen(false, opts.focusId);
     if (systemDecorator) systemDecorator({ slug, svg: current.svg, pz: current.pz, focusId: opts.focusId });
@@ -398,7 +429,6 @@ export async function openSystem(name, opts = {}) {
   document.body.classList.add('system-open');
   document.body.classList.remove('system-nodes');
   systemNodesOpen = false;
-  if (systemStripDock) systemStripDock.hidden = false;
   if (systemToast) systemToast.hidden = true;
   systemContainer.innerHTML = '';
   systemContainer.hidden = false;
@@ -467,6 +497,10 @@ async function loadSystemScheme(opened) {
   systemContainer.appendChild(sanitizeSvg(svgText));
   const innerSvg = systemContainer.querySelector('svg');
   if (innerSvg) {
+    // Stellaris embeds grammatical variants in some exported labels.
+    for (const label of innerSvg.querySelectorAll('textPath')) {
+      if (label.textContent.includes('|||')) label.textContent = label.textContent.split('|||')[0];
+    }
     innerSvg.style.width = '100%';
     innerSvg.style.height = '100%';
     innerSvg.style.display = 'block';
@@ -477,6 +511,10 @@ async function loadSystemScheme(opened) {
     const pz = createPanZoom(innerSvg, {
       zoomOutLimit: 1,
       zoomInLimit: 0.05,
+      onViewBox: box => {
+        // Keep SVG labels legible when focusing on a planet and its moons.
+        innerSvg.style.setProperty('--system-label-size', Math.min(10, box.w / 25) + 'px');
+      },
       boundsPad: 0,
       tapAssist: () => !systemPickHandler,
       onClick: (p) => { trySystemPick(p); },

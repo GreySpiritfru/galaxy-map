@@ -1,8 +1,8 @@
 import * as THREE from '../js/vendor/three/three.module.min.js?v=3';
 import { OrbitControls } from '../js/vendor/three/OrbitControls.js?v=3';
-import { createMarkers, phenomMarker } from './markers.js?v=52';
-import { makeStructureFallback } from './structures.js?v=52';
-import { createProgressive } from './progressive.js?v=52';
+import { createMarkers, phenomMarker } from './markers.js?v=53';
+import { makeStructureFallback } from './structures.js?v=53';
+import { createProgressive } from './progressive.js?v=53';
 
 const SYSTEM_FOV = 30;
 const ORBIT_SEGMENTS = 128;
@@ -4243,6 +4243,7 @@ export function createSystem3DView(container, systemData, options = {}) {
     if (now - lastTapTime < 320 && Math.hypot(e.clientX - lastTapX, e.clientY - lastTapY) < 40) {
       lastTapTime = 0;
       resetView();
+      options.onOverview?.();
       return;
     }
     lastTapTime = now;

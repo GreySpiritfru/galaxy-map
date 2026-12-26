@@ -1,4 +1,4 @@
-@import url('picker.css?v=56');   /* свой список фильтра (planshet/picker.js) — версия = PV */
+@import url('picker.css?v=57');   /* свой список фильтра (planshet/picker.js) — версия = PV */
 /* ============================================================
    Планшет (режим «Ноды») — стили. С 02.11.2026 (v=219) планшет живёт прямо в карте, в #planshet
    (js/planshet.js), а не страницей во фрейме: все правила — внутри #planshet, чтобы не смешиваться со
@@ -516,9 +516,6 @@
 #planshet .p-menu-body { box-sizing: border-box; max-height: calc(100dvh - var(--dock-top, 80px) - var(--safe-top, 0px) - 16px); overflow-y: auto;
   padding: 6px 6px 8px; border-radius: 20px 20px 0 0; background-color: var(--panel-bg, rgba(16,16,24,0.86));
   color: #ececf2; transition: background-color var(--panel-fade), box-shadow var(--panel-fade); }
-body.system-open #planshet .p-menu,
-body.system-open #planshet .p-menu-body { border-radius: 0; }
-body.system-open #planshet .p-menu-body { max-height: calc(100dvh - var(--dock-top, 80px) - var(--safe-top, 0px) - 72px); }
 #planshet :is(.p-menu-body, .p-search) > * {
   opacity: var(--panel-ink, 1); transition: opacity var(--panel-fade); }
 /* Тени нет (v=235, владелец): clip-path анимации её обрезал, и она выскакивала в конце. */

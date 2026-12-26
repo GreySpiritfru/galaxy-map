@@ -1,7 +1,7 @@
-import {C,el,MAP_SVG,storyFilterButton,filterName,load,fontLink,chipList,chipLabel,FILTER_SVG,searchAll,mentionsOf,row,rows,KIND,viewKind} from './common.js?v=56';
-import {inChip} from './filters.js?v=56';
-import {createHistory} from './history.js?v=56';
-import {sectionMenu,toggleSection,currentSection} from './home.js?v=56';
+import {C,el,MAP_SVG,storyFilterButton,filterName,load,fontLink,chipList,chipLabel,FILTER_SVG,searchAll,mentionsOf,row,rows,KIND,viewKind} from './common.js?v=57';
+import {inChip} from './filters.js?v=57';
+import {createHistory} from './history.js?v=57';
+import {sectionMenu,toggleSection,currentSection} from './home.js?v=57';
 const HELP_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.4 2.3c-.7.3-1 .8-1 1.5v.5"/><circle class="dot" cx="12" cy="16.8" r=".6"/></svg>';
 const LENS = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15.5 15.5 21 21" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
 
@@ -14,7 +14,7 @@ const LENS = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"
    С v=227 шторка и поиск открываются и над картой (js/planshet.js, .over-map): onShip/shipIcon — первый пункт
    шторки «Схема корабля Феном»; onLeave — перейти в «Ноды», когда показать надо ленту (раздел, новость из поиска).
    tools — кнопка вида в ряду сюжетов (v=229: на карте «Меньше подписей», в «Нодах» «Граф связей»; js/planshet.js). */
-export function makeShell({root, renderMain, onChange = () => {}, onHelp, onTour, onShip, shipIcon, playerActions, onLeave = () => {}, tools, onMenuOpen, onMenuClose, lazyMain = false}) {
+export function makeShell({root, renderMain, onChange = () => {}, onHelp, onTour, onShip, shipIcon, playerActions, onLeave = () => {}, tools, systemMenu, onMenuOpen, onMenuClose, lazyMain = false}) {
   const state = {chip: 'all', stack: [], kind: 'all', q: ''};
   // Обычное текстовое поле: у type="search" Android рисует свой ✕ рядом с нашим (было два крестика).
   const input = el('input', {type: 'text', inputmode: 'search', enterkeyhint: 'search', placeholder: 'Поиск по Феному', 'aria-label': 'Поиск', autocomplete: 'off'});
@@ -98,7 +98,21 @@ export function makeShell({root, renderMain, onChange = () => {}, onHelp, onTour
   }
   /* ---------- шторка «Феном ▴» (v=231, владелец): своей плашкой «На главную» и разделы (3 × 2), под ней четыре
      кнопки в ряд — схема корабля, вид («Граф связей» / «Меньше подписей»), сюжет ▾, «Как пользоваться картой». ---------- */
+  let settings = false;
+  function switchMenu(next) {
+    settings = next;
+    renderMenu();
+    menu.focus({preventScroll: true});
+    onChange();
+  }
   function renderMenu() {
+    menuBody.scrollTop = 0;
+    const browser = !settings && systemMenu?.(() => closeMenu(), () => switchMenu(true));
+    menu.setAttribute('aria-label', browser ? 'Объекты системы' : settings ? 'Настройки системы' : 'Разделы планшета');
+    if (browser) {
+      menuBody.replaceChildren(browser);
+      return;
+    }
     const pick = k => {
       closeMenu();
       showMain();   // лента могла быть не нарисована (прогрев, lazyMain) — toggleSection нужна она
@@ -107,9 +121,11 @@ export function makeShell({root, renderMain, onChange = () => {}, onHelp, onTour
     };
     // ⚠️ replaceChildren (DOM), не el(): null он вывел бы текстом «null» — поэтому filter(Boolean).
     menuBody.replaceChildren(...[
-      sectionMenu(state, pick),
+      settings ? el('button', {class: 'sys-return', onclick: () => switchMenu(false)}, '‹  Объекты системы') : null,
+      settings ? null : sectionMenu(state, pick),
       el('div', {class: 'p-menu-row'}, onShip ? shipButton() : null, tools ? tools() : null, storySelect(),
         onHelp ? el('button', {class: 'p-mini', 'aria-label': 'Как пользоваться картой', onclick() { closeMenu(); onHelp(); }}, icon(HELP_SVG), el('span', {}, 'Обучение')) : null),
+      settings ? sectionMenu(state, pick) : null,
       playerMenu(),
     ].filter(Boolean));
   }
@@ -151,6 +167,7 @@ export function makeShell({root, renderMain, onChange = () => {}, onHelp, onTour
   function openMenu() {
     if (!C?.records) return;
     hideSearch(true);
+    settings = false;
     renderMenu();
     menuOpener = document.activeElement;
     if (closing) { const a = closing; closing = null; a.cancel(); }
@@ -339,9 +356,9 @@ export function makeShell({root, renderMain, onChange = () => {}, onHelp, onTour
   });
 
   /* «Назад» карты: сначала шторка, потом новость, последним — поиск. */
-  const depth = () => (isMenuOpen() ? 1 : 0) + state.stack.length + (isSearchOpen() ? 1 : 0);
+  const depth = () => (isMenuOpen() ? (settings ? 2 : 1) : 0) + state.stack.length + (isSearchOpen() ? 1 : 0);
   function backStep() {
-    if (isMenuOpen()) { closeMenu(); return true; }
+    if (isMenuOpen()) { if (settings) switchMenu(false); else closeMenu(); return true; }
     if (state.stack.length) return goBack();
     if (isSearchOpen()) { closeSearch(); return true; }
     return false;

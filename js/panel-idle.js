@@ -1,5 +1,5 @@
 // Общий отсчёт для плавающих панелей. Обработчики жестов и кликов остаются у их кнопок.
-const MAP_CONTROLS = '.map-dock, .system-strip-dock, #planshet .p-menu, #planshet .p-search';
+const MAP_CONTROLS = '.map-dock, #planshet .p-menu, #planshet .p-search';
 const PANELS = `${MAP_CONTROLS}, .node-dock, .lore-toolbar.compact, .find-bar, .modal-card--iframe > #modalClose, .reader-header`;
 const pointers = new Map();
 const timers = new WeakMap();

@@ -606,7 +606,6 @@ body:has(.modal-backdrop.open, .phenom-overlay.open, .system-overlay.open) .edit
 /* Панель карты под окнами тоже не нужна (v=202): сквозь полупрозрачные края
    окна её подписи ложились под текст (альбомная ориентация, подсказка «?»). */
 body:has(.modal-backdrop.open, .phenom-overlay.open, .flappy-overlay.open) .map-dock { visibility: hidden; }
-body:has(.modal-backdrop.open, .phenom-overlay.open, .flappy-overlay.open, .posts-reader-overlay.open) .system-strip-dock { visibility: hidden; }
 
 .editor-toast {
   position: absolute;
@@ -3791,7 +3790,7 @@ mark.find-hit.find-cur { animation: findFlash 2.2s ease-out; }
   --panel-idle-bg: rgba(16,16,24,0.37);
   --panel-idle-ink: 0.80;
 }
-body.planshet-on #svgWidget :where(.map-dock, .system-strip-dock, .p-menu, .p-search) {
+body.planshet-on #svgWidget :where(.map-dock, .p-menu, .p-search) {
   --panel-awake-bg: rgba(12,12,18,0.97);
   --panel-idle-bg: rgba(12,12,18,0.65);
 }
@@ -4101,59 +4100,49 @@ body:has(.posts-reader-overlay.open) .view-lens { visibility: hidden; }
 .reader-message { margin: 0; color: var(--ui-muted); }
 .posts-reader-overlay [hidden] { display: none; }
 
-/* ===== Двухъярусная нижняя плашка и 3D-слой внутри системы (Этап 3, Вариант 3) ===== */
+/* ===== Навигация и 3D-слой системы ===== */
 body.system-open #planshet { z-index: 205; }
 body.system-open .posts-reader-overlay { z-index: 206; }
 body.system-open:has(.posts-reader-overlay.open) #planshet:has(.p-menu:not([hidden])) { z-index: 207; }
 body.system-open .map-dock { z-index: 215; }
-body.system-open .dock-bar { border-radius: 0 0 20px 20px; }
-.system-strip-dock {
-  position: fixed;
-  left: var(--dock-l, 5px);
-  right: auto;
-  width: var(--dock-w, calc(100% - 10px));
-  bottom: var(--dock-top, 78px);
-  z-index: 216;
-  margin: 0;
-  max-width: none;
-  border-radius: 20px 20px 0 0;
-  box-shadow: 0 -6px 20px var(--panel-shadow);
-  transform: translateY(var(--sys-menu-y, 0px));
-  will-change: transform;
-  pointer-events: auto;
-  touch-action: none;
-  user-select: none;
-  -webkit-user-select: none;
+.node-dock[hidden], #systemBack { display: none; }
+.system-open #systemBack {
+  display: grid; place-items: center; flex: 0 0 48px; height: 56px;
+  padding: 0; color: #ececf2; background: none; border: 0;
 }
-.system-strip-dock[hidden],
-.node-dock[hidden] { display: none !important; }
-.system-strip-dock::after {
-  border-radius: 20px 20px 0 0;
-  box-shadow: inset 1px 0 var(--panel-line), inset -1px 0 var(--panel-line), inset 0 1px var(--panel-line);
+.system-open #systemBack svg { width: 23px; height: 23px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.system-open .dock-brand { width: clamp(88px, calc(100vw - 262px), 154px); padding: 0 3px; justify-content: center; gap: 2px; }
+.system-open .dock-brand-name { white-space: normal; font-size: 17px; line-height: 1.12; overflow-wrap: anywhere; }
+.system-open .long-name .dock-brand-name { font: 700 14px/1.12 system-ui, sans-serif; }
+.system-open .dock-brand-arrow { font-size: 11px; margin: 0; }
+@media (max-width: 389px) {
+  .system-open .dock-modes .dock-item { font-size: 11px; padding: 0; min-width: 0; }
+  .system-open .dock-brand-name { font-size: 15px; }
+  .system-open .long-name .dock-brand-name { font-size: 12px; }
 }
-.system-strip-dock.single > .tabbar {
-  height: 48px;
-  border-radius: 20px 0 0 0;
+@media (max-width: 349px) {
+  .system-open .dock-brand { width: calc(100vw - 258px); }
+  .system-open .dock-brand-arrow { display: none; }
+  .system-open .dock-brand-name { font-size: 12px; }
+  .system-open .long-name .dock-brand-name { font-size: 11px; }
 }
-.system-strip-dock.single > .tabbar .toolbar-close-btn {
-  width: 52px;
-  min-height: 48px;
+#planshet .sys-head, #planshet .sys-row { display: flex; align-items: center; border-bottom: 1px solid var(--panel-line, #ffffff20); }
+#planshet .sys-head { justify-content: space-between; font-size: 16px; font-weight: 700; padding-left: 12px; }
+#planshet .sys-list { max-height: min(45dvh, 360px); overflow-y: auto; overscroll-behavior: contain; }
+#planshet .sys-browser button, #planshet .sys-return, #planshet .sys-list summary {
+  min-height: 48px; min-width: 48px; padding: 0 10px; cursor: pointer; border: 0;
+  background: none; color: #ececf2; font: 600 15px/1.25 system-ui, sans-serif; border-radius: 8px;
 }
-.system-strip-dock.single > .node-links {
-  border-radius: 20px 20px 0 0;
-  border-bottom: 1px solid var(--panel-line);
-}
-.system-strip-dock.single > .node-links > .node-strip {
-  height: 48px;
-  padding-left: 54px;
-}
-body:not(:has(.tour-overlay.open)) #svgWidget.panel-idle:not(:has(.map-dock :focus-visible, .system-strip-dock :focus-visible, .p-menu :focus-visible, .p-menu:focus-visible, .p-search :focus)) .system-strip-dock {
-  --panel-bg: var(--panel-idle-bg, rgba(12,12,18,0.83));
-  --panel-fade: var(--panel-idle-duration) ease;
-  --panel-shadow: rgba(0,0,0,0.15);
-  --panel-line: rgba(255,255,255,0.045);
-  --panel-ink: var(--panel-idle-ink, 0.86);
-}
+#planshet .sys-return { width: 100%; text-align: left; }
+#planshet .sys-list summary { line-height: 48px; color: #afeeee; }
+#planshet .sys-browser .sys-pick { flex: 1; display: flex; text-align: left; align-items: center; gap: 12px; overflow-wrap: anywhere; padding-block: 5px; }
+#planshet .sys-row:has([aria-current]), #planshet .sys-browser button:active { background: #afeeee24; border-radius: 8px; }
+#planshet .sys-gear svg { width: 22px; height: 22px; vertical-align: middle; }
+#planshet .sys-browser .sys-expand { font-size: 23px; transform: rotate(-90deg); }
+#planshet .sys-expand[aria-expanded=true] { transform: rotate(0); }
+#planshet .sys-branch { margin-left: 24px; padding-left: 8px; border-left: 1px solid #ffffff36; }
+#planshet .sys-thumb { display: grid; place-items: center; flex: 0 0 32px; height: 32px; border-radius: 50%; background: #434859 center/cover; box-shadow: inset -7px -4px 10px #000b, inset 2px 2px 4px #fff3; }
+#planshet .sys-star { background: radial-gradient(circle at 42% 42%, #fff8cc, #ffa726 70%); }
 .sys3d-labels {
   position: absolute;
   inset: 0;
@@ -4161,6 +4150,7 @@ body:not(:has(.tour-overlay.open)) #svgWidget.panel-idle:not(:has(.map-dock :foc
   overflow: hidden;
 }
 .sys3d-labels.labels-hidden { display: none; }
+#systemContainer svg text:has(textPath) { font-size: var(--system-label-size, 10px); font-family: system-ui, sans-serif; }
 #systemContainer svg.system-labels-hidden text { display: none; }
 .sys3d-label {
   position: absolute;

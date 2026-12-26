@@ -5,10 +5,10 @@
    игрока, к сайту/репозиторию отношения не имеет) надпись «Феном ▴» мягко пульсирует,
    чтобы её было видно, но не мигает резко и не лезет с окном сама.
    ============================================================ */
-import { showLoadError } from './net.js?v=308';
-import { openModal, closeModal } from './modal.js?v=308';
-import { startTour, tourSeen } from './tour.js?v=308';
-import { quoteHtml, initQuotes } from './quotes.js?v=308';
+import { showLoadError } from './net.js?v=309';
+import { openModal, closeModal } from './modal.js?v=309';
+import { startTour, tourSeen } from './tour.js?v=309';
+import { quoteHtml, initQuotes } from './quotes.js?v=309';
 
 const ONBOARDING_SEEN_KEY = 'galaxyMapOnboardingSeen';
 const helpBtn = document.getElementById('helpBtn');
@@ -98,7 +98,7 @@ helpBtn.addEventListener('click', () => {
   });
   document.getElementById('helpGameBtn')?.addEventListener('click', () => {
     closeModal();
-    import('./flappy.js?v=308').then(m => m.openFlappy(),
+    import('./flappy.js?v=309').then(m => m.openFlappy(),
       () => showLoadError('Игра не загрузилась — проверь соединение.'));
   });
   planshetBrand?.classList.remove('pulse');

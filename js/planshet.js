@@ -11,14 +11,15 @@
    .over-map), шторка — над прозрачной подложкой (тап мимо — закрыть), поиск — своим экраном, как в «Нодах».
    Закрыли и то и другое — поверхность снова прячется. Раздел из шторки и новость из поиска — в «Ноды».
    ============================================================ */
-import { loadMirrorDoc } from './reader.js?v=308';
-import { closePostsReader, isPostsReaderOpen } from './posts-reader.js?v=308';
-import { wakePanel } from './panel-idle.js?v=308';
+import { systemMenu } from './system-menu.js?v=309';
+import { loadMirrorDoc } from './reader.js?v=309';
+import { closePostsReader, isPostsReaderOpen } from './posts-reader.js?v=309';
+import { wakePanel } from './panel-idle.js?v=309';
 
 const root = document.getElementById('planshet');
 const dock = document.getElementById('controls');
 // Версия модулей planshet/ — та же, что ?v= в их импортах и у planshet.css.
-const PV = 56;
+const PV = 57;
 let shell = null, loading = null;
 // nodesOn — планшет показан режимом «Ноды» (showPlanshet); over — открыт над картой шторкой или поиском.
 let nodesOn = false, over = false;
@@ -56,11 +57,10 @@ function fit() {
   const r = dock.getBoundingClientRect();
   const bar = dock.querySelector('.dock-bar')?.getBoundingClientRect();
   const top = (bar?.height ? Math.max(0, window.innerHeight - bar.top) : (r.height ? Math.max(0, window.innerHeight - r.top) : 80));
-  const sysExtra = document.body.classList.contains('system-open') ? 52 : 0;
   const docStyle = document.documentElement.style;
   docStyle.setProperty('--dock-top', top + 'px');
   root.style.setProperty('--dock-top', top + 'px');
-  root.style.setProperty('--dock-pad', top + sysExtra + 16 + 'px');
+  root.style.setProperty('--dock-pad', top + 16 + 'px');
   // Шторка — во всю ширину панели, стоит на ней (v=234; таблетка «Феном» прижата к левому краю панели): --dock-l / --dock-w.
   if (bar?.width) {
     docStyle.setProperty('--dock-l', bar.left + 'px');
@@ -78,66 +78,22 @@ document.addEventListener('system-change', fit);
    его обрезает по верхнему краю панели. Отдельного появления кнопок нет. */
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const body = menu => menu.querySelector('.p-menu-body') || menu;
-const stripDock = () => document.getElementById('systemStripDock');
-let opening = null, stripOpening = null, menuBodyObserver = null;
-function setSysMenuHeight(px) {
-  const v = px > 0 ? `-${Math.round(px)}px` : '0px';
-  document.documentElement.style.setProperty('--sys-menu-y', v);
-}
+let opening = null;
 function growMenu(menu) {
   wakePanel(menu);
   dock?.classList.add('menu-open');
   const b = body(menu);
-  const mh = Math.round(b.getBoundingClientRect().height);
-  const strip = stripDock();
-  let stripFrom = 'translateY(0px)';
-  if (strip && !strip.hidden && stripOpening?.playState === 'running') {
-    stripFrom = getComputedStyle(strip).transform;
-    stripOpening.cancel();
-  }
-  setSysMenuHeight(mh);
-  if (window.ResizeObserver) {
-    menuBodyObserver?.disconnect();
-    menuBodyObserver = new ResizeObserver(() => {
-      if (shell?.isMenuShown()) setSysMenuHeight(b.getBoundingClientRect().height);
-    });
-    menuBodyObserver.observe(b);
-  }
   if (reduced()) return;
   opening = b.animate([{transform: 'translateY(100%)'}, {transform: 'none'}], {duration: 240, easing: 'cubic-bezier(.2,.8,.25,1)'});
-  if (strip && !strip.hidden && mh > 0) {
-    stripOpening = strip.animate(
-      [{transform: stripFrom}, {transform: `translateY(${-mh}px)`}],
-      {duration: 240, easing: 'cubic-bezier(.2,.8,.25,1)'},
-    );
-    stripOpening.onfinish = () => { stripOpening = null; };
-  }
 }
 /* Закрытие — обратно вниз; закрыли, пока ещё выезжает, — от текущего места (Codex, v=236). fill: forwards — без кадра
    целой шторки перед скрытием (её отменяет shell.js после). */
 function shrinkMenu(menu) {
-  menuBodyObserver?.disconnect();
-  menuBodyObserver = null;
-  const strip = stripDock();
-  if (reduced()) { setSysMenuHeight(0); return null; }
+  if (reduced()) return null;
   const b = body(menu);
   let from = 'none';
   if (opening?.playState === 'running') { from = getComputedStyle(b).transform; opening.cancel(); }
   opening = null;
-  let stripFrom = null;
-  if (strip && !strip.hidden) {
-    stripFrom = getComputedStyle(strip).transform;
-    if (stripOpening?.playState === 'running') stripOpening.cancel();
-    stripOpening = null;
-  }
-  setSysMenuHeight(0);
-  if (strip && !strip.hidden && stripFrom && stripFrom !== 'none') {
-    stripOpening = strip.animate(
-      [{transform: stripFrom}, {transform: 'translateY(0px)'}],
-      {duration: 170, easing: 'cubic-bezier(.4,0,1,1)'},
-    );
-    stripOpening.onfinish = () => { stripOpening = null; };
-  }
   return b.animate([{transform: from}, {transform: 'translateY(100%)'}], {duration: 170, easing: 'cubic-bezier(.4,0,1,1)', fill: 'forwards'});
 }
 
@@ -165,7 +121,6 @@ function changed() {
     brand.classList.toggle('filtered', shell.filtered());
     const menuShown = shell.isMenuShown() && !root.hidden;
     dock?.classList.toggle('menu-open', menuShown);
-    if (!menuShown) setSysMenuHeight(0);
   }
   document.getElementById('planshetSearch')?.classList.toggle('active', !!shell && shell.isSearchOpen());
   document.dispatchEvent(new Event('planshet-change'));
@@ -234,7 +189,7 @@ function ensure() {
           closePostsReader(false);
           return nodesOn ? null : window.__mapToPlanshet?.();
         },
-        tools: viewTools,
+        tools: viewTools, systemMenu,
         playerActions,
         lazyMain: true,
         onMenuOpen: growMenu,

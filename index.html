@@ -21,7 +21,7 @@
         || url.searchParams.get('startapp')
         || fragment.get('tgWebAppStartParam');
       if (startParam === 'sys3d') {
-        location.replace('sys3d/index.html?v=52' + location.hash);
+        location.replace('sys3d/index.html?v=53' + location.hash);
         return;
       }
       const entry = fragment.get('reader');
@@ -39,15 +39,15 @@
       }
     })();
   </script>
-  <script src="js/vendor/telegram-web-app.js?v=308"></script>
+  <script src="js/vendor/telegram-web-app.js?v=309"></script>
   <!-- Самый тяжёлый файл на странице (~2.7 МБ после пережатия подложки в WebP,
        см. tools/optimize-map-svg.py) — без preload браузер начинает качать его
        только после разбора HTML и выполнения JS до строки с fetch() в map.js;
        так эта загрузка стартует параллельно с остальным. -->
   <link rel="preload" href="map.svg" as="fetch" crossorigin />
   <link rel="preload" href="images/splash-logo.webp" as="image" />
-  <link rel="stylesheet" href="css/styles.css?v=308" />
-  <link rel="stylesheet" href="css/sheet-card.css?v=308" />
+  <link rel="stylesheet" href="css/styles.css?v=309" />
+  <link rel="stylesheet" href="css/sheet-card.css?v=309" />
 </head>
 <body>
 
@@ -106,12 +106,6 @@
   <!-- Планшет (режим «Ноды», js/planshet.js): с 02.11.2026 (v=219) — прямо здесь, не во фрейме;
        модули planshet/ грузятся при первом показе. -->
   <div class="planshet-surface" id="planshet" hidden></div>
-  <div class="node-dock single system-strip-dock" id="systemStripDock" hidden>
-    <div class="node-links system-links" id="systemLinks" hidden></div>
-    <div class="tabbar system-strip-bar">
-      <button type="button" class="toolbar-close-btn" id="systemBack" aria-label="Закрыть"><svg class="ui-x" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
-    </div>
-  </div>
   <div class="map-dock" id="controls">
     <!-- Скрытые входы (v=228): «?» — справка (шторка жмёт его, onHelp в js/planshet.js); 🏷️ «меньше подписей» и
          ▦ планшет/граф — одна кнопка в шторке «Феном ▴» (#menuLabels на карте / #menuGraph в нодах), логика — на этих
@@ -123,6 +117,7 @@
       <!-- Одна панель во всех режимах (v=227–229; владелец): слева плашка «Феном ▴» (шторка: схема корабля, разделы,
            сюжет, вид, помощь) и 🔍 (поиск по Феному, и на карте); справа отдельной плашкой — все три режима, и в «Нодах». -->
       <div class="dock-planshet" id="dockPlanshet">
+        <button type="button" id="systemBack" aria-label="Назад"><svg class="ui-x" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button>
         <button id="planshetBrand" class="dock-brand" aria-haspopup="dialog" aria-expanded="false" title="Схема корабля, разделы, сюжет, помощь">
           <span class="dock-brand-name">Феном</span><span class="dock-brand-arrow" aria-hidden="true">▴</span>
         </button>
@@ -376,6 +371,6 @@
 </section>
 <div class="flappy-overlay" id="flappyOverlay" role="dialog" aria-modal="true" aria-label="Мини-игра Flappy Phenome"></div>
 
-<script type="module" src="js/main.js?v=308" onerror="window.__bootFail && window.__bootFail()"></script>
+<script type="module" src="js/main.js?v=309" onerror="window.__bootFail && window.__bootFail()"></script>
 </body>
 </html>
