@@ -1,5 +1,5 @@
-import { openRecord } from './open-record.js?v=312';
-import buildings from './planet-buildings.js?v=312';
+import { openRecord } from './open-record.js?v=313';
+import buildings from './planet-buildings.js?v=313';
 
 const types = {
   continental: 'Континентальный мир', arid: 'Засушливый мир', ocean: 'Океанический мир',
@@ -95,7 +95,10 @@ export function createInspector({host, change, choose, overview, camera}) {
     lift = wide ? 0 : Math.round((innerHeight - rect.top) / 2);
   });
   function show(next = '', at = -1) {
-    if (!page) root.dataset.opener = next;
+    if (!page) {
+      root.dataset.opener = next;
+      if (graphics && next) camera()?.resumeFollow();
+    }
     page = next;
     index = at;
     render();
@@ -130,25 +133,34 @@ export function createInspector({host, change, choose, overview, camera}) {
     parent.append(rows);
   }
   let orbitUI;
-  function frame(radius, w, h) {
+  function frame(radius, w, h, dx=0, dy=0, drift=0) {
     if (!orbitUI) return;
     const {orbit, tools, lines} = orbitUI;
     const wide = w >= h * 1.2;
     const r = Math.round(Math.min(radius + 9, Math.min(w,h) * .49));
-    const key = [r,w,h].join('/');
+    orbit.style.translate = Math.round(dx)+'px '+Math.round(dy)+'px';
+    orbit.style.opacity = Math.min(1, (.15-drift)/.05);
+    const key = [r,w,h,Math.round(dx),Math.round(dy)].join('/');
     if (orbitUI.key === key) return;
     orbitUI.key = key;
     orbit.style.setProperty('--pv-d', 2*r + 'px');
     orbit.style.visibility = 'visible';
     const bottom = parseFloat(getComputedStyle(root).getPropertyValue('--dock-top')) || 80;
     const limit = h/2 - bottom - 34;
-    const spread = Math.min((w-92)/2, Math.max(tools.length === 3 ? 91 : 52, r * .88));
+    const width = Math.min(90, (w-8)/tools.length);
+    const spread = Math.min((w-width-6)/2, Math.max((tools.length-1)*width/2, r * .88));
+    orbitUI.blocked = [];
+    orbitUI.bottom = h-bottom;
+    orbitUI.r = r;
+    orbitUI.blocked.push([w/2+dx, h/2+dy-Math.min(r+52,h/2-60), 120, 40]);
     tools.forEach((btn, i) => {
       const t = 2*i/(tools.length-1)-1;
       const portraitAngle = Math.PI/2 - t*.72;
-      const x = wide ? Math.min(w/2-48, r+66-Math.abs(t)*12) : t*spread;
-      const y = wide ? t*Math.min(Math.max(57,r*.74), (h-bottom-70)/2) - bottom/2 :
-        Math.min(limit, Math.max(50, Math.sin(portraitAngle)*r+62));
+      btn.style.width = width+'px';
+      const x = wide ? Math.min(w/2-48-dx, r+66-Math.abs(t)*12) : t*spread-dx;
+      const y = wide ? t*Math.min(Math.max(27*(tools.length-1),r*.74), (h-bottom-70)/2) - bottom/2 :
+        Math.min(limit-dy, Math.max(50, Math.sin(portraitAngle)*r+62));
+      orbitUI.blocked.push([w/2+dx+x,h/2+dy+y,width/2,26]);
       btn.style.left = x+'px';
       btn.style.top = y+'px';
       const bx = wide ? x-37 : x, by = wide ? y : y-29;
@@ -173,6 +185,10 @@ export function createInspector({host, change, choose, overview, camera}) {
     const tool = (label, icon, key) => {
       const btn = action(label, icon, () => show(key));
       btn.dataset.page = key;
+      // The selected world can drift out of the reticle between touchstart and click.
+      if (graphics) btn.addEventListener('pointerdown', e => {
+        if (e.button === 0) camera()?.resumeFollow();
+      });
       return btn;
     };
     if (!page) {
@@ -184,7 +200,7 @@ export function createInspector({host, change, choose, overview, camera}) {
       } else if (relatives.length) {
         tools.push(tool(body.isStar ? 'Планеты' : 'Спутники','moon','moons'));
       }
-      if (tools.length === 1) tools.push(action('Обзор','back',overview));
+      tools.push(action('Обзор','back',overview));
       if (graphics) {
         const ns = 'http://www.w3.org/2000/svg';
         const svg = document.createElementNS(ns,'svg');
@@ -193,7 +209,14 @@ export function createInspector({host, change, choose, overview, camera}) {
         const lines = tools.map(() => svg.appendChild(document.createElementNS(ns,'path')));
         orbit.append(svg);
         orbit.style.visibility = 'hidden';
-        orbitUI = {orbit, tools, lines};
+        const companion = action('', 'book', () => {
+          openRecord('planet:' + sys.slug + ':' + orbitUI.relatedId);
+        }, 'pv-companion');
+        companion.hidden = true;
+        const link = svg.appendChild(document.createElementNS(ns,'path'));
+        link.setAttribute('stroke-dasharray','3 5');
+        root.append(companion);
+        orbitUI = {orbit, tools, lines, companion, link};
       }
       actions.append(...tools);
       orbit.append(actions);
@@ -235,6 +258,7 @@ export function createInspector({host, change, choose, overview, camera}) {
         show(page,i);
       }, !surface);
     }
+    if (graphics) panel.querySelector('.pv-icon').before(action('Обзор','back',overview,'pv-exit'));
     root.append(panel);
     measure.observe(panel);
     panel.querySelector('button').focus({preventScroll:true});
@@ -261,6 +285,32 @@ export function createInspector({host, change, choose, overview, camera}) {
     shift: () => shift,
     active: () => !!body && graphics,
     frame,
+    companion(candidates, cx, cy, w) {
+      if (!orbitUI) return;
+      const {companion,link,blocked,bottom,r} = orbitUI;
+      for (const {body:b,x,y,size} of candidates) {
+        const d = Math.hypot(x-cx,y-cy);
+        if (d < r+size+6) continue;
+        const mid = Math.max(60, Math.min(w-60,x));
+        for (const [left,top] of [[mid,y-size-32],[mid,y+size+32],[x+size+62,y],[x-size-62,y]]) {
+          if (left < 60 || left > w-60) continue;
+          if (top < 56 || top > bottom-32 || Math.hypot(left-cx,top-cy)<r+50) continue;
+          if (blocked.some(([a,b,hw,hh]) => Math.abs(a-left)<hw+62 && Math.abs(b-top)<hh+28)) continue;
+          if (orbitUI.relatedId !== b.id) {
+            orbitUI.relatedId = b.id;
+            companion.lastChild.textContent = b.name;
+            companion.setAttribute('aria-label','Статья · '+b.name);
+          }
+          companion.style.transform = 'translate('+Math.round(left-56)+'px,'+Math.round(top-24)+'px)';
+          companion.hidden = false;
+          const ux = (x-cx)/d, uy = (y-cy)/d;
+          link.setAttribute('d','M'+ux*r+' '+uy*r+' L'+ux*(d-size)+' '+uy*(d-size));
+          return;
+        }
+      }
+      companion.hidden = true;
+      link.removeAttribute('d');
+    },
     pinCount: () => pins.length,
     pin(i,x,y,visible) {
       const p = pins[i];

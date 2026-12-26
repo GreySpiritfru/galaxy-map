@@ -1,8 +1,8 @@
 import * as THREE from '../js/vendor/three/three.module.min.js?v=3';
 import { OrbitControls } from '../js/vendor/three/OrbitControls.js?v=3';
-import { createMarkers, phenomMarker } from './markers.js?v=55';
-import { makeStructureFallback } from './structures.js?v=55';
-import { createProgressive } from './progressive.js?v=55';
+import { createMarkers, phenomMarker } from './markers.js?v=56';
+import { makeStructureFallback } from './structures.js?v=56';
+import { createProgressive } from './progressive.js?v=56';
 
 const SYSTEM_FOV = 30;
 const ORBIT_SEGMENTS = 128;
@@ -3903,6 +3903,17 @@ export function createSystem3DView(container, systemData, options = {}) {
   let tween = null;
   let requestedSite = null;
   let followTarget = null;
+  let inspected = null;
+  let focusDistance = 0;
+
+  function nearbyOverview() {
+    followTarget = null;
+    inspected = null;
+    requestedSite = null;
+    const direction = camera.position.clone().sub(controls.target);
+    const distance = Math.min(controls.maxDistance, Math.max(direction.length(), focusDistance * 2.4));
+    flyTo(direction.setLength(distance).add(controls.target).toArray(), controls.target.toArray(), 420);
+  }
   const cameraDelta = new THREE.Vector3();
   const ringOrientation = new THREE.Quaternion();
 
@@ -4075,6 +4086,7 @@ export function createSystem3DView(container, systemData, options = {}) {
   }
 
   function resetView() {
+    inspected = null;
     followTarget = null;
     if (markerLab) return markerView();
     flyTo(defaultCamPos(), [0, 0, 0], 520);
@@ -4099,7 +4111,8 @@ export function createSystem3DView(container, systemData, options = {}) {
       }
       return;
     }
-    followTarget = state;
+    controls._panOffset.set(0,0,0);
+    inspected = followTarget = state;
     requestedSite = null;
     followBacklit = backlit;
     const { x, y, z } = state.group.position;
@@ -4130,6 +4143,7 @@ export function createSystem3DView(container, systemData, options = {}) {
     const visualR = b.hasRing ? r * (b.ringOuter || 2.68) : r * extent;
     const fill = b.hasRing || b.structure ? 0.72 : (b.isStar ? 0.48 : 0.54);
     const dist = Math.max(4, visualR / (Math.sin(minHalf) * fill));
+    focusDistance = dist;
     const lightX = b.isStar ? orbitCenter.x : primary?.group.position.x ?? orbitCenter.x;
     const lightZ = b.isStar ? orbitCenter.z : primary?.group.position.z ?? orbitCenter.z;
     const len = Math.hypot(x - lightX, z - lightZ);
@@ -4164,7 +4178,7 @@ export function createSystem3DView(container, systemData, options = {}) {
   };
   controls.addEventListener('start', onControlStart);
   const onControlChange = () => {
-    if (controls._panOffset.lengthSq() > 1e-10 && !options.inspector?.active()) followTarget = null;
+    if (controls._panOffset.lengthSq() > 1e-10) followTarget = null;
   };
   controls.addEventListener('change', onControlChange);
 
@@ -4206,9 +4220,52 @@ export function createSystem3DView(container, systemData, options = {}) {
     return best;
   }
 
+  // Classify a two-finger gesture once. A drifting pinch must not drag the orbit centre.
+  const touches = new Map();
+  let pair = null;
+  function moveTouch(e) {
+    const point = touches.get(e.pointerId);
+    if (!point) return;
+    point.x = e.clientX;
+    point.y = e.clientY;
+    if (!pair || pair.locked || touches.size !== 2) return;
+    const [a,b] = touches.values();
+    const dx = a.x - a.startX, dy = a.y - a.startY;
+    const ex = b.x - b.startX, ey = b.y - b.startY;
+    const spread = Math.abs(Math.hypot(a.x-b.x,a.y-b.y) - pair.distance);
+    const travel = Math.hypot(dx+ex,dy+ey)/2;
+    if (Math.min(Math.hypot(dx,dy),Math.hypot(ex,ey)) < 3) return;
+    if (spread > 9 && spread >= travel) pair.locked = true;
+    else if (travel > 16 && travel > spread*1.6 && dx*ex+dy*ey > 0) {
+      pair.locked = true;
+      controls._panStart.set((a.x+b.x)/2,(a.y+b.y)/2);
+      controls.enablePan = true;
+    }
+  }
+  function finishTouch(e) {
+    touches.delete(e.pointerId);
+    if (touches.size < 2) {
+      pair = null;
+      controls.enablePan = true;
+    }
+    if (e.type === 'pointercancel') pointerDownPos.delete(e.pointerId);
+  }
   const onPointerDown = (e) => {
     activeUntil = performance.now() + 250;
-    if (e.isPrimary) {
+    if (e.pointerType === 'touch') {
+      touches.set(e.pointerId, {x:e.clientX,y:e.clientY});
+      if (touches.size > 1) {
+        pointerDownPos.clear();
+        lastTapTime = 0;
+        if (followTarget && touches.size === 2) {
+          const [a,b] = touches.values();
+          for (const pt of touches.values()) { pt.startX = pt.x; pt.startY = pt.y; }
+          pair = {distance: Math.hypot(a.x-b.x,a.y-b.y), locked:false};
+          controls.enablePan = false;
+        }
+      }
+    }
+    if (e.isPrimary && e.button === 0) {
       pointerDownPos.set(e.pointerId, { x: e.clientX, y: e.clientY, type: e.pointerType });
     }
   };
@@ -4242,17 +4299,17 @@ export function createSystem3DView(container, systemData, options = {}) {
       return;
     }
     const now = performance.now();
-    if (now - lastTapTime < 320 && Math.hypot(e.clientX - lastTapX, e.clientY - lastTapY) < 40) {
+    const hit = pickBodyAt(e.clientX, e.clientY);
+    if (!hit && lastTapTime && now - lastTapTime < 320 && Math.hypot(e.clientX - lastTapX, e.clientY - lastTapY) < 40) {
       lastTapTime = 0;
       resetView();
       options.onOverview?.();
       return;
     }
-    lastTapTime = now;
+    lastTapTime = hit ? 0 : now;
     lastTapX = e.clientX;
     lastTapY = e.clientY;
 
-    const hit = pickBodyAt(e.clientX, e.clientY);
     if (hit) {
       focusBody(hit);
       if (hit.worldMarker && typeof options.onSelectMarker === 'function') {
@@ -4271,6 +4328,9 @@ export function createSystem3DView(container, systemData, options = {}) {
 
   canvas.addEventListener('pointerdown', onPointerDown);
   canvas.addEventListener('pointerup', onPointerUp);
+  canvas.addEventListener('pointermove', moveTouch, true);
+  canvas.addEventListener('pointerup', finishTouch);
+  canvas.addEventListener('pointercancel', finishTouch);
   container.addEventListener('click', onClickCapture, true);
 
   // Ресайз через ResizeObserver с проверкой > 0
@@ -4289,6 +4349,7 @@ export function createSystem3DView(container, systemData, options = {}) {
     updateCameraLimits();
     if (hasInitialFrame && oldHalf !== halfFrameAngle()) {
       const ratio = Math.sin(oldHalf) / Math.sin(halfFrameAngle());
+      focusDistance *= ratio;
       const reframe = (pos, target) => pos.sub(target).multiplyScalar(ratio).add(target);
       reframe(camera.position, controls.target);
       if (tween) {
@@ -4331,10 +4392,41 @@ export function createSystem3DView(container, systemData, options = {}) {
 
   // A save has no geographical coordinates. Place schematic pins once on the
   // facing hemisphere, then keep those directions in the rotating mesh's space.
+  function frameSelection(dx,dy,drift) {
+    // Project the sphere's silhouette at the optical centre (CSS pixels).
+    const {body, radius, group} = inspected;
+    const d = camera.position.distanceTo(group.position);
+    const focal = .5 * viewH * camera.projectionMatrix.elements[5];
+    const disk = focal * radius / Math.sqrt(Math.max(.001, d*d - radius*radius));
+    const extent = body.hasRing ? (body.ringOuter || 2.68) * .81 : body.structure ? 2.05 : 1;
+    options.inspector.frame(disk * extent, viewW, viewH, dx, dy, drift);
+    if (body.isStar || options.inspector.depth()) return;
+    const visible = [];
+    for (const other of bodies) {
+      if (other.body.moonOf !== body.id && other.body.id !== body.moonOf) continue;
+      const pos = other.group.position;
+      const p = sitePoint.copy(pos).project(camera);
+      if (Math.abs(p.x)>1 || Math.abs(p.y)>1 || Math.abs(p.z)>1) continue;
+      const distance = camera.position.distanceTo(pos);
+      const size = focal * other.radius / distance;
+      if (size < 5) continue;
+      const ray = siteView.subVectors(pos,camera.position).normalize();
+      const hidden = bodies.some(state => {
+        if (state === other) return false;
+        const delta = siteNormal.subVectors(state.group.position,camera.position);
+        const along = delta.dot(ray);
+        return along>0 && along<distance && delta.lengthSq()-along*along < state.radius**2;
+      });
+      if (!hidden) visible.push({body:other.body,x:(1+p.x)*viewW/2,y:(1-p.y)*viewH/2,size});
+    }
+    visible.sort((a,b)=>b.size-a.size);
+    options.inspector.companion(visible,viewW/2+dx,viewH/2+dy,viewW);
+  }
+
   function frameInspector(dt) {
     const inspector = options.inspector;
     if (!inspector) return;
-    controls.enablePan = !inspector.active();
+
     const x = inspector.shift(), y = inspector.lift();
     if (x === offsetX && y === offsetY) return;
     const ease = 1 - Math.exp(-dt * 19);
@@ -4350,18 +4442,18 @@ export function createSystem3DView(container, systemData, options = {}) {
   function syncSites() {
     const count = options.inspector?.pinCount();
     if (!count) { requestedSite = null; return; }
-    const mesh = followTarget?.surfaceMesh;
+    const mesh = inspected?.surfaceMesh;
     const hide = i => options.inspector.pin(i, 0, 0, false);
     if (!mesh || !viewW || !viewH) {
       for (let i = 0; i < count; i++) hide(i);
       return;
     }
     mesh.getWorldQuaternion(siteRotation);
-    if (!followTarget.sites) {
+    if (!inspected.sites) {
       if (tween) return;
       const inverse = siteRotation.clone().invert();
       const pattern = [[-.42,.28],[.28,.53],[.48,-.18],[-.18,-.44],[-.68,-.15],[.01,.04]];
-      followTarget.sites = pattern.map(([x,y]) =>
+      inspected.sites = pattern.map(([x,y]) =>
         new THREE.Vector3(x, y, Math.sqrt(1-x*x-y*y)).applyQuaternion(camera.quaternion).applyQuaternion(inverse));
     }
     if (requestedSite !== null) {
@@ -4369,11 +4461,11 @@ export function createSystem3DView(container, systemData, options = {}) {
       requestedSite = null;
       faceSite(index);
     }
-    const center = followTarget.group.position;
+    const center = inspected.group.position;
     siteView.subVectors(camera.position, center);
-    const radius = followTarget.radius;
+    const radius = inspected.radius;
     for (let i = 0; i < count; i++) {
-      const local = followTarget.sites[i];
+      const local = inspected.sites[i];
       if (!local) { hide(i); continue; }
       siteNormal.copy(local).applyQuaternion(siteRotation);
       if (siteNormal.dot(siteView) <= radius) { hide(i); continue; }
@@ -4385,6 +4477,8 @@ export function createSystem3DView(container, systemData, options = {}) {
   }
 
   function faceSite(index) {
+    controls._panOffset.set(0,0,0);
+    followTarget = inspected;
     const local = followTarget?.sites?.[index];
     if (!local || !followTarget.surfaceMesh) {
       if (followTarget?.surfaceMesh) requestedSite = index;
@@ -4559,14 +4653,18 @@ export function createSystem3DView(container, systemData, options = {}) {
     }
     frameInspector(dt);
     controls.update();
-    if (options.inspector?.active() && followTarget && !tween) {
-      // Project the sphere's silhouette at the optical centre (CSS pixels).
-      const {body, radius, group} = followTarget;
-      const d = camera.position.distanceTo(group.position);
-      const focal = .5 * viewH * camera.projectionMatrix.elements[5];
-      const disk = focal * radius / Math.sqrt(Math.max(.001, d*d - radius*radius));
-      const extent = body.hasRing ? (body.ringOuter || 2.68) * .81 : body.structure ? 2.05 : 1;
-      options.inspector.frame(disk * extent, viewW, viewH);
+    if (options.inspector?.active() && inspected && !tween) {
+      camera.updateMatrixWorld();
+      const p = sitePoint.copy(inspected.group.position).project(camera);
+      const dx = p.x * viewW/2 + offsetX, dy = -p.y * viewH/2 + offsetY;
+      const drift = Math.hypot(dx,dy) / Math.min(viewW,viewH);
+      if (p.z > 1 || p.z < -1 || drift > .15 || camera.position.distanceTo(inspected.group.position) > focusDistance * 3.6) {
+        inspected = followTarget = null;
+        requestedSite = null;
+        options.onOverview?.();
+      } else {
+        frameSelection(dx,dy,drift);
+      }
     }
     updateSurfaceDetail();
     if (!pendingLoads && waitingShips.length) for (const start of waitingShips.splice(0)) start();
@@ -4739,6 +4837,9 @@ export function createSystem3DView(container, systemData, options = {}) {
 
     canvas.removeEventListener('pointerdown', onPointerDown);
     canvas.removeEventListener('pointerup', onPointerUp);
+    canvas.removeEventListener('pointermove', moveTouch, true);
+    canvas.removeEventListener('pointerup', finishTouch);
+    canvas.removeEventListener('pointercancel', finishTouch);
     canvas.removeEventListener('webglcontextlost', onCtxLost);
     canvas.removeEventListener('webglcontextrestored', onCtxRestored);
     container.removeEventListener('click', onClickCapture, true);
@@ -4786,6 +4887,15 @@ export function createSystem3DView(container, systemData, options = {}) {
   return {
     dispose,
     resetView,
+    nearbyOverview,
+    resumeFollow() {
+      if (!inspected || followTarget) return;
+      controls._panOffset.set(0,0,0);
+      followTarget = inspected;
+      const center = inspected.group.position;
+      const dest = camera.position.clone().sub(controls.target).add(center);
+      flyTo(dest.toArray(),center.toArray(),220);
+    },
     faceSite,
     focusBody,
     focusById(id) {

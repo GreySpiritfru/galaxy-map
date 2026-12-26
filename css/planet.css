@@ -75,7 +75,7 @@
 .pv-sheet .pv-row .pv-art { aspect-ratio:16/9; background-size:201% 201%; }
 .pv-row .pv-building-icon { width:58px; flex:none; color:#afeeee; }
 .pv-art {
-  aspect-ratio: 16 / 9; background: url('./planet-sites.webp?v=312') no-repeat;
+  aspect-ratio: 16 / 9; background: url('./planet-sites.webp?v=313') no-repeat;
   background-size: 201% 201%; border-radius: 10px; margin-top: 12px;
 }
 .pv-sheet .pv-art { aspect-ratio: 2.8; background-size: 201% auto; }
@@ -103,3 +103,17 @@
 
 #planshet .system-objects { margin:0 0 8px 48px; }
 #planshet .system-objects summary { cursor:pointer; padding:12px 0; color:#afeeee; font-size:14px; }
+
+.planet-view .pv-companion {
+  position:absolute; top:0; left:0; width:112px; height:48px;
+  font-size:14px; font-weight:600; color:#cff6fa; text-shadow:0 1px 5px #000;
+  background:radial-gradient(ellipse,#080e1bcd,transparent 74%);
+}
+.pv-companion span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.planet-view .pv-companion svg, .planet-view .pv-exit svg { width:18px; height:18px; }
+.planet-view .pv-exit { font-size:14px; margin-left:auto; }
+@media (max-width:480px) {
+  .pv-flat .pv-orbit { flex-wrap:wrap; }
+  .pv-flat .pv-actions { width:100%; justify-content:space-around; }
+  .pv-flat .pv-title { display:flex; align-items:baseline; gap:8px; }
+}

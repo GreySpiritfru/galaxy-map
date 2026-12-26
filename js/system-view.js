@@ -1,12 +1,12 @@
 /* ============================================================
    П.3: полноэкранный просмотр системы (2D SVG «Схема» + 3D «Графика»)
    ============================================================ */
-import { createInspector } from './planet-view.js?v=312';
-import { createPanZoom } from './panzoom.js?v=312';
-import { openIframeModal, closeModal, isDockedWith, escapeHtml } from './modal.js?v=312';
-import { fetchT } from './net.js?v=312';
+import { createInspector } from './planet-view.js?v=313';
+import { createPanZoom } from './panzoom.js?v=313';
+import { openIframeModal, closeModal, isDockedWith, escapeHtml } from './modal.js?v=313';
+import { fetchT } from './net.js?v=313';
 
-export const SYS3D_VERSION = 55;
+export const SYS3D_VERSION = 56;
 const SYSTEM_MODE_KEY = 'galaxySystemViewMode';
 
 const systemOverlay = document.getElementById('systemOverlay');
@@ -84,7 +84,14 @@ function load3dModule() {
 
 export const inspector = createInspector({
   host: systemOverlay, change: notifySystemChange, choose: selectSystemBody,
-  overview: () => resetSystemSelection(), camera: () => view3d,
+  overview: () => {
+    if (view3d) view3d.nearbyOverview();
+    const pz = current?.pz;
+    const frame = !view3d && pz?.getViewBox();
+    resetSystemSelection(false);
+    if (frame) pz.focusOn(frame.x+frame.w/2, frame.y+frame.h/2,
+      Math.min(pz.getInitialViewBox().w, frame.w*2.4), 360);
+  }, camera: () => view3d,
 });
 function notifySystemChange() {
   inspector.sync(systemNodesOpen ? null : current, sys3dDataCache.get(current?.slug),
