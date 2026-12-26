@@ -1,8 +1,8 @@
 import * as THREE from '../js/vendor/three/three.module.min.js?v=3';
 import { OrbitControls } from '../js/vendor/three/OrbitControls.js?v=3';
-import { createMarkers, phenomMarker } from './markers.js?v=57';
-import { makeStructureFallback } from './structures.js?v=57';
-import { createProgressive } from './progressive.js?v=57';
+import { createMarkers, phenomMarker } from './markers.js?v=58';
+import { makeStructureFallback } from './structures.js?v=58';
+import { createProgressive } from './progressive.js?v=58';
 
 const SYSTEM_FOV = 30;
 const ORBIT_SEGMENTS = 128;
@@ -4224,6 +4224,11 @@ export function createSystem3DView(container, systemData, options = {}) {
   const touches = new Map();
   let pair = null;
   function moveTouch(e) {
+    const start = pointerDownPos.get(e.pointerId);
+    if (start && Math.hypot(e.clientX-start.x,e.clientY-start.y) > start.slop) {
+      // Crossing the threshold once is enough, even if the drag returns to its origin.
+      pointerDownPos.delete(e.pointerId);
+    }
     const point = touches.get(e.pointerId);
     if (!point) return;
     point.x = e.clientX;
@@ -4266,7 +4271,9 @@ export function createSystem3DView(container, systemData, options = {}) {
       }
     }
     if (e.isPrimary && e.button === 0) {
-      pointerDownPos.set(e.pointerId, { x: e.clientX, y: e.clientY, type: e.pointerType });
+      pointerDownPos.set(e.pointerId, {
+        x:e.clientX, y:e.clientY, slop:e.pointerType === 'mouse' ? 4 : 10,
+      });
     }
   };
 
@@ -4276,8 +4283,14 @@ export function createSystem3DView(container, systemData, options = {}) {
     const start = pointerDownPos.get(e.pointerId);
     pointerDownPos.delete(e.pointerId);
     if (!start || !e.isPrimary) return;
-    const slop = start.type === 'mouse' ? 4 : 10;
-    if (Math.hypot(e.clientX - start.x, e.clientY - start.y) > slop) return;
+    if (Math.hypot(e.clientX - start.x, e.clientY - start.y) > start.slop) return;
+    if (start.button) {
+      // A rotating site can move away from a stationary finger before release.
+      const button = start.button;
+      if (button.isConnected && !button.closest('[hidden],[inert]') &&
+          button.getAttribute('aria-label') === start.label) button.click();
+      return;
+    }
 
     suppressClickUntil = performance.now() + 450;
     if (typeof options.isPicking === 'function' && options.isPicking()) {
@@ -4326,6 +4339,35 @@ export function createSystem3DView(container, systemData, options = {}) {
     }
   };
 
+  // Same tap-vs-drag contract as the map dock. OrbitControls captures the real
+  // pointer on the canvas, so moves, releases and multi-touch take the usual path.
+  const gestureRoot = options.inspector?.gestureRoot;
+  const floatingButton = e => e.target.closest('.pv-actions button, .pv-companion, .pv-pin');
+  function buttonDown(e) {
+    const button = floatingButton(e);
+    if (!button || !options.inspector.active()) return;
+    e.preventDefault();
+    lastTapTime = 0;
+    canvas.setPointerCapture(e.pointerId);
+    canvas.dispatchEvent(new PointerEvent('pointerdown',e));
+    const start = pointerDownPos.get(e.pointerId);
+    if (start) {
+      start.button = button;
+      start.label = button.getAttribute('aria-label');
+      start.slop = 8;
+    }
+  }
+  function buttonWheel(e) {
+    if (!floatingButton(e) || !options.inspector.active()) return;
+    e.preventDefault();
+    canvas.dispatchEvent(new WheelEvent('wheel',e));
+  }
+  function buttonContext(e) {
+    if (floatingButton(e) && options.inspector.active()) e.preventDefault();
+  }
+  gestureRoot?.addEventListener('pointerdown',buttonDown);
+  gestureRoot?.addEventListener('wheel',buttonWheel,{passive:false});
+  gestureRoot?.addEventListener('contextmenu',buttonContext);
   canvas.addEventListener('pointerdown', onPointerDown);
   canvas.addEventListener('pointerup', onPointerUp);
   canvas.addEventListener('pointermove', moveTouch, true);
@@ -4538,14 +4580,22 @@ export function createSystem3DView(container, systemData, options = {}) {
       const width = item.width;
       const gap = Math.max(3,radius*.707);
       let found = false;
-      for (const side of [1,-1,2,-2]) {
+      // Pick a quadrant only on entry. Neighbours may overlap temporarily,
+      // but must never flip or suppress a moving label on every frame.
+      const pinned = item.lastVis && item.side;
+      const oppositeRow = Math.sign(pinned)*(3-Math.abs(pinned));
+      const sides = pinned ? [pinned,-pinned,oppositeRow,-oppositeRow] : [1,-1,2,-2];
+      for (const side of sides) {
         const dir = Math.sign(side), above = Math.abs(side) === 1;
         const ax = x+dir*gap, ay = y+(above ? -gap : gap);
         const left = ax+(dir>0 ? 16 : -16-width);
         const top = ay+(above ? -36 : 16);
-        if (left<5 || left+width>viewW-5 || top<8 || top+20>bottom) continue;
+        // At the viewport edge only, switch to a side with room to spare.
+        // The extra margin prevents bouncing back on the next few frames.
+        const margin = !pinned ? 5 : side === pinned ? -3 : 12;
+        if (left<margin || left+width>viewW-margin || top<margin || top+20>bottom-margin) continue;
         const cx = left+width/2-dir*7, cy = top+10;
-        if (placed.some(([px,py,hw,hh,owner]) => owner !== item &&
+        if (!pinned && placed.some(([px,py,hw,hh,owner]) => owner !== item &&
             Math.abs(cx-px)<hw+width/2+11 && Math.abs(cy-py)<hh+14)) continue;
         placed.push([cx,cy,width/2+7,11]);
         if (!item.lastVis) el.style.display = 'block';
@@ -4554,8 +4604,8 @@ export function createSystem3DView(container, systemData, options = {}) {
           el.dataset.side = side;
           item.side = side;
         }
-        if (Math.abs(left-item.lastX)>.3 || Math.abs(top-item.lastY)>.3) {
-          el.style.transform = 'translate('+left.toFixed(1)+'px,'+top.toFixed(1)+'px)';
+        if (left !== item.lastX || top !== item.lastY) {
+          el.style.transform = 'translate3d('+left.toFixed(2)+'px,'+top.toFixed(2)+'px,0)';
           item.lastX = left;
           item.lastY = top;
         }
@@ -4853,6 +4903,9 @@ export function createSystem3DView(container, systemData, options = {}) {
     controls.removeEventListener('change', onControlChange);
     controls.dispose();
 
+    gestureRoot?.removeEventListener('pointerdown',buttonDown);
+    gestureRoot?.removeEventListener('wheel',buttonWheel);
+    gestureRoot?.removeEventListener('contextmenu',buttonContext);
     canvas.removeEventListener('pointerdown', onPointerDown);
     canvas.removeEventListener('pointerup', onPointerUp);
     canvas.removeEventListener('pointermove', moveTouch, true);

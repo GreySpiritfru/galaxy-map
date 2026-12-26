@@ -1,5 +1,5 @@
-import { openRecord } from './open-record.js?v=315';
-import buildings from './planet-buildings.js?v=315';
+import { openRecord } from './open-record.js?v=316';
+import buildings from './planet-buildings.js?v=316';
 
 const types = {
   continental: 'Континентальный мир', arid: 'Засушливый мир', ocean: 'Океанический мир',
@@ -227,10 +227,6 @@ export function createInspector({host, change, choose, overview, camera}) {
     const tool = (label, icon, key) => {
       const btn = action(label, icon, () => show(key));
       btn.dataset.page = key;
-      // The selected world can drift out of the reticle between touchstart and click.
-      if (graphics) btn.addEventListener('pointerdown', e => {
-        if (e.button === 0) camera()?.resumeFollow();
-      });
       return btn;
     };
     if (!page) {
@@ -342,6 +338,7 @@ export function createInspector({host, change, choose, overview, camera}) {
     shift: () => shift,
     active: () => !!body && graphics,
     frame,
+    gestureRoot: root,
     labelLayout: () => orbitUI?.blocked ? orbitUI : null,
     companion(candidates, cx, cy, w) {
       if (!orbitUI || orbitUI.actions.inert) return;

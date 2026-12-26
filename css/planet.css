@@ -74,7 +74,7 @@
 .pv-sheet .pv-row .pv-art { aspect-ratio:16/9; background-size:201% 201%; }
 .pv-row .pv-building-icon { width:58px; flex:none; color:#afeeee; }
 .pv-art {
-  aspect-ratio: 16 / 9; background: url('./planet-sites.webp?v=314') no-repeat;
+  aspect-ratio: 16 / 9; background: url('./planet-sites.webp?v=316') no-repeat;
   background-size: 201% 201%; border-radius: 10px; margin-top: 12px;
 }
 .pv-sheet .pv-art { aspect-ratio: 2.8; background-size: 201% auto; }
@@ -115,3 +115,8 @@
 
 .pv-tracking .pv-leaders { opacity:1; stroke-width:1.55; stroke:#a7f6ff; }
 .pv-tracking .pv-title { color:#e7fdff; }
+
+/* Only floating controls share gestures with the scene. Sheets keep native scrolling. */
+.planet-view:not(.pv-flat) :is(.pv-actions button, .pv-companion, .pv-pin) {
+  touch-action:none; user-select:none; -webkit-user-select:none;
+}

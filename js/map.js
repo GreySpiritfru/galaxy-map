@@ -1,29 +1,29 @@
-import objects from './planet-records.js?v=315';
-import { kind as bodyKind } from './planet-view.js?v=315';
+import objects from './planet-records.js?v=316';
+import { kind as bodyKind } from './planet-view.js?v=316';
 /* ============================================================
    Загрузка и инициализация карты галактики
    ============================================================ */
-import { createPanZoom, prefersReducedMotion } from './panzoom.js?v=315';
-import { closeModal } from './modal.js?v=315';
-import { openSystem, slugify, closeSystem, isSystemOpen, getOpenSystem, setSystemDecorator, setSystemTabs, setSystemPickHandler, trySystemPick, isSystemPicking, getSystemViewMode, setSystemViewMode, isSystemNodesOpen, setSystemNodesOpen, setSystem3DMarkersProvider, setSystemLabelsHidden, areSystemLabelsHidden } from './system-view.js?v=315';
-import { currentWorldId, openWorldWindow, setSubmapCharacters, closePhenom, isPhenomOpen, setSubmapPickHandler, openSubmapView, focusSubmap, focusSubmapChar, setSubmapRecordHandler } from './phenom.js?v=315';
-import { initEditor, isEditMode, showEditorList, canEdit, showNodeEditor, applyPendingEdits, showPendingToast } from './editor.js?v=315';
-import { openStory, setCharacterNavigator, closeStory, isStoryOpen } from './stories.js?v=315';
-import { openCharacter, closeCharacter } from './characters.js?v=315';
-import { buildNodes, layoutNodes, layoutGraphView, siblingLinks, WIDE_ASPECT } from './graph.js?v=315';
-import { markerEl } from './node-window.js?v=315';
-import { registerTourHooks, startTour, tourSeen } from './tour.js?v=315';
-import { hideSplash } from './splash.js?v=315';
-import { fetchT, showLoadError } from './net.js?v=315';
-import { noteRecord, setRestorer } from './navigation.js?v=315';
-import { buildRecords, resolveAddress } from './records.js?v=315';
-import { setRegistry, setRecordOpener, openRecord, getRegistry } from './open-record.js?v=315';
-import { decodeAddress } from './address.js?v=315';
-import { findInRecord } from './find-in-text.js?v=315';
-import { setPlanshetPlayer, showPlanshet, isPlanshetShown, planshetSurface, togglePlanshetMenu, openPlanshetSearch, setPlanshetData, warmPlanshet } from './planshet.js?v=315';
-import { REF_ARTICLES } from './articles.js?v=315';
-import { LOCAL_ARTICLES } from './reader.js?v=315';
-import { hasReaderSession, openPostsReader, isPostsReaderOpen, closePostsReader } from './posts-reader.js?v=315';
+import { createPanZoom, prefersReducedMotion } from './panzoom.js?v=316';
+import { closeModal } from './modal.js?v=316';
+import { openSystem, slugify, closeSystem, isSystemOpen, getOpenSystem, setSystemDecorator, setSystemTabs, setSystemPickHandler, trySystemPick, isSystemPicking, getSystemViewMode, setSystemViewMode, isSystemNodesOpen, setSystemNodesOpen, setSystem3DMarkersProvider, setSystemLabelsHidden, areSystemLabelsHidden } from './system-view.js?v=316';
+import { currentWorldId, openWorldWindow, setSubmapCharacters, closePhenom, isPhenomOpen, setSubmapPickHandler, openSubmapView, focusSubmap, focusSubmapChar, setSubmapRecordHandler } from './phenom.js?v=316';
+import { initEditor, isEditMode, showEditorList, canEdit, showNodeEditor, applyPendingEdits, showPendingToast } from './editor.js?v=316';
+import { openStory, setCharacterNavigator, closeStory, isStoryOpen } from './stories.js?v=316';
+import { openCharacter, closeCharacter } from './characters.js?v=316';
+import { buildNodes, layoutNodes, layoutGraphView, siblingLinks, WIDE_ASPECT } from './graph.js?v=316';
+import { markerEl } from './node-window.js?v=316';
+import { registerTourHooks, startTour, tourSeen } from './tour.js?v=316';
+import { hideSplash } from './splash.js?v=316';
+import { fetchT, showLoadError } from './net.js?v=316';
+import { noteRecord, setRestorer } from './navigation.js?v=316';
+import { buildRecords, resolveAddress } from './records.js?v=316';
+import { setRegistry, setRecordOpener, openRecord, getRegistry } from './open-record.js?v=316';
+import { decodeAddress } from './address.js?v=316';
+import { findInRecord } from './find-in-text.js?v=316';
+import { setPlanshetPlayer, showPlanshet, isPlanshetShown, planshetSurface, togglePlanshetMenu, openPlanshetSearch, setPlanshetData, warmPlanshet } from './planshet.js?v=316';
+import { REF_ARTICLES } from './articles.js?v=316';
+import { LOCAL_ARTICLES } from './reader.js?v=316';
+import { hasReaderSession, openPostsReader, isPostsReaderOpen, closePostsReader } from './posts-reader.js?v=316';
 
 setPlanshetPlayer({hasPosts: hasReaderSession, onPosts: openPostsReader, hasEditor: isEditMode, onEditor: showEditorList});
 
@@ -187,7 +187,7 @@ function finishMapPick(p) {
 
   // Замер кадра на живом устройстве — только с ?fps=1 в адресе (js/fps.js).
   if (new URLSearchParams(location.search).has('fps')) {
-    import('./fps.js?v=315').then(m => m.startFpsMeter(svg)).catch(() => {});
+    import('./fps.js?v=316').then(m => m.startFpsMeter(svg)).catch(() => {});
   }
 
   /* Декоративный "космос" для маски — вместо плоской заливки одним цветом.
@@ -1835,16 +1835,28 @@ function finishMapPick(p) {
     setSystem3DMarkersProvider((slug) => {
       const sysNode = graph.get('system:' + slug);
       const inside = sysNode ? sysNode.children : [];
-      const markers = inside.filter(hasSystemPlace).map(node => {
+      const toMarker = (node, x, y) => {
         const icon = tabIconOf(node, { id: node.id });
         return {
           id: node.id,
           name: shortName(node),
           color: icon.ring || '#7fe0ff',
           image: icon.image || '',
-          x: node.data.systemX,
-          y: node.data.systemY,
+          x,
+          y,
         };
+      };
+      const markers = [];
+      inside.filter(hasSystemPlace).forEach(node => {
+        const cx = node.data.systemX, cy = node.data.systemY;
+        markers.push(toMarker(node, cx, cy));
+        const kids = node.children.filter(c => c.onMap !== false);
+        if (!kids.length) return;
+        const r = Math.max(22, kids.length * 4.5);
+        kids.forEach((child, i) => {
+          const a = -Math.PI / 2 + (2 * Math.PI * i) / kids.length;
+          markers.push(toMarker(child, cx + r * Math.cos(a), cy + r * Math.sin(a)));
+        });
       });
       return {
         markers,
