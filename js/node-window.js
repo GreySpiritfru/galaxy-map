@@ -15,14 +15,14 @@
    (нижний, он же умеет тайловую карту), stories.js (средний) и characters.js
    (верхний, персонаж; с 24.09.2026 — раньше он был статьёй в модале).
    ============================================================ */
-import { escapeHtml } from './modal.js?v=318';
-import { REF_ARTICLES } from './articles.js?v=318';
-import { renderMirror, renderModule, mirrorDoc, scrollToAnchor, anchorOf, openExternal } from './reader.js?v=318';
-import { renderSheetCard } from './sheet-card.js?v=318';
-import { wireImageGallery } from './viewer.js?v=318';
-import { frameHtml, safeHttps } from './net.js?v=318';
-import { loadRolls, rollsOf, rollRowHtml, d20Faces, average, NPC_SIDE, NPC_DEFAULT } from './rolls.js?v=318';
-import { wakePanel } from './panel-idle.js?v=318';
+import { escapeHtml } from './modal.js?v=319';
+import { REF_ARTICLES } from './articles.js?v=319';
+import { renderMirror, renderModule, mirrorDoc, scrollToAnchor, anchorOf, openExternal } from './reader.js?v=319';
+import { renderSheetCard } from './sheet-card.js?v=319';
+import { wireImageGallery } from './viewer.js?v=319';
+import { frameHtml, safeHttps } from './net.js?v=319';
+import { loadRolls, rollsOf, rollRowHtml, d20Faces, average, NPC_SIDE, NPC_DEFAULT } from './rolls.js?v=319';
+import { wakePanel } from './panel-idle.js?v=319';
 
 /* Куда идти новичку: шаблон анкеты и контакты админов — посты инфоканала.
    Одни и те же в обучении (js/tour.js) и в плашке набора ниже. */
@@ -1200,9 +1200,11 @@ export function renderNodeLinks(el, view, handlers, opts) {
     p = Math.max(0, Math.min(1, value));
     el.style.setProperty('--p', p.toFixed(4));
     body.style.height = (p * full).toFixed(1) + 'px';
+    const wasExpanding = el.classList.contains('is-expanding');
     el.classList.toggle('is-expanding', p > 0);
     el.classList.toggle('is-open', p >= 1);
     strip.open.setAttribute('aria-expanded', String(p > 0));
+    if (dock && wasExpanding !== (p > 0)) wakePanel(dock);
   };
   const ease = (k) => 1 - Math.pow(1 - k, 3);
   const animateTo = (target) => {
@@ -1219,7 +1221,10 @@ export function renderNodeLinks(el, view, handlers, opts) {
       apply(from + (target - from) * ease(k));
       if (k < 1) { el.__anim = requestAnimationFrame(step); return; }
       el.__anim = 0;
-      if (dock) dock.classList.remove('is-moving');
+      if (dock) {
+        dock.classList.remove('is-moving');
+        wakePanel(dock);
+      }
       if (card) syncDock(card);
     };
     el.__anim = requestAnimationFrame(step);

@@ -39,16 +39,16 @@
    + записи стопки; по ней, как и раньше, — History API, фокус и ✕/↩.
    Временные слои (Flappy, обучение, статья в модале) — по-прежнему по DOM.
    ============================================================ */
-import { closeModal, isArticleOpen } from './modal.js?v=318';
-import { inspector, resetSystemSelection, closeSystem, isSystemOpen, isSystemLoreOpen, showSystemMap, getOpenSystem, isSystemNodesOpen, setSystemNodesOpen } from './system-view.js?v=318';
-import { closePhenom, isPhenomOpen } from './phenom.js?v=318';
-import { closeStory, isStoryOpen } from './stories.js?v=318';
-import { closeCharacter, isCharacterOpen } from './characters.js?v=318';
-import { closeTour, isTourOpen } from './tour.js?v=318';
-import { isViewerOpen, closeViewer } from './viewer.js?v=318';
-import { isPostsReaderOpen, postsReaderDepth, postsReaderBack } from './posts-reader.js?v=318';
-import { planshetDepth, planshetBack } from './planshet.js?v=318';
-import { wakePanel } from './panel-idle.js?v=318';
+import { closeModal, isArticleOpen } from './modal.js?v=319';
+import { inspector, resetSystemSelection, closeSystem, isSystemOpen, isSystemLoreOpen, showSystemMap, getOpenSystem, isSystemNodesOpen, setSystemNodesOpen } from './system-view.js?v=319';
+import { closePhenom, isPhenomOpen } from './phenom.js?v=319';
+import { closeStory, isStoryOpen } from './stories.js?v=319';
+import { closeCharacter, isCharacterOpen } from './characters.js?v=319';
+import { closeTour, isTourOpen } from './tour.js?v=319';
+import { isViewerOpen, closeViewer } from './viewer.js?v=319';
+import { isPostsReaderOpen, postsReaderDepth, postsReaderBack } from './posts-reader.js?v=319';
+import { planshetDepth, planshetBack } from './planshet.js?v=319';
+import { wakePanel } from './panel-idle.js?v=319';
 
 /* Мини-игра (js/flappy.js, v=195) — модуль грузится только по нажатию, поэтому
    отсюда его не импортируем: смотрим на класс слоя, закрываем событием. */

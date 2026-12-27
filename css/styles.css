@@ -3775,7 +3775,7 @@ mark.find-hit.find-cur { animation: findFlash 2.2s ease-out; }
   --panel-idle-duration: 800ms;
 }
 /* Плавающие панели затемняют содержимое сильнее над текстом и светлыми страницами. */
-:where(.map-dock, #planshet .p-menu, #planshet .p-search, .node-dock, .lore-toolbar.compact,
+:where(.map-dock, #planshet .p-menu, #planshet .p-search, .pv-sheet, .pv-flat .pv-orbit, .node-dock, .lore-toolbar.compact,
        .find-bar, .modal-card--iframe > #modalClose, .reader-header) {
   --panel-bg: var(--panel-awake-bg, rgb(12,12,18));
   --panel-fade: var(--panel-wake-duration) ease;
@@ -3799,9 +3799,14 @@ body.planshet-on #svgWidget :where(.map-dock, .p-menu, .p-search) {
 }
 :where(.find-bar) { --panel-awake-bg: rgba(16,16,24,0.92); }
 :where(.reader-header) { --panel-awake-bg: #0b0b10; }
-body:not(:has(.tour-overlay.open)) #svgWidget.panel-idle:not(:has(.map-dock :focus-visible, .p-menu :focus-visible, .p-menu:focus-visible, .p-search :focus))
+body:not(:has(.tour-overlay.open, .map-dock.menu-open, #planshet:not([hidden]) .p-menu:not([hidden]), #planshet:not([hidden]) .p-search:not([hidden]), .planet-view:not([hidden]).pv-open))
+  #svgWidget.panel-idle:not(:has(.map-dock :focus-visible, .p-menu :focus-visible, .p-menu:focus-visible, .p-search :focus))
   :where(.map-dock, .p-menu, .p-search),
-body:not(:has(.tour-overlay.open)) :where(.node-dock, .lore-toolbar.compact, .find-bar, .modal-card--iframe > #modalClose, .reader-header).panel-idle:not(:focus-visible, :has(:focus-visible)) {
+body:not(:has(.tour-overlay.open, .map-dock.menu-open, #planshet:not([hidden]) .p-menu:not([hidden]), #planshet:not([hidden]) .p-search:not([hidden]), .planet-view:not([hidden]).pv-open))
+  #svgWidget.panel-idle:not(:has(.map-dock :focus-visible, .p-menu :focus-visible, .p-menu:focus-visible, .p-search :focus))
+  ~ #systemOverlay .pv-flat .pv-orbit,
+body:not(:has(.tour-overlay.open))
+  :where(.node-dock, .lore-toolbar.compact, .find-bar, .modal-card--iframe > #modalClose, .reader-header).panel-idle:not(:focus-visible, :has(:focus-visible), :has(.node-links.is-open, .node-links.is-expanding)) {
   --panel-bg: var(--panel-idle-bg, rgba(12,12,18,0.83));
   --panel-fade: var(--panel-idle-duration) ease;
   --panel-shadow: rgba(0,0,0,0.15);
@@ -3812,6 +3817,7 @@ body:not(:has(.tour-overlay.open)) :where(.node-dock, .lore-toolbar.compact, .fi
   :root { --panel-wake-duration: 0s; --panel-idle-duration: 0s; }
 }
 .dock-planshet, .dock-modes,
+.pv-flat .pv-orbit > *,
 .node-dock .node-strip > *, .node-dock .node-links-cols,
 :is(.node-dock > .tabbar, .lore-toolbar.compact, .find-bar, .reader-toolbar) > * {
   opacity: var(--panel-ink, 1);

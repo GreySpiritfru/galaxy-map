@@ -46,7 +46,7 @@
   box-sizing: border-box; position: fixed; left: var(--dock-l, 5px); right: auto; top: auto;
   bottom: var(--dock-top, 80px); transform: none; width: var(--dock-w, calc(100% - 10px)); height: auto;
   padding: 6px 12px 10px; pointer-events: auto;
-  --panel-awake-bg: rgba(16,16,24,0.86); --panel-idle-bg: rgba(16,16,24,0.37);
+  --panel-awake-bg: rgba(16,16,24,0.86); --panel-idle-bg: rgba(16,16,24,0.37); --panel-idle-ink: 0.80;
   background-color: var(--panel-bg, rgba(16,16,24,0.86));
   border-radius: 20px 20px 0 0; border: 0;
   box-shadow: inset 1px 0 var(--panel-line, var(--pv-line)), inset -1px 0 var(--panel-line, var(--pv-line)), inset 0 1px var(--panel-line, var(--pv-line));
@@ -101,7 +101,7 @@ body:has(.map-dock.menu-open) :is(.pv-sheet, .pv-flat .pv-orbit) { display: none
 .pv-sheet .pv-row .pv-art { aspect-ratio:16/9; background-size:201% 201%; }
 .pv-row .pv-meta { margin-left:auto; color:#b5bbcb; font-size:13px; white-space:nowrap; }
 .pv-art {
-  aspect-ratio: 16 / 9; background: url('./planet-sites.webp?v=318') no-repeat;
+  aspect-ratio: 16 / 9; background: url('./planet-sites.webp?v=319') no-repeat;
   background-size: 201% 201%; border-radius: 10px; margin-top: 6px;
 }
 .pv-sheet .pv-art { aspect-ratio: 2.8; background-size: 201% auto; }
