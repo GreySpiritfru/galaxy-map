@@ -1,8 +1,8 @@
 import * as THREE from '../js/vendor/three/three.module.min.js?v=3';
 import { OrbitControls } from '../js/vendor/three/OrbitControls.js?v=3';
-import { createMarkers, phenomMarker } from './markers.js?v=60';
-import { makeStructureFallback } from './structures.js?v=60';
-import { createProgressive } from './progressive.js?v=60';
+import { createMarkers, phenomMarker } from './markers.js?v=62';
+import { makeStructureFallback } from './structures.js?v=62';
+import { createProgressive } from './progressive.js?v=62';
 
 const SYSTEM_FOV = 30;
 const ORBIT_SEGMENTS = 128;
@@ -3003,7 +3003,7 @@ export function createSystem3DView(container, systemData, options = {}) {
     scene.background = new THREE.Color(0x05070e);
   }
 
-  const progressive = createProgressive(renderer, scene, camera, systemData.skybox, scene.background, assetBase, version);
+  const progressive = createProgressive(renderer, scene, camera, systemData.skybox, scene.background, assetBase, version, isMobile);
   const envMapTex = systemData.envMap ? loadCubemap(systemData.envMap, true, 2) : null;
   const lightingCfg = { ...systemData.lighting };
   if (useBloom && lightingCfg.colorLut) {
@@ -4788,6 +4788,7 @@ export function createSystem3DView(container, systemData, options = {}) {
 
   const onVisibility = () => {
     if (document.hidden) {
+      progressive.trimSky();
       if (rafId) {
         cancelAnimationFrame(rafId);
         rafId = 0;
@@ -5027,6 +5028,7 @@ export function createSystem3DView(container, systemData, options = {}) {
     getBodyState,
     setPaused(v) {
       paused = !!v;
+      if (paused) progressive.trimSky();
       if (paused && rafId) {
         cancelAnimationFrame(rafId);
         rafId = 0;

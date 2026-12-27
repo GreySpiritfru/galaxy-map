@@ -25,9 +25,16 @@ const fragmentShader = `
   vec3 filtered(sampler2D tex,vec2 uv) {
     vec2 p=uv*2048.-.5,t=fract(p);
     vec4 wx=kernel(t.x),wy=kernel(t.y);
+    // The two positive centre weights share one bilinear lookup per axis.
+    // Keep the negative outer lobes of the Catmull-Rom kernel separate.
+    vec2 mid=vec2(wx.y+wx.z,wy.y+wy.z);
+    vec2 shift=vec2(wx.z,wy.z)/mid;
+    vec3 xs=(floor(p.x)+vec3(-.5,.5+shift.x,2.5))/2048.;
+    vec3 ys=(floor(p.y)+vec3(-.5,.5+shift.y,2.5))/2048.;
+    vec3 ax=vec3(wx.x,mid.x,wx.w),ay=vec3(wy.x,mid.y,wy.w);
     vec3 c=vec3(0);
-    for(int j=0;j<4;j++)for(int i=0;i<4;i++)
-      c+=textureLod(tex,(floor(p)+vec2(i,j)-.5)/2048.,0.).rgb*wx[i]*wy[j];
+    for(int j=0;j<3;j++)for(int i=0;i<3;i++)
+      c+=textureLod(tex,vec2(xs[i],ys[j]),0.).rgb*ax[i]*ay[j];
     return max(c,vec3(0));
   }
   vec3 detail(vec3 d) {
@@ -103,13 +110,14 @@ function createSky(scene, preview, intensity) {
 
 // A separate cache owns high-resolution layers. Shared maps stay alive until the
 // last nearby body releases them. No existing WebGL texture changes dimensions.
-export function createProgressive(renderer, scene, camera, skybox, preview, assetBase, version) {
+export function createProgressive(renderer, scene, camera, skybox, preview, assetBase, version, splitSky = false) {
   const sky = skybox && createSky(scene, preview, scene.backgroundIntensity);
   const bodies = [], cache = new Map(), wanted = new Map(), failed = new Set();
   const retryAfter = new Map();
   const point = new THREE.Vector3();
   const inverse = new THREE.Quaternion();
   const running = new Set();
+  const spareFaces = [];
   let closed = false;
   function register(state, uniforms) {
     const slots = uniforms.filter(u => u?.value?.userData?.detailPath).map(u => ({
@@ -121,6 +129,8 @@ export function createProgressive(renderer, scene, camera, skybox, preview, asse
     running.delete(entry);
     clearTimeout(entry.timer);
     entry.abort.abort();
+    entry.partial?.dispose();
+    entry.source?.dispose();
     entry.tex?.dispose();
     entry.image?.close?.();
     cache.delete(path);
@@ -176,8 +186,39 @@ export function createProgressive(renderer, scene, camera, skybox, preview, asse
       fail();
     } finally { clearTimeout(entry.timer); running.delete(entry); }
   }
+  // Keep the preview bound until the last strip. Three must only allocate
+  // storage here: a null initial texSubImage2D is invalid on Android.
+  const strip = new THREE.Box2(), offset = new THREE.Vector2();
+  function uploadStrip(entry, now) {
+    const { image } = entry;
+    if (!entry.partial) {
+      const dst = new THREE.DataTexture(null, image.width, image.height);
+      dst.source.dataReady = false;
+      dst.colorSpace = THREE.SRGBColorSpace;
+      dst.minFilter = dst.magFilter = THREE.LinearFilter;
+      dst.needsUpdate = true;
+      entry.partial = dst;
+      entry.source = new THREE.Texture(image);
+      entry.row = 0;
+      renderer.initTexture(dst);
+    }
+    const end = Math.min(image.height, entry.row + 256);
+    strip.min.set(0, entry.row);
+    strip.max.set(image.width, end);
+    renderer.copyTextureToTexture(entry.source, entry.partial, strip, offset.set(0, entry.row));
+    entry.row = end;
+    if (end < image.height) return;
+    entry.tex = entry.partial;
+    entry.partial = null;
+    entry.source.dispose();
+    entry.source = null;
+    entry.start = now;
+    image.close();
+    entry.image = null;
+  }
   function upload(entry, now) {
     const { image, low } = entry;
+    if (splitSky && !low && image.close) return uploadStrip(entry, now);
     const tex = new THREE.Texture(image);
     tex.flipY = !!low;
     tex.colorSpace = low ? low.colorSpace : THREE.SRGBColorSpace;
@@ -238,6 +279,21 @@ export function createProgressive(renderer, scene, camera, skybox, preview, asse
     }
     if (sky) for (const i of visible) wanted.set(skybox[faces[i]], null);
     for (const item of bodies) if (item.near && item.state !== focus) request(item);
+    // Keep recently used sky faces for a quick reversal. Reserve all visible
+    // faces first, including those still decoding, before uploading a new one.
+    if (sky) {
+      const slots = Math.max(0, Math.min(2, 4 - visible.size));
+      for (const [path, entry] of cache) {
+        if (entry.low || wanted.has(path)) continue;
+        if (entry.tex && slots && now - entry.seen < 2500) spareFaces.push(entry);
+        else if (entry.tex || entry.partial || now - entry.seen >= 400 || visible.size >= 3) release(path, entry);
+      }
+      if (spareFaces.length > slots) {
+        spareFaces.sort((a, b) => b.seen - a.seen);
+        for (let i = slots; i < spareFaces.length; i++) release(spareFaces[i].path, spareFaces[i]);
+      }
+      spareFaces.length = 0;
+    }
     let uploaded = false;
     for (const [path, low] of wanted) {
       const entry = cache.get(path);
@@ -254,14 +310,22 @@ export function createProgressive(renderer, scene, camera, skybox, preview, asse
       }
     }
     for (const [path, entry] of cache) {
-      if (wanted.has(path)) continue;
-      if (!entry.low && now - entry.seen < 400 && visible.size < 3) continue;
-      release(path, entry);
+      if (entry.low && !wanted.has(path)) release(path, entry);
     }
     if (sky) for (let i = 0; i < 6; i++) {
       const e = cache.get(skybox[faces[i]]);
       sky.maps[i] = e?.tex || null;
       sky.weights[i] = e?.tex ? Math.min(1, (now - e.start) / 140) : 0;
+    }
+  }
+  function trimSky() {
+    if (!sky) return;
+    for (let i = 0; i < faces.length; i++) {
+      const path = skybox[faces[i]], entry = cache.get(path);
+      if (!entry || wanted.has(path)) continue;
+      sky.maps[i] = null;
+      sky.weights[i] = 0;
+      release(path, entry);
     }
   }
   function reset() {
@@ -278,5 +342,5 @@ export function createProgressive(renderer, scene, camera, skybox, preview, asse
     return { pending, skyFaces, layers, failed: [...failed] };
   }
   function retry() { failed.clear(); retryAfter.clear(); }
-  return { register, update, stats, reset, retry, dispose() { closed = true; reset(); } };
+  return { register, update, stats, reset, retry, trimSky, dispose() { closed = true; reset(); } };
 }

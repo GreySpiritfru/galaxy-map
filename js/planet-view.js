@@ -1,5 +1,5 @@
-import { openRecord } from './open-record.js?v=319';
-import buildings from './planet-buildings.js?v=319';
+import { openRecord } from './open-record.js?v=321';
+import buildings from './planet-buildings.js?v=321';
 
 const types = {
   continental: 'Континентальный мир', arid: 'Засушливый мир', ocean: 'Океанический мир',
