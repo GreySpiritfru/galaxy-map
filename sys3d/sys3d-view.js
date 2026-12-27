@@ -1,8 +1,8 @@
 import * as THREE from '../js/vendor/three/three.module.min.js?v=3';
 import { OrbitControls } from '../js/vendor/three/OrbitControls.js?v=3';
-import { createMarkers, phenomMarker } from './markers.js?v=58';
-import { makeStructureFallback } from './structures.js?v=58';
-import { createProgressive } from './progressive.js?v=58';
+import { createMarkers, phenomMarker } from './markers.js?v=60';
+import { makeStructureFallback } from './structures.js?v=60';
+import { createProgressive } from './progressive.js?v=60';
 
 const SYSTEM_FOV = 30;
 const ORBIT_SEGMENTS = 128;
@@ -3281,7 +3281,7 @@ export function createSystem3DView(container, systemData, options = {}) {
   const labelItems = [];
   if (markers?.worldItems?.length) {
     for (const item of markers.worldItems) {
-      const r = 2.35 * (item.scale ?? 1);
+      const r = 1.25 * (item.baseScale ?? item.scale ?? 1);
       const state = { body: item.body, group: item.group, markerItem: item, baseRadius: r, radius: r, baseY: 0 };
       states.set(item.body.id, state);
       followers.push(state);
@@ -3912,6 +3912,11 @@ export function createSystem3DView(container, systemData, options = {}) {
   let followTarget = null;
   let inspected = null;
   let focusDistance = 0;
+  function stateCenter(state, out) {
+    out.copy(state.group.position);
+    if (state.markerItem?.pivot) out.y += state.markerItem.pivot.position.y;
+    return out;
+  }
 
   function nearbyOverview() {
     followTarget = null;
@@ -4046,7 +4051,7 @@ export function createSystem3DView(container, systemData, options = {}) {
       state.orbit = Math.hypot(state.body.x, state.body.y);
       state.group.position.y = state.baseY * scale;
       if (state.body.isShip) state.group.scale.setScalar((state.body.length || 4) * scale);
-      else if (state.markerItem) state.markerItem.scale = scale;
+      else if (state.markerItem) state.markerItem.scale = (state.markerItem.baseScale ?? 1) * scale;
       else if (markers?.phenom) markers.phenom.scale = scale;
     }
     applyOrbitTime();
@@ -4157,7 +4162,7 @@ export function createSystem3DView(container, systemData, options = {}) {
     if (len > 0) {
       const ux = (x - lightX) / len;
       const uz = (z - lightZ) / len;
-      const lift = b.marker ? 1.5 : 0;
+      const lift = b.marker ? (state.markerItem ? 2.35 * (state.markerItem.scale ?? 1) * 0.78 : 1.5) : 0;
       if (backlit) {
         flyTo([x + ux * dist, y + dist * 0.28, z + uz * dist], [x, y + lift, z], 560);
         return;
@@ -4196,6 +4201,7 @@ export function createSystem3DView(container, systemData, options = {}) {
   let lastTapX = 0;
   let lastTapY = 0;
   let suppressClickUntil = 0;
+  let suppressFloatingClickUntil = 0;
 
   function pickBodyAt(clientX, clientY) {
     const rect = canvas.getBoundingClientRect();
@@ -4214,7 +4220,7 @@ export function createSystem3DView(container, systemData, options = {}) {
     let bestDist = 24;
     const proj = new THREE.Vector3();
     for (const item of labelItems) {
-      proj.copy(item.group.position).project(camera);
+      stateCenter(item.state, proj).project(camera);
       if (proj.z > 1) continue;
       const sx = rect.left + (proj.x * 0.5 + 0.5) * rect.width;
       const sy = rect.top + (-proj.y * 0.5 + 0.5) * rect.height;
@@ -4295,7 +4301,10 @@ export function createSystem3DView(container, systemData, options = {}) {
       // A rotating site can move away from a stationary finger before release.
       const button = start.button;
       if (button.isConnected && !button.closest('[hidden],[inert]') &&
-          button.getAttribute('aria-label') === start.label) button.click();
+          button.getAttribute('aria-label') === start.label) {
+        suppressFloatingClickUntil = performance.now() + 450;
+        button.click();
+      }
       return;
     }
 
@@ -4332,11 +4341,7 @@ export function createSystem3DView(container, systemData, options = {}) {
 
     if (hit) {
       focusBody(hit);
-      if (hit.worldMarker && typeof options.onSelectMarker === 'function') {
-        options.onSelectMarker(hit.id);
-      } else {
-        onSelect(hit);
-      }
+      onSelect(hit);
     }
   };
 
@@ -4372,9 +4377,17 @@ export function createSystem3DView(container, systemData, options = {}) {
   function buttonContext(e) {
     if (floatingButton(e) && options.inspector.active()) e.preventDefault();
   }
+  function suppressFloatingClick(e) {
+    // Ignore the delayed browser click after onPointerUp already activated a floating button.
+    if (e.isTrusted && e.detail !== 0 && performance.now() < suppressFloatingClickUntil) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  }
   gestureRoot?.addEventListener('pointerdown',buttonDown);
   gestureRoot?.addEventListener('wheel',buttonWheel,{passive:false});
   gestureRoot?.addEventListener('contextmenu',buttonContext);
+  gestureRoot?.addEventListener('click',suppressFloatingClick,true);
   canvas.addEventListener('pointerdown', onPointerDown);
   canvas.addEventListener('pointerup', onPointerUp);
   canvas.addEventListener('pointermove', moveTouch, true);
@@ -4443,15 +4456,18 @@ export function createSystem3DView(container, systemData, options = {}) {
   // facing hemisphere, then keep those directions in the rotating mesh's space.
   function frameSelection(dx,dy,drift) {
     // Project the sphere's silhouette at the optical centre (CSS pixels).
-    const {body, radius, group} = inspected;
-    const d = camera.position.distanceTo(group.position);
+    const {body, radius, markerItem} = inspected;
+    const center = stateCenter(inspected, siteView);
+    const d = camera.position.distanceTo(center);
     const focal = .5 * viewH * camera.projectionMatrix.elements[5];
-    const disk = focal * radius / Math.sqrt(Math.max(.001, d*d - radius*radius));
-    const extent = body.hasRing ? 1.53 : body.structure ? 2.05 : 1;
+    const effR = markerItem ? Math.max(0.5, markerItem.pivot.scale.x * 0.55) : radius;
+    const disk = focal * effR / Math.sqrt(Math.max(.001, d*d - effR*effR));
+    const extent = body.hasRing ? 1.53 : body.structure ? 2.05 : body.isShip ? 1.18 : 1;
     // Keep tracking at every distance. Only the reticle folds with zoom.
     const zoom = Math.min(1, Math.max(0, (focusDistance/d - .29) / .56));
-    options.inspector.frame(disk * extent, viewW, viewH, dx, dy, drift, zoom);
-    if (body.isStar || options.inspector.depth() || zoom < .55) return;
+    const closeFade = (body.isShip || body.marker) ? 1 : Math.min(1, Math.max(0, (d / focusDistance - .40) / .22));
+    options.inspector.frame(disk * extent, viewW, viewH, dx, dy, drift, zoom, closeFade);
+    if (body.isStar || body.isShip || body.marker || options.inspector.depth() || zoom < .55 || closeFade < .55) return;
     const visible = [];
     for (const other of bodies) {
       if (other.body.moonOf !== body.id && other.body.id !== body.moonOf) continue;
@@ -4728,9 +4744,10 @@ export function createSystem3DView(container, systemData, options = {}) {
     }
     frameInspector(dt);
     controls.update();
+    if (markers && viewH) markers.update(camera, viewH);
     if (options.inspector?.active() && inspected) {
       camera.updateMatrixWorld();
-      const p = sitePoint.copy(inspected.group.position).project(camera);
+      const p = stateCenter(inspected, sitePoint).project(camera);
       const dx = p.x * viewW/2 + offsetX, dy = -p.y * viewH/2 + offsetY;
       const drift = Math.hypot(dx,dy) / Math.min(viewW,viewH);
       if (p.z <= 1 && p.z >= -1 && drift <= .15) {
@@ -4744,7 +4761,6 @@ export function createSystem3DView(container, systemData, options = {}) {
     updateSurfaceDetail();
     if (!pendingLoads && waitingShips.length) for (const start of waitingShips.splice(0)) start();
     progressive.update(now, viewH, followTarget, !pendingLoads, !!tween);
-    if (markers && viewH) markers.update(camera, viewH);
 
     if (useBloom && bloom) {
       bloom.render(scene, camera, starMatBundle, lensStar, bodies, {
@@ -4913,6 +4929,7 @@ export function createSystem3DView(container, systemData, options = {}) {
     gestureRoot?.removeEventListener('pointerdown',buttonDown);
     gestureRoot?.removeEventListener('wheel',buttonWheel);
     gestureRoot?.removeEventListener('contextmenu',buttonContext);
+    gestureRoot?.removeEventListener('click',suppressFloatingClick,true);
     canvas.removeEventListener('pointerdown', onPointerDown);
     canvas.removeEventListener('pointerup', onPointerUp);
     canvas.removeEventListener('pointermove', moveTouch, true);
@@ -4970,7 +4987,7 @@ export function createSystem3DView(container, systemData, options = {}) {
       if (!inspected || followTarget) return;
       controls._panOffset.set(0,0,0);
       followTarget = inspected;
-      const center = inspected.group.position;
+      const center = stateCenter(inspected, sitePoint);
       const dest = camera.position.clone().sub(controls.target).add(center);
       flyTo(dest.toArray(),center.toArray(),220);
     },

@@ -892,7 +892,8 @@ body:has(.modal-backdrop.open, .phenom-overlay.open, .flappy-overlay.open) .map-
   border-radius: 20px;
 }
 /* Шторка открыта — у панели прямые верхние углы: шторка стоит на ней во всю ширину (v=234). */
-.map-dock.menu-open .dock-bar { border-radius: 0 0 20px 20px; }
+.map-dock.menu-open .dock-bar,
+body.pv-docked:not(:has(#planshet.overlay-open, .phenom-overlay.open, .story-overlay.open, .char-overlay.open)) .map-dock .dock-bar { border-radius: 0 0 20px 20px; }
 /* Кнопка панели: иконка сверху, подпись снизу — как .tabbar-btn в окнах. */
 .dock-item {
   display: flex;
@@ -3823,7 +3824,8 @@ body:not(:has(.tour-overlay.open)) :where(.node-dock, .lore-toolbar.compact, .fi
 /* Бирюзовый — только выбранное: число у стопки и подписи — цветом текста. */
 .node-stack-n { color: var(--ui-text); }
 .tabbar-btn:not(.active), .link-chip { color: var(--ui-text); }
-.map-dock.menu-open .dock-bar { box-shadow: 0 8px 26px var(--panel-shadow), inset 1px 0 var(--panel-line), inset -1px 0 var(--panel-line), inset 0 -1px var(--panel-line), inset 0 1px var(--panel-line); }
+.map-dock.menu-open .dock-bar,
+body.pv-docked:not(:has(#planshet.overlay-open, .phenom-overlay.open, .story-overlay.open, .char-overlay.open)) .map-dock .dock-bar { box-shadow: 0 8px 26px var(--panel-shadow), inset 1px 0 var(--panel-line), inset -1px 0 var(--panel-line), inset 0 -1px var(--panel-line), inset 0 1px var(--panel-line); }
 .view-lens { border-radius: var(--r-btn); }
 .node-dock > .tabbar .tabbar-btn.active { color: var(--ui-act); background: var(--ui-sel-bg); box-shadow: inset 0 0 0 1px var(--ui-sel-line); border-radius: var(--r-btn); }
 /* Маркеры раскрытой плашки — одной карточкой. Без подписей разделов (v=256): между группой мест/статей и персонажами —

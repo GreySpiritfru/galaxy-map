@@ -1,12 +1,12 @@
 /* ============================================================
    П.3: полноэкранный просмотр системы (2D SVG «Схема» + 3D «Графика»)
    ============================================================ */
-import { createInspector } from './planet-view.js?v=316';
-import { createPanZoom } from './panzoom.js?v=316';
-import { openIframeModal, closeModal, isDockedWith, escapeHtml } from './modal.js?v=316';
-import { fetchT } from './net.js?v=316';
+import { createInspector } from './planet-view.js?v=318';
+import { createPanZoom } from './panzoom.js?v=318';
+import { openIframeModal, closeModal, isDockedWith, escapeHtml } from './modal.js?v=318';
+import { fetchT } from './net.js?v=318';
 
-export const SYS3D_VERSION = 58;
+export const SYS3D_VERSION = 60;
 const SYSTEM_MODE_KEY = 'galaxySystemViewMode';
 
 const systemOverlay = document.getElementById('systemOverlay');
@@ -57,7 +57,11 @@ function load3dShips() {
   if (!ships3dPromise) {
     ships3dPromise = fetchT(`sys3d/data/ships.json?v=${SYS3D_VERSION}`, { cache: 'no-cache' })
       .then(r => (r.status === 404 || r.status >= 400) ? { ships: [] } : r.json())
-      .then(d => (Array.isArray(d?.ships) ? d.ships : []))
+      .then(d => (Array.isArray(d?.ships) ? d.ships : []).map(s => ({
+        ...s,
+        x: typeof s.x === 'number' ? s.x : (s.pos?.[0] ?? 0),
+        y: typeof s.y === 'number' ? s.y : (s.pos?.[2] ?? 0),
+      })))
       .catch(() => []);
   }
   return ships3dPromise;
@@ -82,6 +86,16 @@ function load3dModule() {
   return system3dModulePromise;
 }
 
+function getMarkerApi(opened = current) {
+  if (!opened || !markers3dProvider) return null;
+  if (!opened.markerApi) {
+    const provided = markers3dProvider(opened.slug);
+    opened.markerApi = provided;
+    opened.worldMarkers = provided?.markers || [];
+  }
+  return opened.markerApi;
+}
+
 export const inspector = createInspector({
   host: systemOverlay, change: notifySystemChange, choose: selectSystemBody,
   overview: () => {
@@ -91,7 +105,34 @@ export const inspector = createInspector({
     resetSystemSelection(false);
     if (frame) pz.focusOn(frame.x+frame.w/2, frame.y+frame.h/2,
       Math.min(pz.getInitialViewBox().w, frame.w*2.4), 360);
-  }, camera: () => view3d,
+  },
+  camera: () => view3d,
+  openArticle: body => {
+    if (!current || !body) return;
+    const api = getMarkerApi(current);
+    if (body.isShip) api?.openShipArticle?.(body, current.slug);
+    else if (body.worldMarker) api?.openMarker?.(body.id);
+    else openRecord('planet:' + current.slug + ':' + body.id);
+  },
+  openSubmap: body => {
+    if (!current || !body) return;
+    getMarkerApi(current)?.openMarker?.(body.id, { submap: true });
+  },
+  openSiteArticle: (site, body) => {
+    if (!current || !site || !body) return;
+    getMarkerApi(current)?.openLocationArticle?.(site, body, current.slug);
+  },
+  selectId: id => {
+    if (!current || !id) return;
+    const api = getMarkerApi(current);
+    const marker = (current.worldMarkers || []).find(m => m.id === id);
+    if (marker) { selectSystemBody(marker); return; }
+    const ship = (current.ships || []).find(s => s.id === id);
+    if (ship) { selectSystemBody(ship); return; }
+    const body = (sys3dDataCache.get(current.slug)?.bodies || []).find(b => b.id === id);
+    if (body) { selectSystemBody(body); return; }
+    api?.openMarker?.(id);
+  },
 });
 function notifySystemChange() {
   inspector.sync(systemNodesOpen ? null : current, sys3dDataCache.get(current?.slug),
@@ -234,13 +275,48 @@ export async function systemBodies(opened) {
   return (await load3dSystemData(opened.slug))?.bodies || [];
 }
 
+export async function systemShips(opened) {
+  if (!opened || opened.slug !== 'солнце') return [];
+  const ships = await load3dShips();
+  if (current === opened) opened.ships = ships;
+  return ships;
+}
+
+export function systemMarkers(opened) {
+  if (!opened || !markers3dProvider) return [];
+  const provided = markers3dProvider(opened.slug);
+  const list = provided?.markers || [];
+  if (current === opened) {
+    opened.markerApi = provided;
+    opened.worldMarkers = list;
+  }
+  return list;
+}
+
+export function selectSystemMarker(id) {
+  if (!current || !id) return false;
+  const api = markers3dProvider?.(current.slug);
+  if (api) {
+    current.markerApi = api;
+    current.worldMarkers = api.markers || [];
+  }
+  const found = (current.worldMarkers || []).find(m => m.id === id);
+  if (found) {
+    selectSystemBody(found);
+    return true;
+  }
+  api?.openMarker?.(id);
+  return false;
+}
+
 function trackBody(body) {
   if (!current) return;
   current.selectedBody = body;
   const pz = current.pz;
   current.selectionRing?.remove();
-  if (pz && body) {
-    pz.focusOn(body.x, body.y, pz.getInitialViewBox().w * (body.isMoon ? 0.065 : 0.12), 0);
+  if (pz && body && typeof body.x === 'number' && typeof body.y === 'number') {
+    const share = body.isMoon ? 0.065 : (body.worldMarker || body.isShip) ? 0.35 : 0.12;
+    pz.focusOn(body.x, body.y, pz.getInitialViewBox().w * share, 0);
     const ring = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
     const r = Math.max(body.isMoon ? 2 : 5, pz.getViewBox().w * 0.045);
     for (const [key, val] of Object.entries({cx: body.x, cy: body.y, r, fill: 'none',
@@ -338,24 +414,26 @@ async function mount3DView(opened, focusId, token) {
 
       dispose3D();
       const provided = markers3dProvider ? markers3dProvider(opened.slug) : { markers: [] };
+      opened.ships = ships;
+      opened.worldMarkers = provided.markers || [];
+      opened.markerApi = provided;
       system3dContainer.hidden = false;
       view3d = createSystem3DView(system3dContainer, sysData, {
         assetBase: 'sys3d/', inspector,
         dprCap: 1.5,
         ships,
         showDemoPhenom: false,
-        worldMarkers: provided.markers || [],
+        worldMarkers: opened.worldMarkers,
         worldLinks: provided.links || [],
         labelsVisible: !systemLabelsHidden,
         isPicking: isSystemPicking,
         onPickPlane: p => trySystemPick(p),
-        onSelectMarker: id => {
-          resetSystemSelection(false);
-          provided.onSelectMarker?.(id);
-        },
         onSelect: hit => {
-          const body = sysData.bodies.find(b => b.id === hit.id);
-          if (body) trackBody(body);
+          const found = sysData.bodies.find(b => b.id === hit.id)
+            || ships.find(s => s.id === hit.id)
+            || opened.worldMarkers.find(m => m.id === hit.id)
+            || ((hit.isShip || hit.worldMarker) ? hit : null);
+          if (found) trackBody(found);
           else resetSystemSelection(false);
         },
         onOverview: () => resetSystemSelection(false),

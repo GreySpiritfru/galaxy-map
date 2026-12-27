@@ -1,29 +1,29 @@
-import objects from './planet-records.js?v=316';
-import { kind as bodyKind } from './planet-view.js?v=316';
+import objects from './planet-records.js?v=318';
+import { kind as bodyKind } from './planet-view.js?v=318';
 /* ============================================================
    Загрузка и инициализация карты галактики
    ============================================================ */
-import { createPanZoom, prefersReducedMotion } from './panzoom.js?v=316';
-import { closeModal } from './modal.js?v=316';
-import { openSystem, slugify, closeSystem, isSystemOpen, getOpenSystem, setSystemDecorator, setSystemTabs, setSystemPickHandler, trySystemPick, isSystemPicking, getSystemViewMode, setSystemViewMode, isSystemNodesOpen, setSystemNodesOpen, setSystem3DMarkersProvider, setSystemLabelsHidden, areSystemLabelsHidden } from './system-view.js?v=316';
-import { currentWorldId, openWorldWindow, setSubmapCharacters, closePhenom, isPhenomOpen, setSubmapPickHandler, openSubmapView, focusSubmap, focusSubmapChar, setSubmapRecordHandler } from './phenom.js?v=316';
-import { initEditor, isEditMode, showEditorList, canEdit, showNodeEditor, applyPendingEdits, showPendingToast } from './editor.js?v=316';
-import { openStory, setCharacterNavigator, closeStory, isStoryOpen } from './stories.js?v=316';
-import { openCharacter, closeCharacter } from './characters.js?v=316';
-import { buildNodes, layoutNodes, layoutGraphView, layoutSubtree, siblingLinks, WIDE_ASPECT } from './graph.js?v=316';
-import { markerEl } from './node-window.js?v=316';
-import { registerTourHooks, startTour, tourSeen } from './tour.js?v=316';
-import { hideSplash } from './splash.js?v=316';
-import { fetchT, showLoadError } from './net.js?v=316';
-import { noteRecord, setRestorer } from './navigation.js?v=316';
-import { buildRecords, resolveAddress } from './records.js?v=316';
-import { setRegistry, setRecordOpener, openRecord, getRegistry } from './open-record.js?v=316';
-import { decodeAddress } from './address.js?v=316';
-import { findInRecord } from './find-in-text.js?v=316';
-import { setPlanshetPlayer, showPlanshet, isPlanshetShown, planshetSurface, togglePlanshetMenu, openPlanshetSearch, setPlanshetData, warmPlanshet } from './planshet.js?v=316';
-import { REF_ARTICLES } from './articles.js?v=316';
-import { LOCAL_ARTICLES } from './reader.js?v=316';
-import { hasReaderSession, openPostsReader, isPostsReaderOpen, closePostsReader } from './posts-reader.js?v=316';
+import { createPanZoom, prefersReducedMotion } from './panzoom.js?v=318';
+import { closeModal } from './modal.js?v=318';
+import { openSystem, slugify, closeSystem, isSystemOpen, getOpenSystem, setSystemDecorator, setSystemTabs, setSystemPickHandler, trySystemPick, isSystemPicking, getSystemViewMode, setSystemViewMode, isSystemNodesOpen, setSystemNodesOpen, setSystem3DMarkersProvider, setSystemLabelsHidden, areSystemLabelsHidden, selectSystemMarker } from './system-view.js?v=318';
+import { currentWorldId, openWorldWindow, setSubmapCharacters, closePhenom, isPhenomOpen, setSubmapPickHandler, openSubmapView, focusSubmap, focusSubmapChar, setSubmapRecordHandler } from './phenom.js?v=318';
+import { initEditor, isEditMode, showEditorList, canEdit, showNodeEditor, applyPendingEdits, showPendingToast } from './editor.js?v=318';
+import { openStory, setCharacterNavigator, closeStory, isStoryOpen } from './stories.js?v=318';
+import { openCharacter, closeCharacter } from './characters.js?v=318';
+import { buildNodes, layoutNodes, layoutGraphView, layoutSubtree, siblingLinks, WIDE_ASPECT } from './graph.js?v=318';
+import { markerEl } from './node-window.js?v=318';
+import { registerTourHooks, startTour, tourSeen } from './tour.js?v=318';
+import { hideSplash } from './splash.js?v=318';
+import { fetchT, showLoadError } from './net.js?v=318';
+import { noteRecord, setRestorer } from './navigation.js?v=318';
+import { buildRecords, resolveAddress } from './records.js?v=318';
+import { setRegistry, setRecordOpener, openRecord, getRegistry } from './open-record.js?v=318';
+import { decodeAddress } from './address.js?v=318';
+import { findInRecord } from './find-in-text.js?v=318';
+import { setPlanshetPlayer, showPlanshet, isPlanshetShown, planshetSurface, togglePlanshetMenu, openPlanshetSearch, setPlanshetData, warmPlanshet } from './planshet.js?v=318';
+import { REF_ARTICLES } from './articles.js?v=318';
+import { LOCAL_ARTICLES } from './reader.js?v=318';
+import { hasReaderSession, openPostsReader, isPostsReaderOpen, closePostsReader } from './posts-reader.js?v=318';
 
 setPlanshetPlayer({hasPosts: hasReaderSession, onPosts: openPostsReader, hasEditor: isEditMode, onEditor: showEditorList});
 
@@ -187,7 +187,7 @@ function finishMapPick(p) {
 
   // Замер кадра на живом устройстве — только с ?fps=1 в адресе (js/fps.js).
   if (new URLSearchParams(location.search).has('fps')) {
-    import('./fps.js?v=316').then(m => m.startFpsMeter(svg)).catch(() => {});
+    import('./fps.js?v=318').then(m => m.startFpsMeter(svg)).catch(() => {});
   }
 
   /* Декоративный "космос" для маски — вместо плоской заливки одним цветом.
@@ -1824,7 +1824,7 @@ function finishMapPick(p) {
         const node = graph.get(id);
         if (!node) return;
         focusIn(getOpenSystem(), node, 0);
-        openNode(node);
+        selectSystemMarker(node.id);
       });
 
       if (sysSvg) drawSystemMarkers(sysSvg, sysPz, inside);
@@ -1832,6 +1832,13 @@ function finishMapPick(p) {
       if (focusId && graph.has(focusId)) focusIn({pz: sysPz}, graph.get(focusId), 600);
     });
 
+    const markerKindLabel = node => {
+      if (node.kind === 'character') return 'Персонаж';
+      if (node.data?.submap) return 'Локация с картой';
+      if (node.data?.story || node.data?.beacon) return 'Сюжет';
+      if (node.data?.location) return 'Локация';
+      return 'Маркер';
+    };
     setSystem3DMarkersProvider((slug) => {
       const sysNode = graph.get('system:' + slug);
       const inside = sysNode ? sysNode.children : [];
@@ -1843,9 +1850,11 @@ function finishMapPick(p) {
           const icon = tabIconOf(node, { id: node.id });
           const isChar = node.kind === 'character';
           const scale = depth === 0 ? 1.3 : depth === 1 ? 0.9 : 0.62;
+          const parentNode = node.parent && node.parent.kind !== 'system' ? node.parent : null;
           markers.push({
             id: node.id,
             name: shortName(node),
+            fullName: node.data?.title || node.data?.name || shortName(node),
             color: icon.ring || '#7fe0ff',
             image: icon.image || '',
             x,
@@ -1853,6 +1862,19 @@ function finishMapPick(p) {
             scale,
             minor: isChar,
             lazyImage: isChar,
+            worldMarker: true,
+            markerKind: isChar ? 'character' : 'world',
+            subtitle: markerKindLabel(node),
+            hasSubmap: !!node.data?.submap,
+            isLocation: !!node.data?.location,
+            isStory: !!(node.data?.story || node.data?.beacon),
+            parentId: parentNode ? parentNode.id : null,
+            parentName: parentNode ? shortName(parentNode) : '',
+            contents: (node.children || []).map(child => ({
+              id: child.id,
+              name: shortName(child),
+              kindLabel: markerKindLabel(child),
+            })),
           });
         });
         layout.threads.forEach(t => links.push(t));
@@ -1860,10 +1882,12 @@ function finishMapPick(p) {
       return {
         markers,
         links,
-        onSelectMarker: (id) => {
+        openMarker: (id, opts) => {
           const node = graph.get(id);
-          if (node) openNode(node);
+          if (node) openNode(node, opts);
         },
+        openShipArticle: (ship, sysSlug) => openShipBodyWindow(ship, sysSlug),
+        openLocationArticle: (site, body, sysSlug) => openLocationArticleWindow(site, body, sysSlug),
       };
     });
   }
@@ -1984,7 +2008,7 @@ function finishMapPick(p) {
       x, y, size, container: layer,
       onTap: () => {
         if (trySystemPick({x: cluster.x + x * cluster.k, y: cluster.y + y * cluster.k})) return;
-        openNode(node);
+        selectSystemMarker(node.id);
       },
       // Долгое нажатие — как на карте: к этой точке в нодах (20.09.2026).
       // Окно системы при этом закрывается, иначе граф оказался бы под ним.
@@ -2933,6 +2957,96 @@ function finishMapPick(p) {
     noteRecord(rec.id, upper ? 'story' : 'phenom');
     return true;
   }
+  const openedShipsById = new Map();
+  function openShipBodyWindow(ship, sysSlug, layer) {
+    if (!ship) return false;
+    const linked = (ship.recordId && graphById.get(ship.recordId)) || graphById.get(ship.id);
+    if (linked) { openNode(linked, {layer}); return true; }
+    const reg = getRegistry();
+    const system = reg?.byId.get('system:' + sysSlug);
+    const recId = 'ship:' + sysSlug + ':' + ship.id;
+    openedShipsById.set(recId, { ship, sysSlug });
+    const title = ship.name || ship.id;
+    const role = ship.role || 'Корабль';
+    const meta = r => ({...recordMeta(r), shape: 'circle', kindLabel: 'Система'});
+    const selfMeta = {
+      id: recId, kind: 'ship', label: title, name: title,
+      letter: title.replace(/^[^\p{L}]+/u, '').charAt(0).toUpperCase() || '?',
+      shape: 'hexagon', kindLabel: role,
+    };
+    const view = {
+      id: recId, code: '', title, shortTitle: '', recruit: '', images: [],
+      subtitle: role,
+      description: [
+        system ? 'Система «' + system.title + '».' : '',
+        ship.description || ship.note || '',
+      ].filter(Boolean).join(' '),
+      beacon: false, completed: false, article: null, modules: [], materials: [],
+      submap: null, parentMeta: system ? meta(system) : null, self: selfMeta,
+      canEdit: false, characters: [], children: [], roster: [], branch: [],
+    };
+    const upper = isPhenomOpen() && layer !== 'phenom';
+    const handlers = {
+      onChild: id => openRecord(id),
+      onParent: () => {
+        if (upper) closeStory();
+        else closePhenom();
+        if (system && getOpenSystem()?.slug !== sysSlug) openRecord(system.id);
+      },
+    };
+    if (upper) { openStoryNodeCurrent = null; openStory(view, handlers); }
+    else { openWorldNodeCurrent = null; openWorldWindow(view, handlers); }
+    noteRecord(recId, upper ? 'story' : 'phenom');
+    return true;
+  }
+  const openedSitesById = new Map();
+  function openLocationArticleWindow(site, body, sysSlug, layer) {
+    if (!site || !body) return false;
+    if (site.recordId && graphById.has(site.recordId)) {
+      openNode(graphById.get(site.recordId), {layer});
+      return true;
+    }
+    const reg = getRegistry();
+    const system = reg?.byId.get('system:' + sysSlug);
+    const planetRec = reg?.byId.get('planet:' + sysSlug + ':' + body.id);
+    const recId = 'site:' + sysSlug + ':' + body.id + ':' + site.key;
+    openedSitesById.set(recId, { site, body, sysSlug });
+    const title = site.title || site.key;
+    const parentMeta = planetRec
+      ? { ...recordMeta(planetRec), shape: 'circle', kindLabel: bodyKind(body) }
+      : system ? { ...recordMeta(system), shape: 'circle', kindLabel: 'Система' } : null;
+    const selfMeta = {
+      id: recId, kind: 'site', label: title, name: title,
+      letter: title.replace(/^[^\p{L}]+/u, '').charAt(0).toUpperCase() || '?',
+      shape: site.kind === 'story' ? 'circle' : 'hexagon',
+      kindLabel: site.kind === 'story' ? 'Сюжет' : 'Локация',
+    };
+    const view = {
+      id: recId, code: '', title, shortTitle: '', recruit: '', images: [],
+      subtitle: (site.kind === 'story' ? 'Сюжет · ' : 'Локация · ') + body.name,
+      description: [
+        system ? 'Система «' + system.title + '», планета «' + body.name + '».' : 'Планета «' + body.name + '».',
+        site.description || '',
+      ].filter(Boolean).join(' '),
+      beacon: site.kind === 'story', completed: false, article: null, modules: [], materials: [],
+      submap: null, parentMeta, self: selfMeta,
+      canEdit: false, characters: [], children: [], roster: [], branch: [],
+    };
+    const upper = isPhenomOpen() && layer !== 'phenom';
+    const handlers = {
+      onChild: id => openRecord(id),
+      onParent: () => {
+        if (upper) closeStory();
+        else closePhenom();
+        if (planetRec) openRecord(planetRec.id);
+        else if (system && getOpenSystem()?.slug !== sysSlug) openRecord(system.id);
+      },
+    };
+    if (upper) { openStoryNodeCurrent = null; openStory(view, handlers); }
+    else { openWorldNodeCurrent = null; openWorldWindow(view, handlers); }
+    noteRecord(recId, upper ? 'story' : 'phenom');
+    return true;
+  }
   setRecordOpener('planet', rec => openPlanetWindow(rec));
   function shipRecordView(rec) {
     const reg = getRegistry();
@@ -3017,6 +3131,14 @@ function finishMapPick(p) {
     const rec = getRegistry() && getRegistry().byId.get(entry.id);
     if (rec && (rec.kind === 'zone' || rec.kind === 'building')) { openShipWindow(rec); return true; }
     if (rec?.kind === 'planet') return openPlanetWindow(rec, entry.layer);
+    if (typeof entry.id === 'string' && openedShipsById.has(entry.id)) {
+      const saved = openedShipsById.get(entry.id);
+      return openShipBodyWindow(saved.ship, saved.sysSlug, entry.layer);
+    }
+    if (typeof entry.id === 'string' && openedSitesById.has(entry.id)) {
+      const saved = openedSitesById.get(entry.id);
+      return openLocationArticleWindow(saved.site, saved.body, saved.sysSlug, entry.layer);
+    }
     if (rec && rec.kind === 'article') { openArticleWindow(rec, entry.opts.anchor, entry.layer); return true; }
     const sys = typeof entry.id === 'string' && entry.id.startsWith('system:')
       && systemChoices.find(s => s.id === entry.id);

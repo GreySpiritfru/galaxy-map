@@ -1,4 +1,4 @@
-import { SYS3D_VERSION, resetSystemSelection, getOpenSystem, isSystemNodesOpen, systemBodies, selectSystemBody } from './system-view.js?v=316';
+import { SYS3D_VERSION, resetSystemSelection, getOpenSystem, isSystemNodesOpen, systemBodies, systemShips, systemMarkers, selectSystemBody } from './system-view.js?v=318';
 
 function button(label, action, cls) {
   const b = document.createElement('button');
@@ -24,40 +24,53 @@ export function systemMenu(close, settings) {
   list.className = 'sys-list';
   list.textContent = 'Загрузка…';
   panel.append(head, list);
-  systemBodies(sys).catch(() => []).then(bodies => {
+  Promise.all([
+    systemBodies(sys).catch(() => []),
+    systemShips(sys).catch(() => []),
+  ]).then(([bodies, ships]) => {
     if (!panel.isConnected || sys !== getOpenSystem()) return;
     list.replaceChildren();
+    const markers = systemMarkers(sys);
     const points = sys.points?.items || [];
+    const markerById = new Map(markers.map(m => [m.id, m]));
     const children = new Map(bodies.map(b => [b.id, []]));
     const roots = [], loose = [];
     for (const b of bodies) {
       const parent = b.moonOf == null ? null : children.get(b.moonOf);
       (parent || roots).push({body: b});
     }
+    for (const ship of ships) {
+      loose.push({body: ship});
+    }
     for (const point of points) {
+      const marker = markerById.get(point.id) || null;
       // Only an exact saved anchor implies a relationship. Free markers stay independent.
       const host = bodies.find(b => b.x === point.x && b.y === point.y);
-      (host ? children.get(host.id) : loose).push({point});
+      (host ? children.get(host.id) : loose).push({point, marker});
     }
-    function appendRow(parent, {body, point}) {
-      const name = body?.name || point?.label || point?.name || 'Маркер';
+    function appendRow(parent, {body, point, marker}) {
+      const name = body?.name || point?.label || point?.name || marker?.name || 'Маркер';
       const row = document.createElement('div');
       row.className = 'sys-row';
       const pick = button(name, () => {
         if (sys !== getOpenSystem()) return;
         close();
         if (body) selectSystemBody(body);
+        else if (marker) selectSystemBody(marker);
         else {
           resetSystemSelection();
           sys.points.onSelect(point.id);
         }
       }, 'sys-pick');
-      if (body && sys.selectedBody?.id === body.id) pick.setAttribute('aria-current', 'true');
+      const currentId = sys.selectedBody?.id;
+      if (currentId != null && (body?.id === currentId || marker?.id === currentId || point?.id === currentId)) {
+        pick.setAttribute('aria-current', 'true');
+      }
       const pic = document.createElement('span');
       pic.className = 'sys-thumb';
       if (body?.texture) pic.style.backgroundImage = 'url("sys3d/preview/' + body.texture + '?v=' + SYS3D_VERSION + '")';
       else if (body?.isStar) pic.classList.add('sys-star');
-      else pic.textContent = point?.letter || '•';
+      else pic.textContent = point?.letter || (body?.isShip ? '▲' : '•');
       pic.setAttribute('aria-hidden', 'true');
       pick.prepend(pic);
       row.append(pick);
@@ -85,7 +98,7 @@ export function systemMenu(close, settings) {
       const group = document.createElement('details');
       group.open = true;
       const title = document.createElement('summary');
-      title.textContent = 'Маркеры · ' + loose.length;
+      title.textContent = (ships.length ? 'Корабли и маркеры · ' : 'Маркеры · ') + loose.length;
       group.append(title);
       for (const item of loose) appendRow(group, item);
       list.append(group);

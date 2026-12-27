@@ -70,10 +70,11 @@ export function createMarkers(scene, textures, pickables, { lab, loadArt, loadUr
   function addPointItem(pt, index, useLabImage) {
     const color = pt.color || '#7fe0ff';
     const body = pt.id
-      ? { id: pt.id, name: pt.name || 'Точка', x: pt.x, y: pt.y, marker: true, worldMarker: true, color, minor: !!pt.minor }
+      ? { ...pt, id: pt.id, name: pt.name || 'Точка', x: pt.x, y: pt.y, marker: true, worldMarker: true, color, minor: !!pt.minor }
       : null;
     const item = makeItem('points', pt.name || 'Точка', pt.note || 'Метка карты', pt.x, color, body);
-    item.scale = pt.scale ?? 1;
+    item.baseScale = pt.scale ?? 1;
+    item.scale = item.baseScale;
     item.lazyImage = !!pt.lazyImage;
     item._imgStarted = false;
     const { pivot } = item;

@@ -1,5 +1,5 @@
-import { openRecord } from './open-record.js?v=316';
-import buildings from './planet-buildings.js?v=316';
+import { openRecord } from './open-record.js?v=318';
+import buildings from './planet-buildings.js?v=318';
 
 const types = {
   continental: 'Континентальный мир', arid: 'Засушливый мир', ocean: 'Океанический мир',
@@ -11,8 +11,17 @@ const types = {
   habitat: 'Орбитальное поселение', black_hole: 'Чёрная дыра',
 };
 export function kind(b) {
-  const key = b.planetClass.replace(/^pc_/, '');
-  return types[key] || (b.isStar ? 'Звезда класса ' + key[0].toUpperCase() : 'Небесное тело');
+  if (b.isShip) return b.role || 'Корабль';
+  if (b.worldMarker) {
+    if (b.subtitle) return b.subtitle;
+    if (b.markerKind === 'character') return 'Персонаж';
+    if (b.isStory) return 'Сюжет';
+    if (b.hasSubmap) return 'Локация с картой';
+    if (b.isLocation) return 'Локация';
+    return 'Маркер';
+  }
+  const key = (b.planetClass || '').replace(/^pc_/, '');
+  return types[key] || (b.isStar ? 'Звезда класса ' + (key[0] || '').toUpperCase() : 'Небесное тело');
 }
 function isPlanet(b) {
   return !b.isStar && !b.isMoon && !b.isDwarfPlanet && !b.structure &&
@@ -50,7 +59,6 @@ const info = {
 const icons = {
   book: 'M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15',
   pin: 'M12 22S4 14 4 9a8 8 0 1 1 16 0c0 5-8 13-8 13ZM15 9a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
-  city: 'M3 21V10h7V3h10v18H3Zm7-11v11m4-14h2m-2 4h2m-2 4h2M6 14h1m-1 3h1',
   moon: 'M20 15A9 9 0 0 1 9 4a9 9 0 1 0 11 11Z',
   close: 'M6 6l12 12M6 18 18 6', back: 'M10 5 3 12l7 7M3 12h18',
 };
@@ -79,21 +87,43 @@ function action(text, icon, fn, cls = '') {
 }
 
 // Navigation owns the outer selection. The inspector owns only its inner pages.
-export function createInspector({host, change, choose, overview, camera}) {
+export function createInspector({host, change, choose, overview, camera, openArticle, openSubmap, openSiteArticle, selectId}) {
   const root = el('section', 'planet-view');
   root.setAttribute('aria-label', 'Выбранный объект');
   host.append(root);
-  let sys, body, graphics, bodies, sites, relatives, page = '', index = -1;
-  let pins = [];
+  let sys, body, graphics, bodies, sites, siteItems = [], relatives, page = '', index = -1, filter = 'all';
+  let pins = [], pinsAllowed = true;
   let lift = 0, shift = 0;
   const measure = new ResizeObserver(entries => {
     const sheet = entries[0]?.target;
     if (!sheet?.isConnected || !graphics) return;
     const rect = sheet.getBoundingClientRect();
-    const wide = matchMedia('(min-aspect-ratio: 6/5)').matches;
-    shift = wide ? Math.round((innerWidth - rect.left) / 2) : 0;
-    lift = wide ? 0 : Math.round((innerHeight - rect.top) / 2);
+    shift = 0;
+    lift = Math.round((innerHeight - rect.top) / 2);
   });
+  function createPin(site, i) {
+    const pin = action(site.title, null, () => {
+      if (graphics) camera()?.faceSite(i);
+      show('surface', i);
+    }, 'pv-pin');
+    pin.dataset.kind = site.kind || 'place';
+    pin.hidden = true;
+    if (page === 'surface' && i === index) pin.setAttribute('aria-current', 'true');
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('class', 'pv-pin-mark');
+    svg.setAttribute('aria-hidden', 'true');
+    const poly = document.createElementNS(ns, 'polygon');
+    poly.setAttribute('points', site.kind === 'story' ? '12,2 22,12 12,22 2,12' : '12,2 21,7 21,17 12,22 3,17 3,7');
+    const dot = document.createElementNS(ns, 'circle');
+    dot.setAttribute('cx', '12');
+    dot.setAttribute('cy', '12');
+    dot.setAttribute('r', '2.4');
+    svg.append(poly, dot);
+    pin.replaceChildren(svg);
+    return pin;
+  }
   function show(next = '', at = -1) {
     if (!page) {
       root.dataset.opener = next;
@@ -121,33 +151,39 @@ export function createInspector({host, change, choose, overview, camera}) {
     h.append(el('h2', '', body.name), el('p', '', kind(body)));
     return h;
   }
-  function list(parent, values, callback, pictures = false) {
+  function list(parent, values, callback, {numbered = true, pictures = false, metas = null, items = null} = {}) {
     const rows = el('div','pv-rows');
     values.forEach((value, i) => {
-      const row = action(value, null, () => callback(i), 'pv-row');
-      const art = pictures && illustration(sites[i]);
-      row.prepend(art || el('b','', i + 1));
+      const item = items?.[i];
+      const row = action(value, null, () => callback(i), item ? 'pv-row pv-site-row' : 'pv-row');
+      if (item) row.style.setProperty('--pv-stripe', item.kind === 'story' ? '#ffd27d' : '#afeeee');
+      const art = pictures && illustration(item ? item.key : sites[i]);
+      if (numbered && art) row.prepend(el('b', '', i + 1), art);
+      else row.prepend(art || el('b', '', i + 1));
+      if (metas?.[i]) row.append(el('span', 'pv-meta', metas[i]));
       row.append(el('span', 'pv-more', '›'));
       rows.append(row);
     });
     parent.append(rows);
   }
   let orbitUI;
-  function frame(radius, w, h, dx=0, dy=0, drift=0, zoom=1) {
+  function frame(radius, w, h, dx=0, dy=0, drift=0, zoom=1, closeFade=1) {
     if (page && zoom === 0) show();
+    pinsAllowed = zoom > .35;
     if (!orbitUI) return;
     const {orbit, tools, lines, arcs, leader, heading, actions, dots, companion, link} = orbitUI;
     const wide = w >= h * 1.2;
     const open = zoom*zoom*(3-2*zoom);
     const reveal = Math.max(0, Math.min(1,(open-.36)/.54));
+    const hudReveal = reveal * closeFade;
     const r = Math.round(Math.min(radius+7+open*3, Math.min(w,h)*.49));
     dx = Math.round(dx);
     dy = Math.round(dy);
-    const key = [r,w,h,dx,dy,Math.round(open*500)].join('/');
+    const key = [r,w,h,dx,dy,Math.round(open*500),Math.round(closeFade*100)].join('/');
     if (orbitUI.key === key) return;
     orbitUI.key = key;
     orbit.style.translate = dx+'px '+dy+'px';
-    orbit.style.opacity = Math.min(1, (.15-drift)/.05);
+    orbit.style.opacity = Math.min(1, (.15-drift)/.05) * closeFade;
     orbit.style.setProperty('--pv-d', 2*r+'px');
     orbit.style.visibility = 'visible';
     const bottom = parseFloat(getComputedStyle(root).getPropertyValue('--dock-top')) || 80;
@@ -160,7 +196,7 @@ export function createInspector({host, change, choose, overview, camera}) {
     const angle = Math.atan2(ty, tx - (wide ? 0 : 54*open));
     const sx = Math.cos(angle)*r, sy = Math.sin(angle)*r;
     heading.style.cssText = 'left:calc(50% + '+tx+'px);top:calc(50% + '+ty+'px);width:'+titleWidth+'px;font-size:'+(14+open*(wide ? 10 : 7))+'px';
-    heading.lastChild.style.opacity = reveal;
+    heading.lastChild.style.opacity = hudReveal;
     leader.setAttribute('d','M'+sx+' '+sy+' L'+tx+' '+ty+' h'+titleWidth);
     arcs.forEach((arc,i) => {
       const rad = i<2 ? r : r*.93;
@@ -169,14 +205,14 @@ export function createInspector({host, change, choose, overview, camera}) {
       arc.setAttribute('d','M'+rad*Math.cos(start)+' '+rad*Math.sin(start)+' A'+rad+' '+rad+' 0 0 1 '+rad*Math.cos(end)+' '+rad*Math.sin(end));
       arc.style.opacity = i<2 ? 1 : .48*open;
     });
-    actions.style.opacity = reveal;
-    actions.inert = reveal < .65;
-    orbitUI.expanded = open > .25;
+    actions.style.opacity = hudReveal;
+    actions.inert = hudReveal < .65;
+    orbitUI.expanded = open > .25 && closeFade > .35;
     orbit.classList.toggle('pv-tracking', !orbitUI.expanded);
     orbitUI.blocked = [[cx+tx+titleWidth/2,cy+ty,titleWidth/2,26],[cx,cy,r,r]];
     orbitUI.bottom = h-bottom;
     orbitUI.r = r;
-    if (reveal < .65) {
+    if (hudReveal < .65) {
       companion.hidden = true;
       link.removeAttribute('d');
     }
@@ -189,7 +225,7 @@ export function createInspector({host, change, choose, overview, camera}) {
     const rows = split ? Math.ceil(tools.length/2) : tools.length;
     const step = Math.max(50, Math.min(Math.max(54,r*.52),(endY-startY)/Math.max(1,rows-1)));
     tools.forEach((btn, i) => {
-      const t = 2*i/(tools.length-1)-1;
+      const t = tools.length > 1 ? 2*i/(tools.length-1)-1 : 0;
       const portraitAngle = Math.PI/2 - t*.72;
       btn.style.width = width+'px';
       const side = split && i < Math.floor(tools.length/2) ? -1 : 1;
@@ -198,7 +234,7 @@ export function createInspector({host, change, choose, overview, camera}) {
       const span = step*(rows-1);
       const y = below ? Math.min(endY,Math.sin(portraitAngle)*r+62+(body.hasRing ? 28 : 0)) :
         Math.min(endY-span,Math.max(startY,-span/2))+row*step;
-      if (reveal > 0) orbitUI.blocked.push([cx+x,cy+y,width/2,26]);
+      if (hudReveal > 0) orbitUI.blocked.push([cx+x,cy+y,width/2,26]);
       btn.style.left = x+'px';
       btn.style.top = y+'px';
       const bx = below ? x : x-side*37, by = below ? y-29 : y;
@@ -206,7 +242,7 @@ export function createInspector({host, change, choose, overview, camera}) {
       const ax = Math.cos(a)*r, ay = Math.sin(a)*r;
       lines[i].setAttribute('d', 'M'+ax+' '+ay+' L'+(below ? bx : bx-side*14)+' '+(below ? by-10 : by)+' L'+bx+' '+by);
       lines[i].style.strokeDashoffset = 1-reveal;
-      lines[i].style.opacity = dots[i].style.opacity = reveal;
+      lines[i].style.opacity = dots[i].style.opacity = hudReveal;
       dots[i].setAttribute('cx',ax);
       dots[i].setAttribute('cy',ay);
     });
@@ -218,10 +254,20 @@ export function createInspector({host, change, choose, overview, camera}) {
     pins = [];
     root.replaceChildren();
     root.hidden = !body;
+    document.body.classList.toggle('pv-docked', !!(body && (!graphics || page)));
     if (!body) return;
     root.classList.toggle('pv-flat', !graphics);
     root.classList.toggle('pv-open', !!page);
-    const hasSurface = graphics && !body.structure && body.planetClass !== 'pc_habitat';
+    const isWorldOrShip = !!(body.isShip || body.worldMarker);
+    const isChar = !!(body.worldMarker && body.markerKind === 'character');
+    const hasSurface = graphics && !isWorldOrShip && !body.structure && body.planetClass !== 'pc_habitat';
+    if (hasSurface && siteItems.length && (!page || page === 'surface')) {
+      pins = siteItems.map((site, i) => {
+        const pin = createPin(site, i);
+        root.append(pin);
+        return pin;
+      });
+    }
     const orbit = el('div', 'pv-orbit');
     const actions = el('div','pv-actions');
     const tool = (label, icon, key) => {
@@ -229,16 +275,36 @@ export function createInspector({host, change, choose, overview, camera}) {
       btn.dataset.page = key;
       return btn;
     };
+    const articleFn = () => {
+      if (openArticle && isWorldOrShip) openArticle(body);
+      else openRecord('planet:' + sys.slug + ':' + body.id);
+    };
     if (!page) {
       orbit.append(title());
-      const tools = [action('Статья','book', () => openRecord('planet:' + sys.slug + ':' + body.id))];
-      if (sites.length) {
-        if (hasSurface) tools.push(tool('Локации','pin','surface'));
-        tools.push(tool('Здания','city','buildings'));
-      } else if (relatives.length) {
-        tools.push(tool(body.isStar ? 'Планеты' : 'Спутники','moon','moons'));
+      const tools = [];
+      if (isChar) {
+        tools.push(action('Анкета', 'book', articleFn));
+        if (body.parentId && selectId) {
+          const parentBtn = action('Локация', 'pin', () => selectId(body.parentId));
+          if (body.parentName) parentBtn.setAttribute('aria-label', 'Локация · ' + body.parentName);
+          tools.push(parentBtn);
+        }
+      } else if (isWorldOrShip) {
+        tools.push(action('Статья', 'book', articleFn));
+        if (body.hasSubmap && openSubmap) {
+          tools.push(action('Локация', 'pin', () => openSubmap(body)));
+        } else {
+          tools.push(tool('Локация', 'pin', 'location'));
+        }
+      } else {
+        tools.push(action('Статья', 'book', articleFn));
+        if (sites.length) {
+          tools.push(tool('Локации', 'pin', 'surface'));
+        } else if (relatives.length) {
+          tools.push(tool(body.isStar ? 'Планеты' : 'Спутники', 'moon', 'moons'));
+        }
       }
-      tools.push(action('Обзор','back',overview));
+      tools.push(action('Обзор', 'back', overview));
       if (graphics) {
         const ns = 'http://www.w3.org/2000/svg';
         const svg = document.createElementNS(ns,'svg');
@@ -278,38 +344,67 @@ export function createInspector({host, change, choose, overview, camera}) {
     }
     const panel = el('div','pv-sheet');
     const surface = page === 'surface';
-    if (surface) {
-      pins = sites.map((key,i) => {
-        const pin = action(String(i+1), null, () => show(page,i), 'pv-pin');
-        pin.setAttribute('aria-label', buildings.titles[key]);
-        pin.hidden = true;
-        if (i === index) pin.setAttribute('aria-current','true');
-        root.append(pin);
-        return pin;
-      });
-    }
-    if (index >= 0) {
-      const key = sites[index];
-      const art = illustration(key);
+    const isLocationPage = page === 'location';
+    if (isLocationPage) {
+      const contents = Array.isArray(body.contents) ? body.contents : [];
+      panel.append(heading('Локация · ' + body.name, back));
+      if (contents.length) {
+        list(
+          panel,
+          contents.map(item => item.name || item.title || item.id),
+          i => {
+            const target = contents[i];
+            if (!target) return;
+            if (selectId) selectId(target.id);
+            else if (openArticle) openArticle(target);
+          },
+          { numbered: true, metas: contents.map(item => item.kindLabel || '') },
+        );
+      } else {
+        if (body.note) panel.append(el('p', 'pv-description', body.note));
+        panel.append(el('p', 'pv-caption', 'Карта и содержимое этой локации ещё не добавлены'));
+      }
+    } else if (index >= 0) {
+      const site = siteItems[index];
+      const art = illustration(site.key);
       if (art) panel.append(art);
-      panel.append(heading(buildings.titles[key], () => show()), el('p','pv-description',info[key.slice(9)]));
+      panel.append(heading(site.title, () => show()), el('p','pv-description', site.description));
       const links = el('div','pv-links');
-      links.append(action(surface ? 'Все локации' : 'Все здания', 'back', back, 'pv-link'));
-      if (!surface && hasSurface) links.append(action('На планете', 'pin', () => {
-        show('surface', index);
-        camera()?.faceSite(index);
-      }, 'pv-link'));
+      if (openSiteArticle) links.append(action('Статья', 'book', () => openSiteArticle(site, body), 'pv-link pv-link-primary'));
+      links.append(action('Все локации', 'back', back, 'pv-link'));
       panel.append(links);
     } else {
       const moons = page === 'moons';
-      const label = moons ? (body.isStar ? 'Планеты' : 'Спутники') : surface ? 'Локации' : 'Здания';
+      const label = moons ? (body.isStar ? 'Планеты' : 'Спутники') : 'Локации';
       panel.append(heading(label + ' · ' + body.name, back));
-      if (surface) panel.append(el('p','pv-caption','Положение объектов условное'));
+      if (surface) {
+        const stories = siteItems.filter(s => s.kind === 'story').length;
+        const places = siteItems.length - stories;
+        if (stories > 0 && places > 0) {
+          const tabs = el('div', 'pv-tabs');
+          [['all', 'Все · ' + siteItems.length], ['story', 'Сюжеты · ' + stories], ['place', 'Места · ' + places]].forEach(([k, text]) => {
+            const tab = action(text, null, () => { filter = k; render(); }, 'pv-tab');
+            tab.setAttribute('aria-pressed', String(filter === k));
+            tabs.append(tab);
+          });
+          panel.append(tabs);
+        }
+        if (hasSurface) panel.append(el('p','pv-caption','Положение объектов условное'));
+      }
       if (moons) list(panel, relatives.map(b => b.name), i => choose(relatives[i]));
-      else list(panel, sites.map(key => buildings.titles[key]), i => {
-        if (surface) camera()?.faceSite(i);
-        show(page,i);
-      }, !surface);
+      else {
+        const visible = filter === 'all' ? siteItems : siteItems.filter(s => s.kind === filter);
+        list(
+          panel,
+          visible.map(s => s.title),
+          i => {
+            const targetIndex = siteItems.indexOf(visible[i]);
+            if (hasSurface) camera()?.faceSite(targetIndex);
+            show(page, targetIndex);
+          },
+          { numbered: false, pictures: true, items: visible, metas: visible.map(s => s.kind === 'story' ? 'Сюжет' : '') },
+        );
+      }
     }
     if (graphics) panel.querySelector('.pv-icon').before(action('Обзор','back',overview,'pv-exit'));
     root.append(panel);
@@ -326,9 +421,21 @@ export function createInspector({host, change, choose, overview, camera}) {
       bodies = data?.bodies || [];
       page = '';
       index = -1;
+      filter = 'all';
+      pinsAllowed = true;
       if (body) {
-        sites = body.colonized ? buildings.groups[body.id] || [] : [];
-        relatives = body.isStar ? bodies.filter(isPlanet) : bodies.filter(b => b.isMoon && b.moonOf === body.id);
+        const isWorldOrShip = !!(body.isShip || body.worldMarker);
+        sites = (!isWorldOrShip && body.colonized) ? buildings.groups[body.id] || [] : [];
+        siteItems = sites.map(key => ({
+          key,
+          title: buildings.titles[key] || key,
+          kind: 'place',
+          description: info[key.slice(9)] || '',
+        }));
+        relatives = isWorldOrShip ? [] : (body.isStar ? bodies.filter(isPlanet) : bodies.filter(b => b.isMoon && b.moonOf === body.id));
+      } else {
+        sites = [];
+        siteItems = [];
       }
       render();
     },
@@ -370,8 +477,9 @@ export function createInspector({host, change, choose, overview, camera}) {
     pin(i,x,y,visible) {
       const p = pins[i];
       if (!p) return;
-      p.hidden = !visible;
-      if (visible) p.style.transform = 'translate3d(' + Math.round(x-24) + 'px,' + Math.round(y-24) + 'px,0)';
+      const showPin = visible && pinsAllowed;
+      p.hidden = !showPin;
+      if (showPin) p.style.transform = 'translate3d(' + Math.round(x-24) + 'px,' + Math.round(y-24) + 'px,0)';
     },
   };
 }
