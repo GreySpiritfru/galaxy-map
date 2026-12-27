@@ -790,3 +790,67 @@ export function layoutGraphView(byId, cx, cy, aspect) {
 export function siblingLinks(node) {
   return node.links.filter(other => other.parent === node.parent);
 }
+
+/* Локальная раскладка одного поддерева вокруг (cx, cy) с масштабом scale —
+   используется 3D-системой для маркеров внутри неё (например, Феном в Сейфпорте
+   вместе с его сюжетами, кораблями и персонажами). Переиспользует те же
+   placeChildren / buildThreads / relax, не трогая исходные узлы графа. */
+export function layoutSubtree(root, cx, cy, scale = 0.85) {
+  if (!root || root.onMap === false) return {nodes: [], threads: []};
+  const originals = subtreeNodes(root);
+  const byOrig = new Map();
+  const clones = originals.map(orig => {
+    const c = {
+      id: orig.id,
+      kind: orig.kind,
+      data: orig.data,
+      parent: null,
+      children: [],
+      links: [],
+      depth: Math.max(0, orig.depth - root.depth),
+      size: orig.size,
+      aspect: orig.aspect,
+      onMap: orig.onMap,
+      x: 0,
+      y: 0,
+      rest: 0,
+      pinned: orig === root,
+      _orig: orig,
+    };
+    byOrig.set(orig, c);
+    return c;
+  });
+  originals.forEach(orig => {
+    const c = byOrig.get(orig);
+    if (orig !== root && orig.parent && byOrig.has(orig.parent)) {
+      const p = byOrig.get(orig.parent);
+      c.parent = p;
+      p.children.push(c);
+    }
+    orig.links.forEach(other => {
+      if (byOrig.has(other)) {
+        const oc = byOrig.get(other);
+        if (!c.links.includes(oc)) c.links.push(oc);
+      }
+    });
+  });
+  const cloneRoot = byOrig.get(root);
+  placeChildren([cloneRoot], true);
+  const threads = buildThreads(clones);
+  relax(clones, threads, () => LINK_PULL);
+  return {
+    nodes: clones.map(c => ({
+      node: c._orig,
+      depth: c.depth,
+      x: cx + c.x * scale,
+      y: cy + c.y * scale,
+    })),
+    threads: threads.map(t => ({
+      kind: t.kind,
+      ax: cx + t.a.x * scale,
+      ay: cy + t.a.y * scale,
+      bx: cx + t.b.x * scale,
+      by: cy + t.b.y * scale,
+    })),
+  };
+}

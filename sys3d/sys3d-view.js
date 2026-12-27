@@ -3253,12 +3253,16 @@ export function createSystem3DView(container, systemData, options = {}) {
   let pendingStructures = 0;
   const markerLab = !!options.markers;
   const worldMarkers = Array.isArray(options.worldMarkers) ? options.worldMarkers : [];
+  const worldLinks = Array.isArray(options.worldLinks) ? options.worldLinks : [];
   const showDemoPhenom = options.showDemoPhenom !== false && isSol;
   const needMarkers = markerLab || showDemoPhenom || worldMarkers.length > 0;
   const markers = needMarkers
     ? createMarkers(scene, textures, pickables, {
       lab: markerLab,
       points: worldMarkers,
+      links: worldLinks,
+      geometries,
+      materials,
       showDemoPhenom,
       loadArt: (path, ready) => enqueue(path, ready, 1),
       loadUrl: (url, ready) => enqueue(url, ready, 1),
@@ -3277,14 +3281,17 @@ export function createSystem3DView(container, systemData, options = {}) {
   const labelItems = [];
   if (markers?.worldItems?.length) {
     for (const item of markers.worldItems) {
-      const state = { body: item.body, group: item.group, markerItem: item, baseRadius: 2.35, radius: 2.35, baseY: 0 };
+      const r = 2.35 * (item.scale ?? 1);
+      const state = { body: item.body, group: item.group, markerItem: item, baseRadius: r, radius: r, baseY: 0 };
       states.set(item.body.id, state);
       followers.push(state);
-      const el = document.createElement('div');
-      el.className = 'sys3d-label is-marker';
-      el.textContent = item.body.name;
-      labelsLayer.appendChild(el);
-      labelItems.push({ body: item.body, group: item.group, state, el, lastVis: null, lastX: -9999, lastY: -9999 });
+      if (!item.body.minor) {
+        const el = document.createElement('div');
+        el.className = 'sys3d-label is-marker';
+        el.textContent = item.body.name;
+        labelsLayer.appendChild(el);
+        labelItems.push({ body: item.body, group: item.group, state, el, lastVis: null, lastX: -9999, lastY: -9999 });
+      }
     }
   }
   const orbitCache = new Map();

@@ -11,19 +11,21 @@ export const phenomMarker = {
   x: -1.85, y: 64.9, marker: true, art: true,
 };
 
-export function createMarkers(scene, textures, pickables, { lab, loadArt, loadUrl, points = [], showDemoPhenom = true }) {
+export function createMarkers(scene, textures, pickables, { lab, loadArt, loadUrl, points = [], links = [], geometries, materials, showDemoPhenom = true }) {
   const plane = new THREE.PlaneGeometry();
   const dot = new THREE.CircleGeometry(1,24);
   const leader = new THREE.BufferGeometry().setFromPoints([
     new THREE.Vector3(), new THREE.Vector3(0,1,0),
   ]);
   leader.setAttribute('lineDistance',new THREE.Float32BufferAttribute([0,1],1));
+  if (geometries) { geometries.add(plane); geometries.add(dot); geometries.add(leader); }
   const offset = new THREE.Vector3();
   const upright = new THREE.Quaternion();
   const axis = new THREE.Vector3(0,1,0);
   const smooth = THREE.MathUtils.smoothstep;
   const items = [];
   const worldItems = [];
+  const frameCache = new Map();
 
 
   function canvasMap(w,h) {
@@ -68,9 +70,12 @@ export function createMarkers(scene, textures, pickables, { lab, loadArt, loadUr
   function addPointItem(pt, index, useLabImage) {
     const color = pt.color || '#7fe0ff';
     const body = pt.id
-      ? { id: pt.id, name: pt.name || 'Точка', x: pt.x, y: pt.y, marker: true, worldMarker: true, color }
+      ? { id: pt.id, name: pt.name || 'Точка', x: pt.x, y: pt.y, marker: true, worldMarker: true, color, minor: !!pt.minor }
       : null;
     const item = makeItem('points', pt.name || 'Точка', pt.note || 'Метка карты', pt.x, color, body);
+    item.scale = pt.scale ?? 1;
+    item.lazyImage = !!pt.lazyImage;
+    item._imgStarted = false;
     const { pivot } = item;
     const photo = canvasMap(256, 256);
     const g = photo.image.getContext('2d');
@@ -92,7 +97,9 @@ export function createMarkers(scene, textures, pickables, { lab, loadArt, loadUr
       photo.needsUpdate = true;
     };
     drawFallback();
-    if (pt.image) {
+    item.loadImage = () => {
+      if (item._imgStarted || !pt.image) return;
+      item._imgStarted = true;
       loadUrl(new URL(pt.image, document.baseURI), image => {
         const n = Math.min(image.width, image.height);
         if (!n) return;
@@ -106,24 +113,30 @@ export function createMarkers(scene, textures, pickables, { lab, loadArt, loadUr
         g.restore();
         photo.needsUpdate = true;
       });
-    }
+    };
+    if (pt.image && !pt.lazyImage) item.loadImage();
     item.face = sheet(pivot, photo, 5);
     item.face.userData.body = item.body;
     pickables.push(item.face);
-    function frame(path) {
-      const map = canvasMap(256, 256);
-      const ctx = map.image.getContext('2d');
-      ctx.lineJoin = 'round';
-      ctx.lineCap = 'round';
-      for (const [ink, width] of [['#091224', 17], [color, 8]]) {
-        ctx.strokeStyle = ink;
-        ctx.lineWidth = width;
-        ctx.stroke(new Path2D(path));
+    function frame(kind, path) {
+      const cacheKey = `${kind}:${color}`;
+      let map = frameCache.get(cacheKey);
+      if (!map) {
+        map = canvasMap(256, 256);
+        const ctx = map.image.getContext('2d');
+        ctx.lineJoin = 'round';
+        ctx.lineCap = 'round';
+        for (const [ink, width] of [['#091224', 17], [color, 8]]) {
+          ctx.strokeStyle = ink;
+          ctx.lineWidth = width;
+          ctx.stroke(new Path2D(path));
+        }
+        frameCache.set(cacheKey, map);
       }
       return sheet(pivot, map, 6);
     }
-    item.target = frame('M68 22H22V68 M188 22H234V68 M22 188V234H68 M234 188V234H188');
-    item.border = frame('M128 8L234 54V200L128 248L22 200V54Z');
+    item.target = frame('target', 'M68 22H22V68 M188 22H234V68 M22 188V234H68 M234 188V234H188');
+    item.border = frame('border', 'M128 8L234 54V200L128 248L22 200V54Z');
     return item;
   }
 
@@ -132,6 +145,36 @@ export function createMarkers(scene, textures, pickables, { lab, loadArt, loadUr
   }
   for (const [i, pt] of points.entries()) {
     worldItems.push(addPointItem(pt, i, false));
+  }
+
+  if (links.length > 0) {
+    const parentPos = [];
+    const allyPos = [];
+    for (const l of links) {
+      const bucket = l.kind === 'link' ? allyPos : parentPos;
+      bucket.push(l.ax, 0.05, l.ay, l.bx, 0.05, l.by);
+    }
+    if (parentPos.length) {
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(parentPos, 3));
+      const mat = new THREE.LineBasicMaterial({ color: 0x9fd8ff, transparent: true, opacity: 0.42, depthWrite: false });
+      const segs = new THREE.LineSegments(geo, mat);
+      segs.renderOrder = 1;
+      scene.add(segs);
+      if (geometries) geometries.add(geo);
+      if (materials) materials.add(mat);
+    }
+    if (allyPos.length) {
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(allyPos, 3));
+      const mat = new THREE.LineDashedMaterial({ color: 0xffd27d, transparent: true, opacity: 0.5, dashSize: 2.2, gapSize: 1.8, depthWrite: false });
+      const segs = new THREE.LineSegments(geo, mat);
+      segs.computeLineDistances();
+      segs.renderOrder = 1;
+      scene.add(segs);
+      if (geometries) geometries.add(geo);
+      if (materials) materials.add(mat);
+    }
   }
 
   // Две прозрачные плоскости позади рисунка образуют кромку и глубину.
@@ -230,6 +273,9 @@ export function createMarkers(scene, textures, pickables, { lab, loadArt, loadUr
       pivot.position.y = dir*lift;
       // Точка на плоскости орбит. Пунктир идёт от края арта к точке (сверху вниз или снизу вверх).
       const pixels = focal/d;
+      if (item.lazyImage && !item._imgStarted && pixels * baseSize >= 18) {
+        item.loadImage();
+      }
       const opacity = smooth(lineHeight*Math.abs(dir)*pixels,0,9);
       foot.visible = pole.visible = opacity > 0;
       foot.material.opacity = opacity;

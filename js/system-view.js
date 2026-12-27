@@ -345,6 +345,7 @@ async function mount3DView(opened, focusId, token) {
         ships,
         showDemoPhenom: false,
         worldMarkers: provided.markers || [],
+        worldLinks: provided.links || [],
         labelsVisible: !systemLabelsHidden,
         isPicking: isSystemPicking,
         onPickPlane: p => trySystemPick(p),

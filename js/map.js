@@ -10,7 +10,7 @@ import { currentWorldId, openWorldWindow, setSubmapCharacters, closePhenom, isPh
 import { initEditor, isEditMode, showEditorList, canEdit, showNodeEditor, applyPendingEdits, showPendingToast } from './editor.js?v=316';
 import { openStory, setCharacterNavigator, closeStory, isStoryOpen } from './stories.js?v=316';
 import { openCharacter, closeCharacter } from './characters.js?v=316';
-import { buildNodes, layoutNodes, layoutGraphView, siblingLinks, WIDE_ASPECT } from './graph.js?v=316';
+import { buildNodes, layoutNodes, layoutGraphView, layoutSubtree, siblingLinks, WIDE_ASPECT } from './graph.js?v=316';
 import { markerEl } from './node-window.js?v=316';
 import { registerTourHooks, startTour, tourSeen } from './tour.js?v=316';
 import { hideSplash } from './splash.js?v=316';
@@ -1835,31 +1835,31 @@ function finishMapPick(p) {
     setSystem3DMarkersProvider((slug) => {
       const sysNode = graph.get('system:' + slug);
       const inside = sysNode ? sysNode.children : [];
-      const toMarker = (node, x, y) => {
-        const icon = tabIconOf(node, { id: node.id });
-        return {
-          id: node.id,
-          name: shortName(node),
-          color: icon.ring || '#7fe0ff',
-          image: icon.image || '',
-          x,
-          y,
-        };
-      };
       const markers = [];
-      inside.filter(hasSystemPlace).forEach(node => {
-        const cx = node.data.systemX, cy = node.data.systemY;
-        markers.push(toMarker(node, cx, cy));
-        const kids = node.children.filter(c => c.onMap !== false);
-        if (!kids.length) return;
-        const r = Math.max(22, kids.length * 4.5);
-        kids.forEach((child, i) => {
-          const a = -Math.PI / 2 + (2 * Math.PI * i) / kids.length;
-          markers.push(toMarker(child, cx + r * Math.cos(a), cy + r * Math.sin(a)));
+      const links = [];
+      inside.filter(hasSystemPlace).forEach(root => {
+        const layout = layoutSubtree(root, root.data.systemX, root.data.systemY, 0.85);
+        layout.nodes.forEach(({ node, depth, x, y }) => {
+          const icon = tabIconOf(node, { id: node.id });
+          const isChar = node.kind === 'character';
+          const scale = depth === 0 ? 1.3 : depth === 1 ? 0.9 : 0.62;
+          markers.push({
+            id: node.id,
+            name: shortName(node),
+            color: icon.ring || '#7fe0ff',
+            image: icon.image || '',
+            x,
+            y,
+            scale,
+            minor: isChar,
+            lazyImage: isChar,
+          });
         });
+        layout.threads.forEach(t => links.push(t));
       });
       return {
         markers,
+        links,
         onSelectMarker: (id) => {
           const node = graph.get(id);
           if (node) openNode(node);
