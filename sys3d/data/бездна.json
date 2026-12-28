@@ -36,10 +36,11 @@
     ],
     "starColor": "#ffffff",
     "starIntensity": 2.5,
-    "backLightColor": "#334e66",
+    "backLightColor": "#283a47",
     "ambientColor": "#000000",
-    "cubemapIntensity": 0.4,
-    "colorGrade": "#fffbf4"
+    "cubemapIntensity": 0.34,
+    "colorGrade": "#f0f4f7",
+    "colorLut": "assets/lut/colorcorrection_black_hole.png"
   },
   "starMaterial": {
     "lensColor": "assets/star/lenscolor.webp",
@@ -58,12 +59,217 @@
     "surfaceFire": "assets/star/fire03_des.webp",
     "flareWide": "assets/star/flare_wide.webp"
   },
-  "dust": [],
-  "belts": [],
+  "abyssBoundary": {
+    "radius": 158.0,
+    "innerRadius": 16.0,
+    "height": 98.0,
+    "smokeColor": "#07090d",
+    "midColor": "#362738",
+    "manaColor": "#1c3b4a",
+    "rimColor": "#6396a8",
+    "threadColor": "#a88cd9",
+    "opacity": 0.94
+  },
+  "dust": [
+    {
+      "kind": "large_debris_object",
+      "x": 24.0,
+      "y": -20.0,
+      "layers": [
+        {
+          "texture": "assets/dust/cloud_low_alpha.webp",
+          "color": "#381c5c",
+          "size": 68.0,
+          "density": 3.4,
+          "height": 14.0,
+          "billboard": true
+        }
+      ]
+    },
+    {
+      "kind": "large_debris_object",
+      "x": -26.0,
+      "y": 18.0,
+      "layers": [
+        {
+          "texture": "assets/dust/rs_cloud_2.webp",
+          "color": "#2c144a",
+          "size": 72.0,
+          "density": 3.3,
+          "height": -16.0,
+          "billboard": true
+        }
+      ]
+    },
+    {
+      "kind": "large_debris_object",
+      "x": -18.0,
+      "y": -28.0,
+      "layers": [
+        {
+          "texture": "assets/dust/cloud_low_alpha.webp",
+          "color": "#331854",
+          "size": 64.0,
+          "density": 3.1,
+          "height": 20.0,
+          "billboard": true
+        }
+      ]
+    },
+    {
+      "kind": "large_debris_object",
+      "x": 28.0,
+      "y": 24.0,
+      "layers": [
+        {
+          "texture": "assets/dust/rs_cloud_2.webp",
+          "color": "#2a1247",
+          "size": 66.0,
+          "density": 3.1,
+          "height": -20.0,
+          "billboard": true
+        }
+      ]
+    },
+    {
+      "kind": "large_debris_object",
+      "x": 52.0,
+      "y": 34.0,
+      "layers": [
+        {
+          "texture": "assets/dust/cloud_low_alpha.webp",
+          "color": "#362b30",
+          "size": 68.0,
+          "density": 2.6,
+          "height": 11.0,
+          "billboard": true
+        }
+      ]
+    },
+    {
+      "kind": "large_debris_object",
+      "x": -48.0,
+      "y": -44.0,
+      "layers": [
+        {
+          "texture": "assets/dust/cloud_low_alpha.webp",
+          "color": "#223945",
+          "size": 72.0,
+          "density": 2.6,
+          "height": -12.0,
+          "billboard": true
+        }
+      ]
+    },
+    {
+      "kind": "medium_debris_02_object",
+      "x": -68.0,
+      "y": 54.0,
+      "layers": [
+        {
+          "texture": "assets/dust/rs_cloud_2.webp",
+          "color": "#1d3440",
+          "size": 72.0,
+          "density": 2.2,
+          "height": 10.0,
+          "billboard": false
+        }
+      ]
+    },
+    {
+      "kind": "medium_debris_02_object",
+      "x": 76.0,
+      "y": -28.0,
+      "layers": [
+        {
+          "texture": "assets/dust/rs_cloud_2.webp",
+          "color": "#332a2f",
+          "size": 70.0,
+          "density": 2.2,
+          "height": -9.0,
+          "billboard": false
+        }
+      ]
+    },
+    {
+      "kind": "large_debris_object",
+      "x": 18.0,
+      "y": -108.0,
+      "layers": [
+        {
+          "texture": "assets/dust/cloud_low_alpha.webp",
+          "color": "#1a3340",
+          "size": 78.0,
+          "density": 2.4,
+          "height": 12.0,
+          "billboard": false
+        }
+      ]
+    },
+    {
+      "kind": "large_debris_object",
+      "x": -22.0,
+      "y": 112.0,
+      "layers": [
+        {
+          "texture": "assets/dust/cloud_low_alpha.webp",
+          "color": "#1d3845",
+          "size": 78.0,
+          "density": 2.4,
+          "height": -12.0,
+          "billboard": false
+        }
+      ]
+    },
+    {
+      "kind": "medium_debris_02_object",
+      "x": 112.0,
+      "y": 48.0,
+      "layers": [
+        {
+          "texture": "assets/dust/rs_cloud_2.webp",
+          "color": "#1b3642",
+          "size": 74.0,
+          "density": 2.2,
+          "height": 8.0,
+          "billboard": false
+        }
+      ]
+    },
+    {
+      "kind": "medium_debris_02_object",
+      "x": -114.0,
+      "y": -56.0,
+      "layers": [
+        {
+          "texture": "assets/dust/rs_cloud_2.webp",
+          "color": "#1f3a47",
+          "size": 74.0,
+          "density": 2.2,
+          "height": -10.0,
+          "billboard": false
+        }
+      ]
+    }
+  ],
+  "belts": [
+    {
+      "radius": 62.0,
+      "width": 24.0,
+      "count": 115,
+      "type": "rocky_asteroid_belt"
+    },
+    {
+      "radius": 102.0,
+      "width": 32.0,
+      "count": 135,
+      "type": "rocky_asteroid_belt"
+    }
+  ],
   "bodies": [
     {
       "id": 7701,
-      "name": "Чёрная дыра Валендана",
+      "name": "Бездна",
       "rawName": "Waledan_Black_Hole",
       "planetClass": "pc_black_hole",
       "size": 32,
@@ -84,15 +290,15 @@
       "renderRadius": 8.16,
       "starKind": "blackHole",
       "starColors": [
-        "#ffedde",
-        "#ffedde",
-        "#ffedde"
+        "#edeae4",
+        "#c9c3ba",
+        "#7d7873"
       ],
       "starMaterial": {
-        "atmosphereColor": "#ffedde",
-        "coronaColor": "#f0dcc8",
-        "fireColor": "#ffedde",
-        "flareColor": "#ffedde",
+        "atmosphereColor": "#f2efe9",
+        "coronaColor": "#bab4ab",
+        "fireColor": "#edeae4",
+        "flareColor": "#c9c3ba",
         "lavaIntensity": [
           1.0,
           1.0,
@@ -102,7 +308,7 @@
       },
       "clouds": null,
       "atmosphere": {
-        "color": "#ffedde",
+        "color": "#ebe8e2",
         "intensity": 1.5,
         "width": 1.0
       },
@@ -112,67 +318,85 @@
     },
     {
       "id": 7702,
-      "name": "Чёрная дыра Валендана I",
+      "name": "Аскалхорн",
       "rawName": "PLANET_NAME_FORMAT",
       "planetClass": "pc_broken",
-      "size": 14,
+      "size": 15,
       "entityScale": 11.0,
-      "orbit": 79.52,
-      "x": 57.7506,
-      "y": -54.67159,
+      "orbit": 78.0,
+      "x": 56.6,
+      "y": -53.7,
       "isStar": false,
       "isMoon": false,
       "moonOf": null,
       "hasRing": false,
-      "texture": "assets/planets/barren_01_2048.webp",
-      "normalMap": "assets/planets/barren_01_normal_2048.webp",
+      "texture": null,
+      "normalMap": null,
       "normalHasEmissive": false,
-      "specularMap": "assets/planets/barren_01_spec_2048.webp",
+      "specularMap": null,
       "nightLights": null,
       "clouds": null,
-      "atmosphere": {
-        "color": "#b2966b",
-        "intensity": 1.0,
-        "width": 0.5
-      },
+      "atmosphere": null,
       "entity": 0,
       "entityName": "broken_planet_01_entity",
       "ringTexture": null
     },
     {
       "id": 7703,
-      "name": "Чёрная дыра Валендана II",
+      "name": "Эфрион",
       "rawName": "PLANET_NAME_FORMAT",
-      "planetClass": "pc_barren_cold",
+      "planetClass": "pc_broken",
       "size": 18,
       "entityScale": 11.0,
-      "orbit": 123.13,
-      "x": -119.68112,
-      "y": 29.64477,
+      "orbit": 118.0,
+      "x": -114.6,
+      "y": 28.2,
       "isStar": false,
       "isMoon": false,
       "moonOf": null,
-      "hasRing": true,
-      "texture": "assets/planets/wp_nw_cold_barren_35_2k_2048.webp",
-      "normalMap": "assets/planets/wp_nw_cold_barren_35_2k_normal_2048_lossless.webp",
+      "hasRing": false,
+      "surfaceTexture": "assets/planets/continental_01_2048.webp",
+      "surfaceNormal": "assets/planets/continental_01_normal_2048.webp",
+      "surfaceSpecular": "assets/planets/continental_01_spec_2048.webp",
+      "texture": null,
+      "normalMap": null,
       "normalHasEmissive": false,
       "specularMap": null,
       "nightLights": null,
       "clouds": null,
       "atmosphere": {
-        "color": "#86aebf",
-        "intensity": 1.0,
-        "width": 0.5
+        "color": "#6fa8dc",
+        "intensity": 0.9,
+        "width": 0.55
       },
-      "entity": 33,
-      "entityName": "cold_barren_planet_34_entity",
-      "ringTexture": "assets/rings/ring_02_thin.webp",
-      "ringInner": 1.42,
-      "ringOuter": 2.15,
-      "ringTint": "#c8eeff",
-      "ringBrightness": 2.8,
-      "ringAlphaPow": 0.48,
-      "normalScale": 4.52
+      "entity": 0,
+      "entityName": "broken_planet_01_entity",
+      "ringTexture": null
+    },
+    {
+      "id": 7704,
+      "name": "X-STATIX",
+      "rawName": "PLANET_NAME_FORMAT",
+      "planetClass": "pc_habitat",
+      "size": 6,
+      "entityScale": 11.0,
+      "orbit": 216.0,
+      "x": 158.0,
+      "y": 147.2,
+      "isStar": false,
+      "isMoon": false,
+      "moonOf": null,
+      "hasRing": false,
+      "texture": null,
+      "normalMap": null,
+      "normalHasEmissive": false,
+      "specularMap": null,
+      "nightLights": null,
+      "clouds": null,
+      "atmosphere": null,
+      "entity": 0,
+      "entityName": "habitat_01_entity",
+      "ringTexture": null
     }
   ]
 }

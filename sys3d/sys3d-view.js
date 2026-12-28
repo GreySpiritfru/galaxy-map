@@ -1284,7 +1284,39 @@ function starPalette(body, solar) {
   };
 }
 
-function createBlackHoleMaterial(skybox, atmosphere) {
+function createBlackHoleMaterial(skybox, atmosphere, cleanRim = false) {
+  if (cleanRim) {
+    // Абсолютно чёрный непрозрачный центр с тонким белым ободком и нулевым Bloom (a = 1.0)
+    return new THREE.ShaderMaterial({
+      uniforms: {
+        uRim: { value: atmosphere },
+      },
+      vertexShader: `
+        varying vec3 vWorldPos, vWorldN;
+        void main() {
+          vec4 p = modelMatrix * vec4(position, 1.0);
+          vWorldPos = p.xyz;
+          vWorldN = normalize(mat3(modelMatrix) * normal);
+          gl_Position = projectionMatrix * viewMatrix * p;
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 uRim;
+        varying vec3 vWorldPos, vWorldN;
+        void main() {
+          vec3 N = normalize(vWorldN);
+          vec3 V = normalize(cameraPosition - vWorldPos);
+          float facing = clamp(dot(N, V), 0.0, 1.0);
+          float rim = pow(1.0 - smoothstep(0.0, 0.24, facing), 2.2);
+          // Непрозрачный глухой чёрный центр с тонким ободком (сохраняем rtScene.a = 1.0 без Bloom)
+          gl_FragColor = vec4(uRim * rim * 0.90, 1.0);
+        }
+      `,
+      ...blendByOpacity,
+      transparent: true,
+      depthWrite: true,
+    });
+  }
   return new THREE.ShaderMaterial({
     ...addRGB,
     blendDst: THREE.ZeroFactor,
@@ -1689,6 +1721,451 @@ function createSystemDust(dust, loadTexture, exclusions) {
     return mesh;
   }));
   return out.concat(otherMeshes);
+}
+
+// Объёмная структура Бездны в палитре скриншота карты:
+// - в центре: тёмная магия закрученными нитями (пепельно-белые, чёрные и дымно-лиловые);
+// - по краям: острый выплеск вихря в стороны, который плавно-резкой колоколообразной дугой
+//   (без ромбовидного излома) собирается внутрь вверх и вниз, образуя рваные тёмно-бирюзовые
+//   и дымно-пепельные облака со стороны космоса.
+function createAbyssBoundary(cfg, cloudTex) {
+  const radius = cfg.radius ?? 158.0;
+  const innerRadius = cfg.innerRadius ?? 20.0;
+  const height = cfg.height ?? 98.0;
+  const smokeColor = new THREE.Color(cfg.smokeColor ?? '#080b0f');
+  const midColor = new THREE.Color(cfg.midColor ?? '#3b2d36'); // дымно-пепельный / тёмно-лиловый средний слой
+  const manaColor = new THREE.Color(cfg.manaColor ?? '#1c3b4a'); // холодный тёмно-бирюзовый внешний край
+  const rimColor = new THREE.Color(cfg.rimColor ?? '#5f8a99'); // светло-бирюзовый / пепельный отблеск облаков
+  const threadColor = new THREE.Color(cfg.threadColor ?? '#b8b2a8'); // пепельно-белые нити в центре
+  const opacity = cfg.opacity ?? 0.94;
+
+  function makeBandGeo(bandRadius, bandHeight, phaseOffset) {
+    const segU = 144;
+    const segV = 36;
+    const pos = [];
+    const norm = [];
+    const uvs = [];
+    const indices = [];
+    for (let iv = 0; iv <= segV; iv++) {
+      const v = iv / segV;
+      const s = (v - 0.5) * 2.0; // -1 .. +1
+      // Плавная, но резкая колоколообразная дуга (Лоренц/Гаусс):
+      // выплеск наружу на экваторе (s=0) без ромбовидного угла,
+      // затем стремительный плавный изгиб внутрь вверх и вниз, обволакивающий центр.
+      const flare = 1.0 / (1.0 + Math.pow(s * 2.45, 2.0));
+      const profileR = 0.42 + 0.72 * flare;
+      // Дуга плавно поднимается и закругляется кверху/книзу
+      const profileY = Math.sign(s) * Math.pow(Math.abs(s), 0.78) * bandHeight;
+      for (let iu = 0; iu <= segU; iu++) {
+        const u = iu / segU;
+        const phi = u * TAU;
+        const wave = 1.0
+          + 0.055 * Math.sin(phi * 4.0 + phaseOffset + s * 2.4)
+          + 0.038 * Math.cos(phi * 9.0 - phaseOffset * 1.3 - s * 3.8)
+          + 0.022 * Math.sin(phi * 16.0 + s * 5.2);
+        const rr = bandRadius * profileR * wave;
+        const yy = profileY * (1.0 + 0.10 * Math.sin(phi * 6.0 + phaseOffset));
+        const cx = Math.cos(phi);
+        const sz = Math.sin(phi);
+        pos.push(rr * cx, yy, rr * sz);
+        const ny = s * 0.78;
+        const nr = Math.sqrt(Math.max(0.05, 1.0 - ny * ny));
+        norm.push(nr * cx, ny, nr * sz);
+        uvs.push(u, v);
+      }
+    }
+    const row = segU + 1;
+    for (let iv = 0; iv < segV; iv++) {
+      for (let iu = 0; iu < segU; iu++) {
+        const a = iv * row + iu;
+        const b = a + 1;
+        const c = a + row;
+        const d = c + 1;
+        indices.push(a, c, b, b, c, d);
+      }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(norm, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    g.setIndex(indices);
+    return g;
+  }
+
+  const wallGeo1 = makeBandGeo(radius * 0.96, height, 0.0);
+  const wallGeo2 = makeBandGeo(radius * 1.12, height * 0.90, 2.25);
+
+  const sharedUniforms = {
+    uMap: { value: cloudTex },
+    uTime: { value: 0 },
+    uSmoke: { value: smokeColor },
+    uMid: { value: midColor },
+    uMana: { value: manaColor },
+    uRim: { value: rimColor },
+    uThread: { value: threadColor },
+    uOpacity: { value: opacity },
+    uRadius: { value: radius },
+    uInner: { value: innerRadius },
+  };
+
+  // Периодический 5-октавный 2D-шум по углу (целое число тайлов P по X, без шва на u=0/1)
+  const noiseChunk = `
+    float hash21(vec2 p) {
+      p = fract(p * vec2(123.34, 456.21));
+      p += dot(p, p + 45.32);
+      return fract(p.x * p.y);
+    }
+    float vnoise(vec2 p, float periodX) {
+      vec2 i = floor(p);
+      vec2 f = fract(p);
+      vec2 u = f * f * (3.0 - 2.0 * f);
+      float x0 = mod(i.x, periodX);
+      float x1 = mod(i.x + 1.0, periodX);
+      float a = hash21(vec2(x0, i.y));
+      float b = hash21(vec2(x1, i.y));
+      float c = hash21(vec2(x0, i.y + 1.0));
+      float d = hash21(vec2(x1, i.y + 1.0));
+      return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+    }
+    float fbmWrap(vec2 p, float periodX) {
+      float v = 0.0, amp = 0.50;
+      for (int i = 0; i < 5; i++) {
+        v += amp * vnoise(p, periodX);
+        p *= 2.0;
+        periodX *= 2.0;
+        amp *= 0.5;
+      }
+      return v;
+    }
+  `;
+
+  function makeWallMat(dir, phase, opacityScale, outerMix) {
+    return new THREE.ShaderMaterial({
+      uniforms: {
+        ...sharedUniforms,
+        uDir: { value: dir },
+        uPhase: { value: phase },
+        uLayerAlpha: { value: opacityScale },
+        uOuterMix: { value: outerMix },
+      },
+      vertexShader: `
+        varying vec2 vUv;
+        varying vec3 vWorldPos;
+        varying vec3 vWorldNormal;
+        void main() {
+          vUv = uv;
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vWorldPos = wp.xyz;
+          vWorldNormal = normalize(mat3(modelMatrix) * normal);
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: `
+        uniform sampler2D uMap;
+        uniform float uTime, uOpacity, uDir, uPhase, uLayerAlpha, uOuterMix;
+        uniform vec3 uSmoke, uMid, uMana, uRim, uThread;
+        varying vec2 vUv;
+        varying vec3 vWorldPos;
+        varying vec3 vWorldNormal;
+        ${noiseChunk}
+        void main() {
+          float t = uTime * 0.016 * uDir;
+          float s = (vUv.y - 0.5) * 2.0; // -1..+1
+          float absS = abs(s);
+
+          // Многослойные рваные космические облака и вытянутые дуговые потоки вверх/вниз
+          float twist = s * absS * 2.2;
+          float w0 = fbmWrap(vec2(vUv.x * 10.0 + t * 1.2 + uPhase + twist * 0.4, vUv.y * 3.4), 10.0);
+          float w1 = fbmWrap(vec2(vUv.x * 18.0 - t * 1.9 + twist * 0.9 + w0 * 1.9, vUv.y * 5.6 + w0 * 1.2), 18.0);
+          float fine = fbmWrap(vec2(vUv.x * 36.0 + t * 2.6 - twist * 1.1 + w1 * 1.4, vUv.y * 8.0), 36.0);
+          float cloud = texture2D(uMap, vec2(vUv.x * 8.0 + t + twist * 0.3, vUv.y * 2.2 + w0 * 0.35)).r;
+
+          // Острые рваные кончики облаков, уходящих вверх и вниз в полусферы
+          float sharpSpikes = pow(clamp(fine * 1.12, 0.0, 1.0), 1.85);
+          float tipReach = 0.40 + 0.58 * sharpSpikes + 0.24 * (w0 - 0.5);
+          float tipMask = 1.0 - smoothstep(tipReach - 0.16, tipReach + 0.03, absS);
+
+          // Выплеск на экваторе с более острой кромкой
+          float eqFlare = exp(-pow(absS * 3.6, 1.85));
+          float wisps = clamp(w1 * 0.42 + fine * 0.46 + cloud * 0.22, 0.0, 1.0);
+
+          vec3 viewDir = normalize(cameraPosition - vWorldPos);
+          float ndv = abs(dot(normalize(vWorldNormal), viewDir));
+          float silhouetteSoft = smoothstep(0.015, 0.26, ndv);
+
+          // Внутренний слой — дымно-пепельный/тёмно-лиловый; внешний — тёмно-бирюзовые острые облака
+          float billow = smoothstep(0.30, 0.86, wisps);
+          float ridge = pow(clamp(1.0 - abs(fine * 2.0 - 1.0), 0.0, 1.0), 3.6);
+          vec3 baseCloud = mix(uMid, uMana, clamp(uOuterMix + (1.0 - eqFlare) * 0.45, 0.0, 1.0));
+          vec3 col = mix(uSmoke, baseCloud * (0.52 + 0.88 * billow), smoothstep(0.22, 0.82, wisps));
+          // Острые холодно-бирюзовые и тёмно-лиловые кромки на самых хаотичных гребнях
+          col += mix(uThread * 0.55, uRim * 0.82, uOuterMix) * ridge * smoothstep(0.32, 0.82, w1) * (0.50 + 0.50 * eqFlare);
+
+          float alpha = tipMask * silhouetteSoft * (0.30 + 0.70 * eqFlare) * smoothstep(0.20, 0.84, wisps) * uOpacity * uLayerAlpha;
+          if (alpha < 0.005) discard;
+          gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.88));
+        }
+      `,
+      ...blendByOpacity,
+      side: THREE.DoubleSide,
+      transparent: true,
+      depthWrite: false,
+      forceSinglePass: true,
+    });
+  }
+
+  // Внутренняя дуга — дымно-пепельная с переходом в бирюзу; внешняя — холодные тёмно-бирюзовые облака
+  const wallMat1 = makeWallMat(1.0, 0.0, 0.86, 0.30);
+  const wallMat2 = makeWallMat(-0.75, 3.7, 0.72, 0.88);
+
+  // 2. Плоский хаотичный вихрь от самого центра до острых краёв:
+  //    в центре — концентрация тёмных облаков и острых тёмно-фиолетовых/чёрных нитей магии;
+  //    средний пояс — дымно-пепельные облака;
+  //    внешний край — острые рваные тёмно-бирюзовые выплески.
+  const ringGeo = new THREE.RingGeometry(innerRadius, radius * 1.36, 160, 1);
+  const ringMat = new THREE.ShaderMaterial({
+    uniforms: sharedUniforms,
+    vertexShader: `
+      varying vec2 vPlane;
+      void main() {
+        vPlane = position.xy;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: `
+      uniform sampler2D uMap;
+      uniform float uTime, uOpacity, uRadius, uInner;
+      uniform vec3 uSmoke, uMid, uMana, uRim, uThread;
+      varying vec2 vPlane;
+      ${noiseChunk}
+      void main() {
+        float r = length(vPlane);
+        float rn = clamp((r - uInner) / max(1.0, uRadius - uInner), 0.0, 1.42);
+        float ang = atan(vPlane.y, vPlane.x) / 6.2831853 + 0.5;
+        float t = uTime * 0.016;
+
+        // Сильный вихрь-нити в центре + острые рваные облака к краям
+        float swirl = 2.65 / (rn + 0.22);
+        float w0 = fbmWrap(vec2(ang * 10.0 + t * 1.2 + swirl * 0.48, rn * 3.6 - t * 0.4), 10.0);
+        float w1 = fbmWrap(vec2(ang * 20.0 - t * 1.9 - swirl * 0.78 + w0 * 1.9, rn * 6.2 + w0 * 1.2), 20.0);
+        float fine = fbmWrap(vec2(ang * 38.0 + t * 2.6 + swirl * 1.15 + w1 * 1.4, rn * 9.5), 38.0);
+        float cloud = texture2D(uMap, vec2(ang * 7.0 + t + swirl * 0.28, rn * 2.6 + w0 * 0.35)).r;
+        float wisps = clamp(w1 * 0.42 + fine * 0.44 + cloud * 0.24, 0.0, 1.0);
+
+        float innerFade = smoothstep(0.0, 0.08, rn + (w0 - 0.5) * 0.05);
+        // Более острые, рваные языки-выплески по внешнему краю
+        float outerSpikes = pow(clamp(fine * 1.15, 0.0, 1.0), 1.85);
+        float outerReach = 0.88 + 0.48 * outerSpikes + 0.22 * (w0 - 0.5);
+        float outerFade = 1.0 - smoothstep(outerReach - 0.20, outerReach + 0.04, rn);
+
+        float innerZone = 1.0 - smoothstep(0.14, 0.60, rn);
+        float midZone = smoothstep(0.24, 0.58, rn) * (1.0 - smoothstep(0.75, 1.02, rn));
+        float outerZone = smoothstep(0.64, 1.02, rn);
+
+        // Тонкие острые нити тёмной магии, сходящиеся к чёрной дыре в центре
+        float threadSharp = pow(clamp(1.0 - abs(fine * 2.0 - 1.0), 0.0, 1.0), 4.0);
+        float threadWide = pow(clamp(1.0 - abs(w1 * 2.0 - 1.0), 0.0, 1.0), 3.0);
+        float darkThreads = clamp(threadSharp * 0.85 + threadWide * 0.55, 0.0, 1.0) * smoothstep(0.24, 0.78, w1);
+
+        // В центре в плоскости орбит — белые/пепельные исходящие потоки (в тон чёрной дыре)
+        vec3 col = uSmoke * (0.18 + 0.48 * wisps);
+        col = mix(col, uMid * (0.55 + 0.78 * wisps), midZone * smoothstep(0.24, 0.84, wisps) * 0.78);
+        // Белые/пепельные закрученные потоки, исходящие из чёрной дыры
+        col = mix(col, vec3(0.76, 0.74, 0.70), innerZone * darkThreads * 0.72);
+        col += vec3(0.90, 0.89, 0.86) * innerZone * threadSharp * smoothstep(0.42, 0.84, w1) * 0.55;
+        // Внешний край: холодные тёмно-бирюзовые облака и острая кромка
+        col = mix(col, uMana * (0.58 + 0.96 * wisps), outerZone * smoothstep(0.20, 0.84, wisps) * 0.92);
+        col += uRim * outerZone * threadSharp * 0.52;
+
+        float weight = 0.34 + 0.88 * innerZone + 0.52 * midZone + 0.78 * outerZone;
+        float density = smoothstep(0.16, 0.84, wisps);
+        float alpha = innerFade * outerFade * weight * density * uOpacity * 0.80;
+        if (alpha < 0.005) discard;
+        gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.88));
+      }
+    `,
+    ...blendByOpacity,
+    side: THREE.DoubleSide,
+    transparent: true,
+    depthWrite: false,
+    forceSinglePass: true,
+  });
+
+  // 2b. Острый объёмный 3D-сгусток тёмно-фиолетовой дымки и нитей магии вокруг чёрной дыры
+  // (повторяет острую колоколообразную форму внешнего слоя, уходя рваными языками вверх/вниз)
+  const coreCloudGeo = makeBandGeo(radius * 0.56, height * 0.64, 1.15);
+  const coreCloudMat = new THREE.ShaderMaterial({
+    uniforms: sharedUniforms,
+    vertexShader: `
+      varying vec2 vUv;
+      varying vec3 vWorldPos;
+      varying vec3 vWorldNormal;
+      void main() {
+        vUv = uv;
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vWorldPos = wp.xyz;
+        vWorldNormal = normalize(mat3(modelMatrix) * normal);
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: `
+      uniform sampler2D uMap;
+      uniform float uTime, uOpacity;
+      uniform vec3 uSmoke, uThread;
+      varying vec2 vUv;
+      varying vec3 vWorldPos;
+      varying vec3 vWorldNormal;
+      ${noiseChunk}
+      void main() {
+        float t = uTime * 0.018;
+        float s = (vUv.y - 0.5) * 2.0; // -1..+1
+        float absS = abs(s);
+        float twist = s * absS * 2.6;
+
+        float w0 = fbmWrap(vec2(vUv.x * 10.0 - t * 1.3 + twist * 0.5, vUv.y * 3.2), 10.0);
+        float w1 = fbmWrap(vec2(vUv.x * 18.0 + t * 2.0 - twist * 0.9 + w0 * 1.9, vUv.y * 5.2 + w0 * 1.1), 18.0);
+        float fine = fbmWrap(vec2(vUv.x * 36.0 - t * 2.8 + twist * 1.2 + w1 * 1.4, vUv.y * 7.6), 36.0);
+        float cloud = texture2D(uMap, vec2(vUv.x * 8.0 - t + twist * 0.3, vUv.y * 2.0 + w0 * 0.35)).r;
+        float wisps = clamp(w1 * 0.42 + fine * 0.46 + cloud * 0.22, 0.0, 1.0);
+
+        // Острые рваные языки вверх и вниз, как у внешнего слоя
+        float sharpSpikes = pow(clamp(fine * 1.15, 0.0, 1.0), 1.9);
+        float tipReach = 0.36 + 0.60 * sharpSpikes + 0.24 * (w0 - 0.5);
+        float tipMask = 1.0 - smoothstep(tipReach - 0.15, tipReach + 0.03, absS);
+        float eqFlare = exp(-pow(absS * 3.5, 1.8));
+
+        vec3 viewDir = normalize(cameraPosition - vWorldPos);
+        float ndv = abs(dot(normalize(vWorldNormal), viewDir));
+        float silhouetteSoft = smoothstep(0.015, 0.28, ndv);
+
+        float ridge = pow(clamp(1.0 - abs(fine * 2.0 - 1.0), 0.0, 1.0), 3.6);
+        float veins = ridge * smoothstep(0.30, 0.80, w1);
+
+        vec3 darkVoid = vec3(0.035, 0.018, 0.07);
+        vec3 deepViolet = vec3(0.28, 0.10, 0.48);
+        vec3 col = mix(darkVoid, deepViolet, smoothstep(0.24, 0.84, wisps) * 0.82);
+        col += uThread * veins * (0.55 + 0.45 * eqFlare) * 0.72;
+
+        float density = smoothstep(0.22, 0.84, wisps);
+        float alpha = tipMask * silhouetteSoft * (0.28 + 0.72 * eqFlare) * density * uOpacity * 0.62;
+        if (alpha < 0.005) discard;
+        gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.76));
+      }
+    `,
+    ...blendByOpacity,
+    side: THREE.DoubleSide,
+    transparent: true,
+    depthWrite: false,
+    forceSinglePass: true,
+  });
+  const coreCloudMesh = new THREE.Mesh(coreCloudGeo, coreCloudMat);
+  coreCloudMesh.renderOrder = -1;
+
+  // 3. Частицы магии (1 draw call):
+  //    - плотный рой тёмно-фиолетовых/серебристых искр вокруг чёрной дыры и в центре;
+  //    - острые исходящие частицы-искры, срывающиеся с краёв Бездны в стороны и по дугам вверх/вниз.
+  const pCount = 680;
+  const pPos = new Float32Array(pCount * 3);
+  const pCol = new Float32Array(pCount * 3);
+  const pMeta = new Float32Array(pCount * 3); // x: size, y: phase, z: speed
+  let seed = 42197;
+  const rand = () => ((seed = (1664525 * seed + 1013904223) >>> 0) / 4294967296);
+  const cMagic = new THREE.Color('#8e56e0');
+  const cDeep = new THREE.Color('#4a2085');
+  const cTeal = new THREE.Color('#5fb8cc');
+  const cAsh = new THREE.Color('#d4cee0');
+  const tmpC = new THREE.Color();
+  for (let i = 0; i < pCount; i++) {
+    const isCenter = i < pCount * 0.52;
+    const ang = rand() * TAU;
+    let rr, yy;
+    if (isCenter) {
+      // Концентрация магических частиц вокруг центра (за пределами горизонта дыры)
+      rr = 22.0 + Math.pow(rand(), 1.55) * (radius * 0.74);
+      yy = (rand() - rand()) * (14.0 + rr * 0.14);
+      const pick = rand();
+      tmpC.copy(pick < 0.55 ? cMagic : pick < 0.82 ? cDeep : cAsh);
+    } else {
+      // Исходящие острые частицы по краям Бездны и вдоль верхних/нижних дуг
+      const s = (rand() - 0.5) * 2.0;
+      const flare = 1.0 / (1.0 + Math.pow(s * 2.45, 2.0));
+      const spread = 0.90 + rand() * 0.42;
+      rr = radius * (0.42 + 0.72 * flare) * spread;
+      yy = Math.sign(s) * Math.pow(Math.abs(s), 0.78) * height * (0.85 + rand() * 0.35);
+      const pick = rand();
+      tmpC.copy(pick < 0.62 ? cTeal : pick < 0.88 ? cMagic : cAsh);
+    }
+    pPos[i * 3] = Math.cos(ang) * rr;
+    pPos[i * 3 + 1] = yy;
+    pPos[i * 3 + 2] = Math.sin(ang) * rr;
+    pCol[i * 3] = tmpC.r;
+    pCol[i * 3 + 1] = tmpC.g;
+    pCol[i * 3 + 2] = tmpC.b;
+    pMeta[i * 3] = (isCenter ? 2.6 : 2.2) + rand() * 3.8;
+    pMeta[i * 3 + 1] = rand() * TAU;
+    pMeta[i * 3 + 2] = (isCenter ? 0.045 : 0.018) * (0.6 + rand() * 0.9);
+  }
+  const partGeo = new THREE.BufferGeometry();
+  partGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+  partGeo.setAttribute('color', new THREE.BufferAttribute(pCol, 3));
+  partGeo.setAttribute('aMeta', new THREE.BufferAttribute(pMeta, 3));
+  const partMat = new THREE.ShaderMaterial({
+    uniforms: { uTime: sharedUniforms.uTime },
+    vertexShader: `
+      attribute vec3 aMeta;
+      uniform float uTime;
+      varying vec3 vColor;
+      varying float vTwinkle;
+      void main() {
+        float ang = uTime * aMeta.z;
+        float ca = cos(ang), sa = sin(ang);
+        vec3 p = position;
+        p.xz = mat2(ca, -sa, sa, ca) * p.xz;
+        // Лёгкий хаотичный дрейф вверх-вниз
+        p.y += sin(uTime * 0.45 + aMeta.y) * 2.4;
+        vec4 mv = modelViewMatrix * vec4(p, 1.0);
+        gl_Position = projectionMatrix * mv;
+        float dist = max(12.0, -mv.z);
+        gl_PointSize = clamp(aMeta.x * (240.0 / dist), 1.4, 8.5);
+        vColor = color;
+        vTwinkle = 0.45 + 0.55 * sin(uTime * 1.4 + aMeta.y * 2.0);
+      }
+    `,
+    fragmentShader: `
+      varying vec3 vColor;
+      varying float vTwinkle;
+      void main() {
+        vec2 q = gl_PointCoord - 0.5;
+        float d = length(q);
+        if (d > 0.5) discard;
+        float core = exp(-d * d * 18.0);
+        float halo = smoothstep(0.5, 0.0, d) * 0.35;
+        vec3 col = vColor * (core + halo) * vTwinkle * 0.95;
+        gl_FragColor = vec4(col, 0.0);
+      }
+    `,
+    ...addRGB,
+    vertexColors: true,
+    transparent: true,
+    depthWrite: false,
+  });
+  const partMesh = new THREE.Points(partGeo, partMat);
+  partMesh.renderOrder = 0;
+
+  const group = new THREE.Group();
+  const wallMesh1 = new THREE.Mesh(wallGeo1, wallMat1);
+  wallMesh1.renderOrder = -1;
+  const wallMesh2 = new THREE.Mesh(wallGeo2, wallMat2);
+  wallMesh2.renderOrder = -1;
+  const ringMesh = new THREE.Mesh(ringGeo, ringMat);
+  ringMesh.rotation.x = -Math.PI / 2;
+  ringMesh.renderOrder = -2;
+  group.add(wallMesh1, wallMesh2, ringMesh, coreCloudMesh, partMesh);
+  return {
+    group,
+    geometries: [wallGeo1, wallGeo2, ringGeo, coreCloudGeo, partGeo],
+    materials: [wallMat1, wallMat2, ringMat, coreCloudMat, partMat],
+  };
 }
 
 // g_class_star.asset / Surface_fire. One instanced quad per billboard.
@@ -2757,7 +3234,7 @@ function createBloomPipeline(renderer, opts = {}) {
 export function createSystem3DView(container, systemData, options = {}) {
   const assetBase = options.assetBase || './';
   const isSol = systemData.slug === 'sol';
-  const preserveAbyss = systemData.slug === 'бездна';
+  const preserveAbyss = false;
   let dprCap = options.dprCap || 1.5;
   const onSelect = typeof options.onSelect === 'function' ? options.onSelect : () => {};
   const onContextLost = typeof options.onContextLost === 'function' ? options.onContextLost : () => {};
@@ -3302,6 +3779,17 @@ export function createSystem3DView(container, systemData, options = {}) {
   const shipAnimated = [];
   let shipStyle = options.shipStyle === 'mina' ? 'mina' : 'pbr';
 
+  if (systemData.abyssBoundary) {
+    const abTex = loadCachedTexture('assets/star/cloud.webp', true, true, null, 1);
+    const boundary = createAbyssBoundary(systemData.abyssBoundary, abTex);
+    for (const g of boundary.geometries) geometries.add(g);
+    for (const m of boundary.materials) {
+      materials.add(m);
+      starShaders.push(m);
+    }
+    scene.add(boundary.group);
+  }
+
   // Объёмные 3D-пояса астероидов (InstancedMesh, 1 draw call на пояс)
   const belts = systemData.belts || [];
   if (belts.length) {
@@ -3312,7 +3800,7 @@ export function createSystem3DView(container, systemData, options = {}) {
       // A belt can exist without any individually named asteroids of its type.
       const atlas = isOuterIce ? 'ice_asteroids' : 'asteroid';
       const rockTex = bodyMap(rock?.texture ?? `assets/planets/${atlas}_2048.webp`, true, false, null, 1);
-      const ab = createAsteroidBeltMesh(belt.radius, belt.width || 18, 420, isOuterIce, rockTex, dustTex, lightingCfg, lightPosition);
+      const ab = createAsteroidBeltMesh(belt.radius, belt.width || 18, belt.count || 420, isOuterIce, rockTex, dustTex, lightingCfg, lightPosition);
       geometries.add(ab.geo);
       materials.add(ab.mat);
       instancedBelts.push(ab.mesh);
@@ -3382,6 +3870,38 @@ export function createSystem3DView(container, systemData, options = {}) {
         structureJobs.push({ id: b.planetClass, state });
       }
       if (b.structure || b.planetClass === 'pc_habitat') tiltGroup.rotation.set(0, 0, 0);
+      if (b.planetClass === 'pc_broken') {
+        if (b.atmosphere?.color) {
+          const halo = { ...b.atmosphere, intensity: (b.atmosphere.intensity ?? 0.75) * 0.78 };
+          const atmMat = createAtmosphereMaterial(halo, lightingCfg, eclipse, false, false);
+          materials.add(atmMat);
+          const atmMesh = new THREE.Mesh(medSphere, atmMat);
+          atmMesh.scale.setScalar(r * 1.167);
+          tiltGroup.add(atmMesh);
+        }
+        if (b.hasRing && b.ringTexture) {
+          const ringInner = b.ringInner || 1.42;
+          const ringOuter = b.ringOuter || 2.15;
+          const flipV = !!b.ringFlipV;
+          const rTex = loadCachedTexture(b.ringTexture, true);
+          const rGeo = makeRadialRingGeometry(r * ringInner, r * ringOuter, 128, flipV);
+          const rMat = createRingMaterial(
+            rTex,
+            b.ringBrightness ?? 1.75,
+            group.position,
+            r,
+            eclipse.uniforms,
+            b.ringTint || null,
+            b.ringAlphaPow ?? 1.0,
+          );
+          geometries.add(rGeo);
+          materials.add(rMat);
+          const ringMesh = new THREE.Mesh(rGeo, rMat);
+          ringMesh.rotation.x = -Math.PI / 2;
+          tiltGroup.add(ringMesh);
+          state.ring = { mesh: ringMesh, uniforms: rMat.uniforms };
+        }
+      }
       if (b.planetClass === 'pc_habitat' || b.planetClass === 'pc_broken') continue;
     }
     const palette = b.isStar ? starPalette(b, isSol) : null;
@@ -3393,7 +3913,7 @@ export function createSystem3DView(container, systemData, options = {}) {
     let mat;
     if (isBlackHole && !preserveAbyss) {
       const reflectionMap = scene.background.isCubeTexture ? scene.background : envMapTex;
-      mat = createBlackHoleMaterial(reflectionMap, palette.atmosphere);
+      mat = createBlackHoleMaterial(reflectionMap, palette.atmosphere, !!b.starMaterial?.noDisk);
     } else if (isBlackHole) {
       mat = new THREE.MeshBasicMaterial({ color: '#000000', toneMapped: false });
     } else if (b.isStar && !isBrownDwarf) {
@@ -3471,7 +3991,8 @@ export function createSystem3DView(container, systemData, options = {}) {
     const mesh = new THREE.Mesh(bodyGeo, mat);
     if (!isAst && !preserveAbyss && (!b.isStar || isBrownDwarf)) state.surfaceMesh = mesh;
     // Write horizon depth before luminous surfaces can write alpha behind it.
-    if (isBlackHole && !preserveAbyss) mesh.renderOrder = -1;
+    // For noDisk black holes (Abyss), draw on top of foreground mist so the void stays pitch-black.
+    if (isBlackHole && !preserveAbyss) mesh.renderOrder = b.starMaterial?.noDisk ? 5 : -1;
     mesh.scale.setScalar(r);
     mesh.userData.body = b;
     tiltGroup.add(mesh);
@@ -3479,12 +4000,18 @@ export function createSystem3DView(container, systemData, options = {}) {
     const spin = (b.isStar ? 0.012 : 0.032) * (NEGATIVE_LOCAL_SPIN.has(b.rawName) ? -1 : 1);
     animated.push({ mesh, speed: spin });
 
-    if (isBlackHole) {
+    if (isBlackHole && !b.starMaterial?.noDisk) {
       const makeDisk = preserveAbyss ? createAccretionDisk : createLensedDisk;
       const disk = makeDisk(r, palette.corona, b.starMaterial?.diskTexture
         ? loadCachedTexture(b.starMaterial.diskTexture, true, makeDisk === createLensedDisk) : fallbackTex);
       tiltGroup.add(disk);
       starShaders.push(disk.material);
+      for (const ch of disk.children) {
+        if (ch.geometry) geometries.add(ch.geometry);
+        if (ch.material) materials.add(ch.material);
+      }
+      if (disk.geometry) geometries.add(disk.geometry);
+      if (disk.material) materials.add(disk.material);
     } else if (b.isStar && !isBrownDwarf) {
       if (starMatBundle?.fireTex) {
         const fire = createSurfaceFire(starMatBundle.fireTex, r, palette.fire, isSol ? 2800 : 950);
@@ -3702,7 +4229,7 @@ export function createSystem3DView(container, systemData, options = {}) {
     return parts.flatMap((part, i) => part.submeshes.map(sub => {
       const geometry = createModelGeometry(buffers[i], sub);
       geometries.add(geometry);
-      return { geometry, material: createStructureMaterial(sub.material, model.id), instances: part.instances };
+      return { geometry, material: createStructureMaterial(sub.material, model.id), matCfg: sub.material, instances: part.instances };
     }));
   }
 
@@ -3729,10 +4256,19 @@ export function createSystem3DView(container, systemData, options = {}) {
       root.rotation.y = -0.35;
     }
     const transform = new THREE.Object3D();
-    for (const { geometry, material, instances } of parts) {
+    for (const { geometry, material, matCfg, instances } of parts) {
+      let useMat = material;
+      if (id === 'pc_broken' && body.surfaceTexture && matCfg?.shader === 'PdxMeshPlanet') {
+        useMat = createStructureMaterial({
+          ...matCfg,
+          diffuse: body.surfaceTexture,
+          normal: body.surfaceNormal || matCfg.normal,
+          specular: body.surfaceSpecular || matCfg.specular,
+        }, id);
+      }
       const mesh = instances
-        ? new THREE.InstancedMesh(geometry, material, instances.length)
-        : new THREE.Mesh(geometry, material);
+        ? new THREE.InstancedMesh(geometry, useMat, instances.length)
+        : new THREE.Mesh(geometry, useMat);
       if (instances) {
         for (const [i, { pos, rotDeg, scale }] of instances.entries()) {
           transform.position.fromArray(pos);
