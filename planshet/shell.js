@@ -1,7 +1,7 @@
-import {C,el,MAP_SVG,storyFilterButton,filterName,load,fontLink,chipList,chipLabel,FILTER_SVG,searchAll,mentionsOf,row,rows,KIND,viewKind} from './common.js?v=64';
-import {inChip} from './filters.js?v=64';
-import {createHistory} from './history.js?v=64';
-import {sectionMenu,toggleSection,currentSection} from './home.js?v=64';
+import {C,el,MAP_SVG,storyFilterButton,filterName,load,fontLink,chipList,chipLabel,FILTER_SVG,searchAll,mentionsOf,row,rows,KIND,viewKind} from './common.js?v=65';
+import {inChip} from './filters.js?v=65';
+import {createHistory} from './history.js?v=65';
+import {sectionMenu,toggleSection,currentSection,lastOpenedSection} from './home.js?v=65';
 const HELP_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.4 2.3c-.7.3-1 .8-1 1.5v.5"/><circle class="dot" cx="12" cy="16.8" r=".6"/></svg>';
 const LENS = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15.5 15.5 21 21" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
 
@@ -363,8 +363,29 @@ export function makeShell({root, renderMain, onChange = () => {}, onHelp, onTour
     if (isSearchOpen()) { closeSearch(); return true; }
     return false;
   }
+  const isSectionOpen = () => currentSection() !== 'all' || state.stack.length > 0;
+  function toggleHomeSection() {
+    closeMenu();
+    if (isSearchOpen()) closeSearch();
+    if (state.stack.length) {
+      while (state.stack.length) goBack();
+      return;
+    }
+    if (currentSection() !== 'all') {
+      toggleSection('all');
+      root.scrollTo(0, 0);
+      return;
+    }
+    const prev = lastOpenedSection();
+    if (prev && prev !== 'all') {
+      showMain();
+      toggleSection(prev);
+      root.scrollTo(0, 0);
+    }
+  }
   return {state,ready,get C(){return C;},
     openSearch, closeSearch, toggleSearch, isSearchOpen, openMenu, closeMenu, toggleMenu, isMenuOpen, isMenuShown,
+    isSectionOpen, toggleHomeSection,
     // Режим сменился при открытой шторке — кнопка вида и «Сюжет» должны быть от нового режима (Codex, v=236).
     refreshMenu: () => { if (isMenuOpen()) renderMenu(); },
     showMain: () => ready.then(showMain),

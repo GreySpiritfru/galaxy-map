@@ -1,7 +1,7 @@
-import {getRegistry} from '../js/open-record.js?v=321';
-import {C,el,BASE,viewKind,articles,buildings,places,stories,pickedStories,newsFor,storyState,mapLink,MAP_SVG,storyColor,truth,articleModules,plain,EPOCHS,ARCHIVE,img,shortOf,chipList,plural,rows,placeSub,cardSections} from './common.js?v=64';
-import {inChip} from './filters.js?v=64';
-import {newsNow,elTile,zones,artOf,bg} from './start.js?v=64';
+import {getRegistry} from '../js/open-record.js?v=322';
+import {C,el,BASE,viewKind,articles,buildings,places,stories,pickedStories,newsFor,storyState,mapLink,MAP_SVG,storyColor,truth,articleModules,plain,EPOCHS,ARCHIVE,img,shortOf,chipList,plural,rows,placeSub,cardSections} from './common.js?v=65';
+import {inChip} from './filters.js?v=65';
+import {newsNow,elTile,zones,artOf,bg} from './start.js?v=65';
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const EASE = 'cubic-bezier(.2,.7,.2,1)';
 // Выдвинуть/задвинуть: высота коробки плавно идёт от старого содержимого к новому.
@@ -402,21 +402,27 @@ function homeLibrary(state, open) {
    Раздел 'news' остаётся в SECTIONS: в нём раскрывается новость из поиска (planshet/shell.js renderInline). */
 export const SECTIONS = [['news', 'События'], ['article', 'Статьи и лор'], ['story', 'Сюжеты'], ['place', 'Маркеры'], ['building', 'Районы и здания'], ['character', 'Персонажи']];
 const NAV = SECTIONS.filter(([k]) => k !== 'news');   // плитки главной и шторки
-let built = null, picked = new Set(), lastKind = 'all', ctx = null;
+let built = null, picked = new Set(), lastKind = 'all', lastSection = null, ctx = null;
 // Плитка — единый переключатель: открывает только свой раздел; повторное нажатие открытой — назад на «Всё».
 // Накопление нескольких разделов пробовали — «очень много тыкать» (владелец 01.11).
 export function toggleSection(k) {
   picked = new Set(picked.has(k) || k === 'all' ? [] : [k]);
   lastKind = picked.size === 1 ? [...picked][0] : 'all';
+  if (lastKind !== 'all') lastSection = lastKind;
   if (ctx.state.kind !== lastKind) ctx.state.setFilter(ctx.state.chip, lastKind);
   else renderMain(ctx.main, ctx.state, ctx.open);
 }
 export const currentSection = () => picked.size === 1 ? [...picked][0] : 'all';
+export const lastOpenedSection = () => lastSection;
 const scroller = () => ctx.main.closest('#planshet') || document.scrollingElement;
 export function renderMain(main, state, open) {
   ctx = {main, state, open};
   // Раздел выбран в фильтре — включён ровно он.
-  if (state.kind !== lastKind) { picked = new Set(state.kind === 'all' ? [] : [state.kind]); lastKind = state.kind; }
+  if (state.kind !== lastKind) {
+    picked = new Set(state.kind === 'all' ? [] : [state.kind]);
+    lastKind = state.kind;
+    if (lastKind !== 'all') lastSection = lastKind;
+  }
   const isHome = !picked.size;
   const on = SECTIONS.filter(([k]) => picked.has(k));
   const label = on.map(([, l]) => l).join(', ');

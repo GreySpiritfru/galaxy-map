@@ -1,29 +1,29 @@
-import objects from './planet-records.js?v=321';
-import { kind as bodyKind } from './planet-view.js?v=321';
+import objects from './planet-records.js?v=322';
+import { kind as bodyKind } from './planet-view.js?v=322';
 /* ============================================================
    Загрузка и инициализация карты галактики
    ============================================================ */
-import { createPanZoom, prefersReducedMotion } from './panzoom.js?v=321';
-import { closeModal } from './modal.js?v=321';
-import { openSystem, slugify, closeSystem, isSystemOpen, getOpenSystem, setSystemDecorator, setSystemTabs, setSystemPickHandler, trySystemPick, isSystemPicking, getSystemViewMode, setSystemViewMode, isSystemNodesOpen, setSystemNodesOpen, setSystem3DMarkersProvider, setSystemLabelsHidden, areSystemLabelsHidden, selectSystemMarker } from './system-view.js?v=321';
-import { currentWorldId, openWorldWindow, setSubmapCharacters, closePhenom, isPhenomOpen, setSubmapPickHandler, openSubmapView, focusSubmap, focusSubmapChar, setSubmapRecordHandler } from './phenom.js?v=321';
-import { initEditor, isEditMode, showEditorList, canEdit, showNodeEditor, applyPendingEdits, showPendingToast } from './editor.js?v=321';
-import { openStory, setCharacterNavigator, closeStory, isStoryOpen } from './stories.js?v=321';
-import { openCharacter, closeCharacter } from './characters.js?v=321';
-import { buildNodes, layoutNodes, layoutGraphView, layoutSubtree, siblingLinks, WIDE_ASPECT } from './graph.js?v=321';
-import { markerEl } from './node-window.js?v=321';
-import { registerTourHooks, startTour, tourSeen } from './tour.js?v=321';
-import { hideSplash } from './splash.js?v=321';
-import { fetchT, showLoadError } from './net.js?v=321';
-import { noteRecord, setRestorer } from './navigation.js?v=321';
-import { buildRecords, resolveAddress } from './records.js?v=321';
-import { setRegistry, setRecordOpener, openRecord, getRegistry } from './open-record.js?v=321';
-import { decodeAddress } from './address.js?v=321';
-import { findInRecord } from './find-in-text.js?v=321';
-import { setPlanshetPlayer, showPlanshet, isPlanshetShown, planshetSurface, togglePlanshetMenu, openPlanshetSearch, setPlanshetData, warmPlanshet } from './planshet.js?v=321';
-import { REF_ARTICLES } from './articles.js?v=321';
-import { LOCAL_ARTICLES } from './reader.js?v=321';
-import { hasReaderSession, openPostsReader, isPostsReaderOpen, closePostsReader } from './posts-reader.js?v=321';
+import { createPanZoom, prefersReducedMotion } from './panzoom.js?v=322';
+import { closeModal } from './modal.js?v=322';
+import { openSystem, slugify, closeSystem, isSystemOpen, getOpenSystem, setSystemDecorator, setSystemTabs, setSystemPickHandler, trySystemPick, isSystemPicking, getSystemViewMode, setSystemViewMode, isSystemNodesOpen, setSystemNodesOpen, setSystem3DMarkersProvider, setSystemLabelsHidden, areSystemLabelsHidden, selectSystemMarker, setSystemDefaultModeProvider, getLastSystemName } from './system-view.js?v=322';
+import { currentWorldId, openWorldWindow, setSubmapCharacters, closePhenom, isPhenomOpen, setSubmapPickHandler, openSubmapView, focusSubmap, focusSubmapChar, setSubmapRecordHandler } from './phenom.js?v=322';
+import { initEditor, isEditMode, showEditorList, canEdit, showNodeEditor, applyPendingEdits, showPendingToast } from './editor.js?v=322';
+import { openStory, setCharacterNavigator, closeStory, isStoryOpen } from './stories.js?v=322';
+import { openCharacter, closeCharacter } from './characters.js?v=322';
+import { buildNodes, layoutNodes, layoutGraphView, layoutSubtree, siblingLinks, WIDE_ASPECT } from './graph.js?v=322';
+import { markerEl } from './node-window.js?v=322';
+import { registerTourHooks, startTour, tourSeen } from './tour.js?v=322';
+import { hideSplash } from './splash.js?v=322';
+import { fetchT, showLoadError } from './net.js?v=322';
+import { noteRecord, setRestorer } from './navigation.js?v=322';
+import { buildRecords, resolveAddress } from './records.js?v=322';
+import { setRegistry, setRecordOpener, openRecord, getRegistry } from './open-record.js?v=322';
+import { decodeAddress } from './address.js?v=322';
+import { findInRecord } from './find-in-text.js?v=322';
+import { setPlanshetPlayer, showPlanshet, isPlanshetShown, planshetSurface, togglePlanshetMenu, openPlanshetSearch, setPlanshetData, warmPlanshet, isPlanshetSectionOpen, togglePlanshetSection } from './planshet.js?v=322';
+import { REF_ARTICLES } from './articles.js?v=322';
+import { LOCAL_ARTICLES } from './reader.js?v=322';
+import { hasReaderSession, openPostsReader, isPostsReaderOpen, closePostsReader } from './posts-reader.js?v=322';
 
 setPlanshetPlayer({hasPosts: hasReaderSession, onPosts: openPostsReader, hasEditor: isEditMode, onEditor: showEditorList});
 
@@ -187,7 +187,7 @@ function finishMapPick(p) {
 
   // Замер кадра на живом устройстве — только с ?fps=1 в адресе (js/fps.js).
   if (new URLSearchParams(location.search).has('fps')) {
-    import('./fps.js?v=321').then(m => m.startFpsMeter(svg)).catch(() => {});
+    import('./fps.js?v=322').then(m => m.startFpsMeter(svg)).catch(() => {});
   }
 
   /* Декоративный "космос" для маски — вместо плоской заливки одним цветом.
@@ -2301,8 +2301,11 @@ function finishMapPick(p) {
     viewTweenId = requestAnimationFrame(step);
   }
 
-  const mapSwitchBtn = viewSwitch.querySelector('.view-switch-btn[data-view="map"]');
-  const mapSwitchLabel = mapSwitchBtn?.querySelector('.dock-label');
+  setSystemDefaultModeProvider(() => {
+    const mapMode = viewMode === 'nodes' ? mapModeBeforeNodes : viewMode;
+    return mapMode === 'graphics' ? 'graphics' : 'scheme';
+  });
+
   function activeDockView() {
     if (isSystemOpen()) {
       if (isSystemNodesOpen()) return 'nodes';
@@ -2312,7 +2315,16 @@ function finishMapPick(p) {
   }
   function updateViewSelection() {
     const active = activeDockView();
-    viewSwitchBtns.forEach(btn => btn.classList.toggle('active', !isPostsReaderOpen() && btn.dataset.view === active));
+    const readerOpen = isPostsReaderOpen();
+    const sysOn = isSystemOpen();
+    const nodesDeep = active === 'nodes' && (sysOn ? isSystemNodesOpen() : nodesArrangement === 'planshet') && isPlanshetSectionOpen();
+    const sysDeep = sysOn && !isSystemNodesOpen() && (active === 'map' || active === 'graphics');
+    viewSwitchBtns.forEach(btn => {
+      const isActive = !readerOpen && btn.dataset.view === active;
+      btn.classList.toggle('active', isActive);
+      const isDeep = isActive && (btn.dataset.view === 'nodes' ? nodesDeep : sysDeep);
+      btn.classList.toggle('is-deep', isDeep);
+    });
     placeViewLens();
   }
   let dockSystem = null;
@@ -2321,8 +2333,6 @@ function finishMapPick(p) {
     const sysOn = isSystemOpen();
     const opened = sysOn ? getOpenSystem() : null;
     const nodesOn = sysOn ? isSystemNodesOpen() : (viewMode === 'nodes' && nodesArrangement === 'planshet');
-    if (mapSwitchLabel) mapSwitchLabel.textContent = sysOn ? 'Схема' : 'Карта';
-    if (mapSwitchBtn) mapSwitchBtn.setAttribute('aria-label', sysOn ? 'Схема' : 'Карта');
     updateViewSelection();
     const brand = document.getElementById('planshetBrand');
     const name = !nodesOn && opened ? opened.name : '';
@@ -2337,6 +2347,7 @@ function finishMapPick(p) {
     }
   }
   document.addEventListener('reader-change', updateViewSelection);
+  document.addEventListener('planshet-change', updateViewSelection);
   document.addEventListener('system-change', syncSystemDockUi);
 
   function updateViewModeUi() {
@@ -2536,17 +2547,22 @@ function finishMapPick(p) {
   viewSwitchBtns.forEach(btn => {
     btn.addEventListener('click', async () => {
       const seq = ++systemSwitchSeq;
+      const target = btn.dataset.view;
       const fromReader = isPostsReaderOpen();
+      const wasActive = !fromReader && btn.classList.contains('active');
       if (fromReader) closePostsReader(false);
       if (isSystemOpen()) {
-        const target = btn.dataset.view;
-        if (!fromReader && (target === 'map' || target === 'graphics') && btn.classList.contains('active')) {
-          closeSystem();
-          return;
-        }
         if (target === 'nodes') {
+          if (wasActive && isSystemNodesOpen()) {
+            togglePlanshetSection();
+            return;
+          }
           setSystemNodesOpen(true);
           showPlanshet(true);
+          return;
+        }
+        if (wasActive && (target === 'map' || target === 'graphics')) {
+          closeSystem();
           return;
         }
         if (target === 'graphics') {
@@ -2565,7 +2581,20 @@ function finishMapPick(p) {
         showPlanshet(false);
         return;
       }
-      void setViewMode(btn.dataset.view, false, null, 'planshet', fromReader);
+      if (wasActive) {
+        if (target === 'nodes' && nodesArrangement === 'planshet') {
+          togglePlanshetSection();
+          return;
+        }
+        if (target === 'map' || target === 'graphics') {
+          const lastSys = getLastSystemName();
+          if (lastSys) {
+            void openSystem(lastSys);
+            return;
+          }
+        }
+      }
+      void setViewMode(target, false, null, 'planshet', fromReader);
     });
   });
 

@@ -5,10 +5,10 @@
    игрока, к сайту/репозиторию отношения не имеет) надпись «Феном ▴» мягко пульсирует,
    чтобы её было видно, но не мигает резко и не лезет с окном сама.
    ============================================================ */
-import { showLoadError } from './net.js?v=321';
-import { openModal, closeModal } from './modal.js?v=321';
-import { startTour, tourSeen } from './tour.js?v=321';
-import { quoteHtml, initQuotes } from './quotes.js?v=321';
+import { showLoadError } from './net.js?v=322';
+import { openModal, closeModal } from './modal.js?v=322';
+import { startTour, tourSeen } from './tour.js?v=322';
+import { quoteHtml, initQuotes } from './quotes.js?v=322';
 
 const ONBOARDING_SEEN_KEY = 'galaxyMapOnboardingSeen';
 const helpBtn = document.getElementById('helpBtn');
@@ -52,7 +52,7 @@ function showOnboarding() {
         ${quoteHtml(`<ul>
           <li><b>Феном ▴</b> открывает шторку: схема корабля-города, разделы планшета, выбор сюжета, «Меньше подписей» (в нодах на её месте — «Граф связей») и эта справка.</li>
           <li>🔍 ищет по всему Феному в любом режиме. Закрыл найденную запись — снова видишь результаты.</li>
-          <li>Справа режимы. <b>Ноды</b> — планшет: события, сюжеты, маркеры, районы и здания, персонажи и статьи; разделы — плитками на его главной. <b>Карта</b> — с границами фракций, <b>Графика</b> — без них.</li>
+          <li>Справа режимы. <b>Ноды</b> — планшет: события, сюжеты, маркеры, районы и здания, персонажи и статьи; разделы — плитками на его главной. <b>Схема</b> — с границами фракций, <b>Графика</b> — без них.</li>
           <li>«Меньше подписей» (в шторке) включено сразу, так карта быстрее: видны только бирюзовые системы, в них можно зайти. Выключи, чтобы при приближении видеть названия всех систем.</li>
         </ul>`)}
       </div>
@@ -98,7 +98,7 @@ helpBtn.addEventListener('click', () => {
   });
   document.getElementById('helpGameBtn')?.addEventListener('click', () => {
     closeModal();
-    import('./flappy.js?v=321').then(m => m.openFlappy(),
+    import('./flappy.js?v=322').then(m => m.openFlappy(),
       () => showLoadError('Игра не загрузилась — проверь соединение.'));
   });
   planshetBrand?.classList.remove('pulse');

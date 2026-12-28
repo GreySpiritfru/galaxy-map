@@ -934,6 +934,55 @@ body.pv-docked:not(:has(#planshet.overlay-open, .phenom-overlay.open, .story-ove
   stroke-linejoin: round;
 }
 .dock-svg-dot { fill: currentColor; stroke: none; }
+.dock-svg-bg {
+  fill: currentColor;
+  stroke: none;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+.dock-svg-fg {
+  transform-box: view-box;
+  transform-origin: 12px 12px;
+  transition: transform 0.2s ease, stroke 0.2s ease;
+}
+.dock-svg-map-body,
+.dock-svg-map-folds,
+.dock-svg-node {
+  transition: fill 0.2s ease, stroke 0.2s ease;
+}
+/* Инвертированный «нажатый» значок внутри системы или раздела «Нод»:
+   заливка цветом активной кнопки (#AFEEEE), внутренние линии — тёмные. */
+.dock-modes .dock-item.is-deep .dock-svg-map-body {
+  fill: currentColor;
+  stroke: currentColor;
+}
+.dock-modes .dock-item.is-deep .dock-svg-map-folds {
+  stroke: #0c1016;
+  stroke-width: 2;
+}
+.dock-modes .dock-item.is-deep .dock-svg-bg {
+  opacity: 1;
+}
+.dock-modes .dock-item.is-deep .dock-svg-graphics .dock-svg-fg {
+  transform: scale(0.84);
+  stroke: #0c1016;
+  stroke-width: 1.95;
+}
+.dock-modes .dock-item.is-deep .dock-svg-graphics .dock-svg-dot {
+  fill: #0c1016;
+}
+.dock-modes .dock-item.is-deep .dock-svg-nodes .dock-svg-fg {
+  transform: scale(0.82);
+  stroke: #0c1016;
+  stroke-width: 1.9;
+}
+.dock-modes .dock-item.is-deep .dock-svg-nodes .dock-svg-node {
+  fill: #0c1016;
+  stroke: #0c1016;
+}
+@media (prefers-reduced-motion: reduce) {
+  .dock-svg-bg, .dock-svg-fg, .dock-svg-map-body, .dock-svg-map-folds, .dock-svg-node { transition: none; }
+}
 
 /* Переключатель режима — капсула с «линзой» под активным разделом. */
 /* Режимы — прямо на панели (v=233, владелец: светлую подложку-таблетку v=230 убрать; тёмная таблетка теперь у «Феном»

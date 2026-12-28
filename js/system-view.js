@@ -1,10 +1,10 @@
 /* ============================================================
    П.3: полноэкранный просмотр системы (2D SVG «Схема» + 3D «Графика»)
    ============================================================ */
-import { createInspector } from './planet-view.js?v=321';
-import { createPanZoom } from './panzoom.js?v=321';
-import { openIframeModal, closeModal, isDockedWith, escapeHtml } from './modal.js?v=321';
-import { fetchT } from './net.js?v=321';
+import { createInspector } from './planet-view.js?v=322';
+import { createPanZoom } from './panzoom.js?v=322';
+import { openIframeModal, closeModal, isDockedWith, escapeHtml } from './modal.js?v=322';
+import { fetchT } from './net.js?v=322';
 
 export const SYS3D_VERSION = 62;
 const SYSTEM_MODE_KEY = 'galaxySystemViewMode';
@@ -17,12 +17,14 @@ const systemMapTab = document.getElementById('systemMapTab');
 const systemLoreBtn = document.getElementById('systemLore');
 const systemLoreLabel = systemLoreBtn.querySelector('.tabbar-btn-label');
 const systemToolbarEl = document.querySelector('.system-toolbar');
-let systemViewMode = 'graphics';
+let systemViewMode = null;
 try {
   const saved = localStorage.getItem(SYSTEM_MODE_KEY);
   if (saved === 'scheme' || saved === 'graphics') systemViewMode = saved;
 } catch (e) {}
 
+let defaultModeProvider = null;
+let lastSystemName = null;
 let systemNodesOpen = false;
 let modeToken = 0;
 let systemLabelsHidden = false;
@@ -146,11 +148,24 @@ function hasBlockingOverlay() {
   );
 }
 
+function resolveSystemMode() {
+  if (systemViewMode === 'scheme' || systemViewMode === 'graphics') return systemViewMode;
+  return defaultModeProvider?.() === 'graphics' ? 'graphics' : 'scheme';
+}
+
+export function setSystemDefaultModeProvider(fn) {
+  defaultModeProvider = fn;
+}
+
+export function getLastSystemName() {
+  return lastSystemName;
+}
+
 export function sync3DPause() {
   if (!view3d) return;
   const shouldPause = document.hidden
     || !isSystemOpen()
-    || systemViewMode !== 'graphics'
+    || resolveSystemMode() !== 'graphics'
     || systemNodesOpen
     || hasBlockingOverlay();
   view3d.setPaused(shouldPause);
@@ -202,13 +217,13 @@ export function setSystemNodesOpen(on, focusId) {
   systemNodesOpen = next;
   document.body.classList.toggle('system-nodes', systemNodesOpen);
   notifySystemChange();
-  if (!next && current && current.has3d !== false && systemViewMode === 'graphics' && !view3d) {
+  if (!next && current && current.has3d !== false && resolveSystemMode() === 'graphics' && !view3d) {
     void setSystemViewMode('graphics', { focusId, silent: true });
   }
 }
 
 export function getSystemViewMode() {
-  return current?.has3d && systemViewMode === 'graphics' ? 'graphics' : 'scheme';
+  return current?.has3d && resolveSystemMode() === 'graphics' ? 'graphics' : 'scheme';
 }
 
 export function setSystem3DMarkersProvider(fn) {
@@ -509,7 +524,7 @@ export async function openSystem(name, opts = {}) {
     const fromNodes = systemNodesOpen;
     if (fromNodes) setSystemNodesOpen(false, opts.focusId);
     if (systemDecorator) systemDecorator({ slug, svg: current.svg, pz: current.pz, focusId: opts.focusId });
-    if (systemViewMode === 'graphics') {
+    if (resolveSystemMode() === 'graphics') {
       if (view3d && opts.focusId) view3d.focusById(opts.focusId);
       else if (!view3d && !fromNodes && current.has3d !== false) {
         await setSystemViewMode('graphics', { focusId: opts.focusId, silent: true });
@@ -525,6 +540,7 @@ export async function openSystem(name, opts = {}) {
   if (systemToast) systemToast.hidden = true;
   systemContainer.innerHTML = '';
   systemContainer.hidden = false;
+  lastSystemName = name;
   current = { slug, name, svg: null, pz: null, has3d: null, focusId: opts.focusId };
   const opened = current;
   systemMapTab.classList.add('active');
@@ -539,7 +555,7 @@ export async function openSystem(name, opts = {}) {
   if (current !== opened) return;
   opened.has3d = !!manifest[slug];
   if (token !== modeToken) return;
-  if (systemViewMode === 'graphics' && opened.has3d) {
+  if (resolveSystemMode() === 'graphics' && opened.has3d) {
     const ok = await mount3DView(opened, opened.focusId, token);
     if (!ok || current !== opened || token !== modeToken) return;
   }

@@ -11,15 +11,15 @@
    .over-map), шторка — над прозрачной подложкой (тап мимо — закрыть), поиск — своим экраном, как в «Нодах».
    Закрыли и то и другое — поверхность снова прячется. Раздел из шторки и новость из поиска — в «Ноды».
    ============================================================ */
-import { systemMenu } from './system-menu.js?v=321';
-import { loadMirrorDoc } from './reader.js?v=321';
-import { closePostsReader, isPostsReaderOpen } from './posts-reader.js?v=321';
-import { wakePanel } from './panel-idle.js?v=321';
+import { systemMenu } from './system-menu.js?v=322';
+import { loadMirrorDoc } from './reader.js?v=322';
+import { closePostsReader, isPostsReaderOpen } from './posts-reader.js?v=322';
+import { wakePanel } from './panel-idle.js?v=322';
 
 const root = document.getElementById('planshet');
 const dock = document.getElementById('controls');
 // Версия модулей planshet/ — та же, что ?v= в их импортах и у planshet.css.
-const PV = 64;
+const PV = 65;
 let shell = null, loading = null;
 // nodesOn — планшет показан режимом «Ноды» (showPlanshet); over — открыт над картой шторкой или поиском.
 let nodesOn = false, over = false;
@@ -214,6 +214,8 @@ export function showPlanshet(on) {
 
 export const isPlanshetShown = () => !!root && !root.hidden;
 export const planshetSurface = () => root;
+export const isPlanshetSectionOpen = () => !!shell && shell.isSectionOpen();
+export const togglePlanshetSection = () => { if (shell) shell.toggleHomeSection(); };
 
 // Шторка «Феном ▴» и поиск — после загрузки данных (до неё разделам нечего показать). Не в «Нодах» — над картой.
 let menuWaiting = false, menuReady = false;   // первая загрузка: повторный тап не встаёт в очередь (ночной аудит, п.9)
