@@ -2329,10 +2329,20 @@ function finishMapPick(p) {
   }
   let dockSystem = null;
   let dockNodesOn;
+  let dockSwapResolved = false;
   function syncSystemDockUi() {
     const sysOn = isSystemOpen();
     const opened = sysOn ? getOpenSystem() : null;
     const nodesOn = sysOn ? isSystemNodesOpen() : (viewMode === 'nodes' && nodesArrangement === 'planshet');
+    if (opened !== dockSystem) {
+      dockSwapResolved = false;
+      if (!opened) viewSwitch.classList.remove('swap-modes');
+    }
+    if (opened && !dockSwapResolved && opened.has3d !== null) {
+      dockSwapResolved = true;
+      const galaxyMode = (viewMode === 'nodes' ? mapModeBeforeNodes : viewMode) === 'graphics' ? 'graphics' : 'scheme';
+      viewSwitch.classList.toggle('swap-modes', galaxyMode !== getSystemViewMode());
+    }
     updateViewSelection();
     const brand = document.getElementById('planshetBrand');
     const name = !nodesOn && opened ? opened.name : '';

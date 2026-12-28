@@ -1006,6 +1006,13 @@ body.pv-docked:not(:has(#planshet.overlay-open, .phenom-overlay.open, .story-ove
   background: none;
 }
 .dock-modes .dock-item.active { color: #AFEEEE; }
+.dock-modes .dock-item[data-view="nodes"] { order: 0; }
+.dock-modes .dock-item[data-view="map"] { order: 1; }
+.dock-modes .dock-item[data-view="graphics"] { order: 2; }
+/* Раздельный режим (галактика ≠ система): активная кнопка системы встаёт
+   на место активной кнопки галактики, чтобы выход и возврат были в одну точку. */
+.dock-modes.swap-modes .dock-item[data-view="map"] { order: 2; }
+.dock-modes.swap-modes .dock-item[data-view="graphics"] { order: 1; }
 
 /* ===== Слева — «Феном ▴» и 🔍 (v=229: снова надпись и лупа без подписи, как в v=227; значок-маркер и подпись
    «Поиск» v=228 владелец не просил). Все три режима видны в любом режиме, «Ноды» тоже. ===== */
