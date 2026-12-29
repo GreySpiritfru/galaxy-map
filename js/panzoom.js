@@ -341,8 +341,13 @@ export function createPanZoom(svg, opts) {
     fling = {vx, vy, last: now, raf: 0};
     const step = (t) => {
       if (!fling) return;
-      // Метка кадра бывает раньше performance.now() обработчика — без отрицательного шага.
+      // Первый кадр может быть помечен раньше отпускания. Нулевой шаг
+      // нельзя принимать за упор в край или сдвигать начало инерции назад.
       const d = Math.max(0, Math.min(64, t - fling.last));
+      if (!d) {
+        fling.raf = requestAnimationFrame(step);
+        return;
+      }
       fling.last = t;
       // Путь за кадр — интеграл экспоненты, а не v·dt: не зависит от частоты кадров.
       const k = (1 - Math.exp(-FLING_DECAY * d)) / FLING_DECAY;

@@ -1,29 +1,29 @@
-import objects from './planet-records.js?v=328';
-import { kind as bodyKind } from './planet-view.js?v=328';
+import objects from './planet-records.js?v=329';
+import { kind as bodyKind } from './planet-view.js?v=329';
 /* ============================================================
    Загрузка и инициализация карты галактики
    ============================================================ */
-import { createPanZoom, prefersReducedMotion } from './panzoom.js?v=328';
-import { closeModal } from './modal.js?v=328';
-import { openSystem, slugify, closeSystem, isSystemOpen, getOpenSystem, setSystemDecorator, setSystemTabs, setSystemPickHandler, trySystemPick, isSystemPicking, getSystemViewMode, setSystemViewMode, isSystemNodesOpen, setSystemNodesOpen, setSystem3DMarkersProvider, setSystemLabelsHidden, areSystemLabelsHidden, selectSystemMarker, setSystemDefaultModeProvider, getLastSystemName } from './system-view.js?v=328';
-import { currentWorldId, openWorldWindow, setSubmapCharacters, closePhenom, isPhenomOpen, setSubmapPickHandler, openSubmapView, focusSubmap, focusSubmapChar, setSubmapRecordHandler } from './phenom.js?v=328';
-import { initEditor, isEditMode, showEditorList, canEdit, showNodeEditor, applyPendingEdits, showPendingToast } from './editor.js?v=328';
-import { openStory, setCharacterNavigator, closeStory, isStoryOpen } from './stories.js?v=328';
-import { openCharacter, closeCharacter } from './characters.js?v=328';
-import { buildNodes, layoutNodes, layoutGraphView, layoutSubtree, siblingLinks, WIDE_ASPECT } from './graph.js?v=328';
-import { markerEl } from './node-window.js?v=328';
-import { registerTourHooks, startTour, tourSeen } from './tour.js?v=328';
-import { hideSplash } from './splash.js?v=328';
-import { fetchT, showLoadError } from './net.js?v=328';
-import { noteRecord, setRestorer } from './navigation.js?v=328';
-import { buildRecords, resolveAddress } from './records.js?v=328';
-import { setRegistry, setRecordOpener, openRecord, getRegistry } from './open-record.js?v=328';
-import { decodeAddress } from './address.js?v=328';
-import { findInRecord } from './find-in-text.js?v=328';
-import { setPlanshetPlayer, showPlanshet, isPlanshetShown, planshetSurface, togglePlanshetMenu, openPlanshetSearch, setPlanshetData, warmPlanshet, isPlanshetSectionOpen, togglePlanshetSection } from './planshet.js?v=328';
-import { REF_ARTICLES } from './articles.js?v=328';
-import { LOCAL_ARTICLES } from './reader.js?v=328';
-import { hasReaderSession, openPostsReader, isPostsReaderOpen, closePostsReader } from './posts-reader.js?v=328';
+import { createPanZoom, prefersReducedMotion } from './panzoom.js?v=329';
+import { closeModal } from './modal.js?v=329';
+import { openSystem, slugify, closeSystem, isSystemOpen, getOpenSystem, setSystemDecorator, setSystemTabs, setSystemPickHandler, trySystemPick, isSystemPicking, getSystemViewMode, setSystemViewMode, isSystemNodesOpen, setSystemNodesOpen, setSystem3DMarkersProvider, setSystemLabelsHidden, areSystemLabelsHidden, selectSystemMarker, setSystemDefaultModeProvider, getLastSystemName } from './system-view.js?v=329';
+import { currentWorldId, openWorldWindow, setSubmapCharacters, closePhenom, isPhenomOpen, setSubmapPickHandler, openSubmapView, focusSubmap, focusSubmapChar, setSubmapRecordHandler } from './phenom.js?v=329';
+import { initEditor, isEditMode, showEditorList, canEdit, showNodeEditor, applyPendingEdits, showPendingToast } from './editor.js?v=329';
+import { openStory, setCharacterNavigator, closeStory, isStoryOpen } from './stories.js?v=329';
+import { openCharacter, closeCharacter } from './characters.js?v=329';
+import { buildNodes, layoutNodes, layoutGraphView, layoutSubtree, siblingLinks, WIDE_ASPECT } from './graph.js?v=329';
+import { markerEl } from './node-window.js?v=329';
+import { registerTourHooks, startTour, tourSeen } from './tour.js?v=329';
+import { hideSplash } from './splash.js?v=329';
+import { fetchT, showLoadError } from './net.js?v=329';
+import { noteRecord, setRestorer } from './navigation.js?v=329';
+import { buildRecords, resolveAddress } from './records.js?v=329';
+import { setRegistry, setRecordOpener, openRecord, getRegistry } from './open-record.js?v=329';
+import { decodeAddress } from './address.js?v=329';
+import { findInRecord } from './find-in-text.js?v=329';
+import { setPlanshetPlayer, showPlanshet, isPlanshetShown, planshetSurface, togglePlanshetMenu, openPlanshetSearch, setPlanshetData, warmPlanshet, isPlanshetSectionOpen, togglePlanshetSection } from './planshet.js?v=329';
+import { REF_ARTICLES } from './articles.js?v=329';
+import { LOCAL_ARTICLES } from './reader.js?v=329';
+import { hasReaderSession, openPostsReader, isPostsReaderOpen, closePostsReader } from './posts-reader.js?v=329';
 
 setPlanshetPlayer({hasPosts: hasReaderSession, onPosts: openPostsReader, hasEditor: isEditMode, onEditor: showEditorList});
 
@@ -187,7 +187,7 @@ function finishMapPick(p) {
 
   // Замер кадра на живом устройстве — только с ?fps=1 в адресе (js/fps.js).
   if (new URLSearchParams(location.search).has('fps')) {
-    import('./fps.js?v=328').then(m => m.startFpsMeter(svg)).catch(() => {});
+    import('./fps.js?v=329').then(m => m.startFpsMeter(svg)).catch(() => {});
   }
 
   /* Декоративный "космос" для маски — вместо плоской заливки одним цветом.
@@ -574,8 +574,24 @@ function finishMapPick(p) {
       graphicsPreview.remove();
     }, {once: true});
     graphicsPreview.setAttribute('href', `${GRAPHICS_DIR}preview.webp?v=${GRAPHICS_VER}`);
+    // У SVG событие load ещё не гарантирует готовности к увеличению.
+    // Загружаем файлы параллельно, но показываем поверх превью по одному
+    // после decode: иначе при первом щипке WebView разом готовит всю сетку.
+    let preparation = Promise.resolve();
     graphicsTiles.forEach(t => {
       t.addEventListener('error', () => t.remove(), {once: true});
+      if (typeof t.decode === 'function') {
+        t.setAttribute('decoding', 'async');
+        t.setAttribute('visibility', 'hidden');
+        t.addEventListener('load', () => {
+          preparation = preparation.then(async () => {
+            await new Promise(requestAnimationFrame);
+            if (!t.isConnected) return;
+            try { await t.decode(); } catch { /* Загруженный тайл покажет сам SVG. */ }
+            t.removeAttribute('visibility');
+          });
+        }, {once: true});
+      }
       t.setAttribute('href', t.dataset.src);
     });
   }
