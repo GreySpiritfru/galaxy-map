@@ -262,10 +262,10 @@
       "isMoon": false,
       "moonOf": null,
       "hasRing": false,
-      "texture": "assets/planets/arid_05_2048.webp",
-      "normalMap": "assets/planets/arid_05_normal_2048.webp",
+      "texture": "assets/planets/savannah_05_2048.webp",
+      "normalMap": "assets/planets/savannah_05_normal_2048.webp",
       "normalHasEmissive": false,
-      "specularMap": "assets/planets/arid_05_spec_2048.webp",
+      "specularMap": "assets/planets/savannah_05_spec_2048.webp",
       "hasWaterMask": true,
       "nightLights": "assets/planets/night_lights_2048.webp",
       "colonized": true,
@@ -281,7 +281,7 @@
         "width": 0.5
       },
       "entity": 1,
-      "entityName": "arid_planet_mars_entity",
+      "entityName": "savannah_planet_mars_entity",
       "ringTexture": null
     },
     {

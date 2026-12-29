@@ -349,7 +349,7 @@ export default {
       "name": "Цекоран CIII",
       "planetClass": "pc_barren",
       "moonOf": 8445,
-      "x": -500.0,
+      "x": -543.72336,
       "y": 121.99858
     },
     {
@@ -358,7 +358,7 @@ export default {
       "planetClass": "pc_barren_cold",
       "moonOf": 8449,
       "isMoon": true,
-      "x": -500.0,
+      "x": -554.72488,
       "y": 111.80218
     }
   ],
@@ -765,7 +765,7 @@ export default {
   "бездна": [
     {
       "id": 7701,
-      "name": "Чёрная дыра Валендана",
+      "name": "Бездна",
       "planetClass": "pc_black_hole",
       "isStar": true,
       "x": -0.0,
@@ -773,17 +773,24 @@ export default {
     },
     {
       "id": 7702,
-      "name": "Чёрная дыра Валендана I",
+      "name": "Аскалхорн",
       "planetClass": "pc_broken",
-      "x": 57.7506,
-      "y": -54.67159
+      "x": 56.6,
+      "y": -53.7
     },
     {
       "id": 7703,
-      "name": "Чёрная дыра Валендана II",
-      "planetClass": "pc_barren_cold",
-      "x": -119.68112,
-      "y": 29.64477
+      "name": "Эфрион",
+      "planetClass": "pc_broken",
+      "x": -114.6,
+      "y": 28.2
+    },
+    {
+      "id": 7704,
+      "name": "X-STATIX",
+      "planetClass": "pc_habitat",
+      "x": 158.0,
+      "y": 147.2
     }
   ],
   "тальзеур": [
@@ -864,8 +871,8 @@ export default {
       "id": 3347,
       "name": "VIR-426",
       "planetClass": "pc_ice_asteroid",
-      "x": -98.5548,
-      "y": -68.49
+      "x": -108.84064,
+      "y": -50.57316
     },
     {
       "id": 3348,

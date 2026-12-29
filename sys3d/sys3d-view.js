@@ -1,12 +1,13 @@
 import * as THREE from '../js/vendor/three/three.module.min.js?v=3';
 import { OrbitControls } from '../js/vendor/three/OrbitControls.js?v=3';
-import { createMarkers, phenomMarker } from './markers.js?v=62';
-import { makeStructureFallback } from './structures.js?v=62';
-import { createProgressive } from './progressive.js?v=62';
+import { createMarkers, phenomMarker } from './markers.js?v=64';
+import { makeStructureFallback } from './structures.js?v=64';
+import { createProgressive } from './progressive.js?v=64';
 
 const SYSTEM_FOV = 30;
 const ORBIT_SEGMENTS = 128;
 const TAU = 2 * Math.PI;
+const ORBIT_SPEED_SCALE = 0.6;
 // Transparent overlays change scene colour without writing the inverse emission mask.
 const preserveSceneAlpha = {
   blending: THREE.CustomBlending,
@@ -36,6 +37,15 @@ const SOL_BODIES = {
 };
 // Uranus already spins retrograde relative to the orbital plane at 97.8°.
 const NEGATIVE_LOCAL_SPIN = new Set(['NAME_Venus', 'NAME_134340_Pluto']);
+const SOL_MOON_INCLINATIONS = {
+  NAME_Luna: 5.14,
+  NAME_Io: 0.04,
+  NAME_Europa: 0.47,
+  NAME_Ganymede: 0.20,
+  NAME_Callisto: 0.19,
+  NAME_Titan: 0.35,
+  NAME_Triton: 23.1,
+};
 
 function isAsteroid(body) {
   return body.planetClass?.includes('asteroid') && !body.spherical;
@@ -49,7 +59,25 @@ function bodySeed(id) {
 
 function orbitOmega(orbit, isMoon) {
   if (orbit <= 0) return 0;
-  return TAU / (isMoon ? 48 * (orbit / 8) ** 1.2 : 210 * (orbit / 60) ** 1.5);
+  return (TAU / (isMoon ? 48 * (orbit / 8) ** 1.2 : 210 * (orbit / 60) ** 1.5)) * ORBIT_SPEED_SCALE;
+}
+
+function planeTiltQuat(node, angleRad) {
+  return new THREE.Quaternion().setFromAxisAngle(
+    new THREE.Vector3(Math.sin(node), 0, Math.cos(node)),
+    angleRad,
+  );
+}
+
+function planetAxialTiltDeg(body, baseOrbit) {
+  const u = bodySeed(`${body.id}:tilt`);
+  if (body.planetClass === 'pc_molten' && baseOrbit < 55 && bodySeed(`${body.id}:tidal`) < 0.6) {
+    return 0.8 + 6.2 * u;
+  }
+  if (u < 0.20) return 0.5 + (u / 0.20) * 5.5;
+  if (u < 0.70) return 8.0 + ((u - 0.20) / 0.50) * 25.0;
+  if (u < 0.90) return 35.0 + ((u - 0.70) / 0.20) * 29.0;
+  return 78.0 + ((u - 0.90) / 0.10) * 50.0;
 }
 
 function rotateXZ(x, z, angle) {
@@ -59,8 +87,8 @@ function rotateXZ(x, z, angle) {
 }
 
 /**
- * Пропорции Real Space: газовые гиганты заметно крупнее лун (Сатурн ~6× Титана),
- * чтобы кольца Сатурна заканчивались вплотную к орбите Титана.
+ * Пропорции Real Space: газовые гиганты заметно крупнее планет и лун (Сатурн ~6.9 > Титана),
+ * чтобы кольца Сатурна заканчивались до орбиты Титана, а каменистые миры не перерастали гигантов.
  */
 function bodyRadius(body) {
   const size = Math.max(1, body.size || 10);
@@ -70,15 +98,15 @@ function bodyRadius(body) {
     return (es / 20) * (7.5 + size * 0.14);
   }
   if (body.isMoon) {
-    return Math.max(0.75, 0.35 + size * 0.105);
+    return Math.max(0.75, 0.34 + size * 0.108 + Math.max(0, size - 9) * 0.055);
   }
   if (isAsteroid(body)) {
     return Math.max(0.65, 0.35 + size * 0.08);
   }
   if (body.planetClass === 'pc_gas_giant') {
-    return (es / 14) * (1.2 + size * 0.165);
+    return (es / 14) * (4.45 + Math.max(0, size - 18) * 0.144);
   }
-  return (es / 11) * (0.65 + size * 0.16);
+  return (es / 11) * (0.55 + 0.25 * (size ** 0.80));
 }
 
 function makeDustTexture() {
@@ -3537,8 +3565,14 @@ export function createSystem3DView(container, systemData, options = {}) {
     const period = body.isMoon ? sol?.[2] : isSol ? SOL_ORBITS.get(body.orbit)?.[0] : null;
     const state = {
       body, sol, baseRadius, radius: baseRadius, orbit: body.orbit,
-      omega: period ? TAU / period : orbitOmega(body.orbit, body.isMoon),
+      omega: period ? (TAU / period) * ORBIT_SPEED_SCALE : orbitOmega(body.orbit, body.isMoon),
       group: new THREE.Group(), moons: [],
+      orbitQuat: new THREE.Quaternion(),
+      equatorQuat: new THREE.Quaternion(),
+      tiltQuat: new THREE.Quaternion(),
+      spinSign: 1,
+      isSatellite: false,
+      hasOrbitLine: false,
     };
     states.set(body.id, state);
     return state;
@@ -3546,12 +3580,19 @@ export function createSystem3DView(container, systemData, options = {}) {
   const stars = bodies.filter(state => state.body.isStar);
   const primary = stars.find(state => state.body.id === lightingCfg.sourceId) ?? stars[0];
   const lensStar = primary?.body.starKind === 'blackHole' ? null : primary;
-  const centralStar = stars.length === 1 ? stars[0].body : null;
-  const orbitCenter = { x: centralStar?.x ?? 0, z: centralStar?.y ?? 0 };
+  const centralStarState = stars.length === 1
+    ? stars[0]
+    : (stars.find(s => Math.hypot(s.body.x, s.body.y) < 1.0) ?? null);
+  const orbitCenter = { x: centralStarState?.body.x ?? 0, z: centralStarState?.body.y ?? 0 };
   for (const state of bodies) {
     const { body } = state;
     state.parent = states.get(body.moonOf);
     state.parent?.moons.push(state);
+    state.isSatellite = Boolean(state.parent && !state.parent.body.isStar);
+    if (body.isMoon && state.parent && state.baseRadius > state.parent.baseRadius * 0.72) {
+      state.baseRadius = state.parent.baseRadius * 0.72;
+      state.radius = state.baseRadius;
+    }
     state.dx = body.x - (state.parent?.body.x ?? orbitCenter.x);
     state.dz = body.y - (state.parent?.body.y ?? orbitCenter.z);
     state.savedRadius = Math.hypot(state.dx, state.dz);
@@ -3559,8 +3600,120 @@ export function createSystem3DView(container, systemData, options = {}) {
     // the saved position and measure the circle from the center used by this view.
     state.baseOrbit = Math.abs(body.orbit - state.savedRadius) <= Math.max(0.1, state.savedRadius * 0.02)
       ? body.orbit : state.savedRadius;
-    if (!isSol && !body.isStar) state.omega = orbitOmega(state.baseOrbit, body.isMoon);
+    if (!isSol && !body.isStar) state.omega = orbitOmega(state.baseOrbit, state.isSatellite);
+    if (!body.isStar) state.hasOrbitLine = state.savedRadius > 0;
   }
+  if (stars.length === 1) {
+    stars[0].omega = 0;
+    stars[0].hasOrbitLine = false;
+  } else if (centralStarState) {
+    for (const s of stars) {
+      if (s === centralStarState) {
+        s.omega = 0;
+        s.hasOrbitLine = false;
+      } else {
+        s.omega = orbitOmega(s.baseOrbit, false);
+        s.hasOrbitLine = s.savedRadius > 0;
+      }
+    }
+  } else {
+    const clusterStars = stars.filter(s => s.savedRadius <= 80);
+    const avgClusterOrbit = clusterStars.length
+      ? clusterStars.reduce((sum, s) => sum + s.baseOrbit, 0) / clusterStars.length
+      : 0;
+    const clusterOmega = orbitOmega(avgClusterOrbit, false);
+    for (const s of stars) {
+      if (s.savedRadius <= 80) {
+        s.omega = clusterOmega;
+        s.hasOrbitLine = false;
+      } else {
+        s.omega = orbitOmega(s.baseOrbit, false);
+        s.hasOrbitLine = true;
+      }
+    }
+  }
+
+  const tmpEuler = new THREE.Euler(0, 0, 0, 'YXZ');
+  for (const state of bodies) {
+    if (state.isSatellite) continue;
+    const b = state.body;
+    state.spinSign = NEGATIVE_LOCAL_SPIN.has(b.rawName) ? -1 : 1;
+    if ((b.isStar && b.starKind !== 'brownDwarf') || b.structure || b.planetClass === 'pc_habitat') {
+      state.tiltQuat.identity();
+      state.equatorQuat.identity();
+      continue;
+    }
+    if (isSol) {
+      const seed = bodySeed(b.id);
+      const az = TAU * seed;
+      const tiltRad = THREE.MathUtils.degToRad(state.sol?.[1] ?? (3 + 19 * seed));
+      tmpEuler.set(0, az, tiltRad, 'YXZ');
+      state.tiltQuat.setFromEuler(tmpEuler);
+      state.equatorQuat.copy(planeTiltQuat(az, tiltRad));
+    } else {
+      const az = TAU * bodySeed(`${b.id}:az`);
+      const tiltDeg = b.starKind === 'brownDwarf'
+        ? 3 + 19 * bodySeed(`${b.id}:tilt`)
+        : planetAxialTiltDeg(b, state.baseOrbit);
+      const tiltRad = THREE.MathUtils.degToRad(tiltDeg);
+      tmpEuler.set(0, az, tiltRad, 'YXZ');
+      state.tiltQuat.setFromEuler(tmpEuler);
+      state.equatorQuat.copy(planeTiltQuat(az, tiltRad));
+      if (!b.isStar && tiltDeg < 80 && bodySeed(`${b.id}:spin`) < 0.12) {
+        state.spinSign = -1;
+      }
+    }
+  }
+  for (const state of bodies) {
+    if (!state.isSatellite) continue;
+    const b = state.body;
+    state.spinSign = NEGATIVE_LOCAL_SPIN.has(b.rawName) ? -1 : 1;
+    if (isSol) {
+      const incDeg = SOL_MOON_INCLINATIONS[b.rawName] ?? 1.0;
+      const node = TAU * bodySeed(`${b.rawName || b.id}:node`);
+      const localTilt = planeTiltQuat(node, THREE.MathUtils.degToRad(incDeg));
+      if (b.rawName === 'NAME_Luna') {
+        state.orbitQuat.copy(localTilt);
+      } else {
+        state.orbitQuat.copy(state.parent.equatorQuat).multiply(localTilt);
+      }
+      if (state.sol?.[1] != null) {
+        const seed = bodySeed(b.id);
+        const az = TAU * seed;
+        const tiltRad = THREE.MathUtils.degToRad(state.sol[1]);
+        tmpEuler.set(0, az, tiltRad, 'YXZ');
+        state.tiltQuat.setFromEuler(tmpEuler);
+      } else {
+        state.tiltQuat.copy(state.orbitQuat);
+      }
+    } else {
+      const node = TAU * bodySeed(`${b.id}:orbNode`);
+      const incSeed = bodySeed(`${b.id}:orbInc`);
+      const sMode = bodySeed(`${b.id}:orbMode`);
+      const nearParentRing = state.parent.body.hasRing &&
+        state.savedRadius <= state.parent.baseRadius * (state.parent.body.ringOuter || 2.68) * 1.18;
+      if (nearParentRing) {
+        const incRad = THREE.MathUtils.degToRad(0.6 + 1.6 * incSeed);
+        state.orbitQuat.copy(state.parent.equatorQuat).multiply(planeTiltQuat(node, incRad));
+      } else if (sMode >= 0.72 && !b.planetClass?.includes('habitat')) {
+        const incRad = THREE.MathUtils.degToRad(18 + 27 * incSeed);
+        state.orbitQuat.copy(planeTiltQuat(node, incRad));
+        if (sMode >= 0.86) state.omega = -Math.abs(state.omega);
+      } else {
+        const incRad = THREE.MathUtils.degToRad(6 + 12 * incSeed);
+        state.orbitQuat.copy(state.parent.equatorQuat).multiply(planeTiltQuat(node, incRad));
+      }
+      if (b.structure || b.planetClass === 'pc_habitat') {
+        state.tiltQuat.identity();
+      } else {
+        const devAz = TAU * bodySeed(`${b.id}:az`);
+        const devRad = THREE.MathUtils.degToRad(1 + 9 * bodySeed(`${b.id}:tilt`));
+        state.tiltQuat.copy(state.orbitQuat).multiply(planeTiltQuat(devAz, devRad));
+      }
+    }
+    state.equatorQuat.copy(state.tiltQuat);
+  }
+
   const planets = bodies.filter(state => !state.body.isStar && !state.parent);
   const beltStates = [];
   const orbitLines = [];
@@ -3572,18 +3725,23 @@ export function createSystem3DView(container, systemData, options = {}) {
   let orbitTime = 0;
   let orbitsPaused = !!options.markers;
 
+  const orbitVec = new THREE.Vector3();
   function bodyPosition(state, time) {
     const { body } = state;
-    if (body.isStar) return { x: body.x, z: body.y };
-    const center = state.parent ? bodyPosition(state.parent, time) : orbitCenter;
+    if (body.isStar && state.omega === 0) return { x: body.x, y: 0, z: body.y };
+    const center = state.parent ? bodyPosition(state.parent, time) : { x: orbitCenter.x, y: 0, z: orbitCenter.z };
     const ratio = state.savedRadius ? state.orbit / state.savedRadius : 1;
-    const offset = rotateXZ(state.dx * ratio, state.dz * ratio, state.omega * time);
-    return { x: center.x + offset.x, z: center.z + offset.z };
+    const flat = rotateXZ(state.dx * ratio, state.dz * ratio, state.omega * time);
+    if (state.isSatellite) {
+      orbitVec.set(flat.x, 0, flat.z).applyQuaternion(state.orbitQuat);
+      return { x: center.x + orbitVec.x, y: center.y + orbitVec.y, z: center.z + orbitVec.z };
+    }
+    return { x: center.x + flat.x, y: center.y, z: center.z + flat.z };
   }
 
   function outerRadius(state) {
     const ringOuter = state.body.hasRing ? (state.body.ringOuter || 2.68) : 1;
-    return Math.max(state.radius * ringOuter, ...state.moons.map(m => m.orbit + m.radius));
+    return Math.max(state.radius * ringOuter, ...state.moons.map(m => m.orbit + outerRadius(m)));
   }
 
   function layoutOrbits(items, innerEdge, moons) {
@@ -3810,7 +3968,7 @@ export function createSystem3DView(container, systemData, options = {}) {
       const baseOrbit = belt.radius;
       const period = isSol ? SOL_ORBITS.get(baseOrbit)?.[0] : null;
       const state = { ...ab, baseOrbit, width: belt.width || 18, radius: 0, orbit: baseOrbit,
-        omega: period ? TAU / period : orbitOmega(baseOrbit, false) };
+        omega: period ? (TAU / period) * ORBIT_SPEED_SCALE : orbitOmega(baseOrbit, false) };
       beltStates.push(state);
       progressive.register(state, [ab.mat.uniforms.uRock]);
       states.set(`belt_${baseOrbit}`, state);
@@ -3824,19 +3982,23 @@ export function createSystem3DView(container, systemData, options = {}) {
     const pz = b.y;
 
     // Радиус линии и радиус движения берутся из одного состояния.
-    if (state.savedRadius > 0 && !b.isStar) {
-      const key = `${b.moonOf ?? 'center'}:${state.baseOrbit}:${state.savedRadius.toFixed(5)}`;
+    if (state.hasOrbitLine) {
+      const parentKey = state.parent?.body.id ?? 'center';
+      const key = state.isSatellite
+        ? `${parentKey}:sat:${b.id}`
+        : `${parentKey}:flat:${state.baseOrbit.toFixed(3)}`;
       let loop = orbitCache.get(key);
       if (!loop) {
         const oMat = new THREE.LineBasicMaterial({
           ...blendByOpacity,
-          color: b.isMoon ? 0x6f87a6 : 0x7b96b8,
+          color: state.isSatellite ? 0x6f87a6 : 0x7b96b8,
           transparent: true,
-          opacity: b.isMoon ? 0.22 : isSol ? 0.34 : 0.48,
+          opacity: state.isSatellite ? 0.22 : isSol ? 0.34 : 0.48,
           depthWrite: false,
         });
         materials.add(oMat);
         loop = new THREE.LineLoop(orbitGeometry, oMat);
+        if (state.isSatellite) loop.quaternion.copy(state.orbitQuat);
         orbitCache.set(key, loop);
         orbitLines.push({ state, loop });
         scene.add(loop);
@@ -3846,11 +4008,8 @@ export function createSystem3DView(container, systemData, options = {}) {
 
     const { group } = state;
     const tiltGroup = new THREE.Group();
-    const seed = bodySeed(b.id);
     tiltGroup.rotation.order = 'YXZ';
-    tiltGroup.rotation.y = TAU * seed;
-    tiltGroup.rotation.z = THREE.MathUtils.degToRad(state.sol?.[1] ?? (3 + 19 * seed));
-    if (b.isStar) tiltGroup.rotation.set(0, 0, 0);
+    tiltGroup.quaternion.copy(state.tiltQuat);
     state.visual = tiltGroup;
     group.add(tiltGroup);
     scene.add(group);
@@ -3997,7 +4156,7 @@ export function createSystem3DView(container, systemData, options = {}) {
     mesh.userData.body = b;
     tiltGroup.add(mesh);
     pickables.push(mesh);
-    const spin = (b.isStar ? 0.012 : 0.032) * (NEGATIVE_LOCAL_SPIN.has(b.rawName) ? -1 : 1);
+    const spin = (b.isStar ? 0.012 : 0.032) * state.spinSign;
     animated.push({ mesh, speed: spin });
 
     if (isBlackHole && !b.starMaterial?.noDisk) {
@@ -4468,8 +4627,8 @@ export function createSystem3DView(container, systemData, options = {}) {
   function applyOrbitTime() {
     if (followTarget) cameraDelta.copy(followTarget.group.position);
     for (const state of bodies) {
-      const { x, z } = bodyPosition(state, orbitTime);
-      state.group.position.set(x, 0, z);
+      const { x, y, z } = bodyPosition(state, orbitTime);
+      state.group.position.set(x, y, z);
     }
     for (const state of followers) {
       const { body, group } = state;
@@ -4525,25 +4684,100 @@ export function createSystem3DView(container, systemData, options = {}) {
     const realistic = scaleMode === 'realistic';
     const keepOverview = hasInitialFrame && !followTarget && controls.target.lengthSq() < 1;
     for (const state of bodies) {
+      if (state.body.isMoon) continue;
       const { body, baseRadius, sol } = state;
       let radius = baseRadius;
       if (realistic) {
-        radius = sol?.[0] ?? (isSol && body.isStar ? 26 :
-          isSol && isAsteroid(body) ? 0.32 + 0.1 * bodySeed(body.id) :
-          Math.max(0.35, 0.9 * baseRadius ** 0.88));
+        if (isSol) {
+          radius = sol?.[0] ?? (body.isStar ? 26 :
+            isAsteroid(body) ? 0.32 + 0.1 * bodySeed(body.id) :
+            Math.max(0.35, 0.9 * baseRadius ** 0.88));
+        } else if (body.isStar) {
+          radius = Math.max(3.5, 0.9 * baseRadius ** 0.88);
+        } else if (isAsteroid(body)) {
+          radius = 0.32 + 0.1 * bodySeed(body.id);
+        } else if (body.planetClass === 'pc_gas_giant') {
+          radius = 4.8 + Math.max(0, (body.size || 18) - 18) * 0.34;
+        } else {
+          radius = Math.max(0.48, 0.45 + 0.135 * ((body.size || 10) ** 0.85));
+        }
       }
       state.radius = radius;
       state.visual.scale.setScalar(radius / baseRadius);
     }
     for (const state of bodies) {
+      if (!state.body.isMoon) continue;
+      const { body, baseRadius, sol } = state;
+      let radius = baseRadius;
+      if (realistic) {
+        if (isSol) {
+          radius = sol?.[0] ?? Math.max(0.35, 0.9 * baseRadius ** 0.88);
+        } else {
+          radius = Math.max(0.38, 0.40 + (body.size || 5) * 0.068);
+          if (state.parent) radius = Math.min(radius, state.parent.radius * 0.55);
+        }
+      }
+      state.radius = radius;
+      state.visual.scale.setScalar(radius / baseRadius);
+    }
+    for (const state of bodies) {
+      if (state.body.isStar || !state.moons.length) continue;
       const ringOuter = state.body.hasRing ? (state.body.ringOuter || 2.68) : 1;
       layoutOrbits(state.moons, state.radius * ringOuter, true);
     }
+    for (const starState of stars) {
+      if (starState.moons.length) {
+        layoutOrbits(starState.moons, starState.radius, false);
+      }
+    }
     orbitByRadius.clear();
-    const starExtent = Math.max(0, ...stars.map(state => state.savedRadius + state.radius));
-    // A wide companion contributes to framing, not the inner edge of every orbit.
-    const innerEdge = stars.length === 1 ? primary.radius : 0;
-    systemEdge = Math.max(starExtent, layoutOrbits(planets, innerEdge, false));
+    const innerStars = stars.filter(s => s.savedRadius <= 80);
+    const outerStars = stars.filter(s => s.savedRadius > 80);
+    let clusterScale = 1;
+    if (realistic && innerStars.length > 1) {
+      for (let i = 0; i < innerStars.length; i++) {
+        const a = innerStars[i];
+        for (let j = i + 1; j < innerStars.length; j++) {
+          const b = innerStars[j];
+          const baseDist = Math.hypot(a.dx - b.dx, a.dz - b.dz);
+          if (baseDist > 0) {
+            clusterScale = Math.max(clusterScale, (a.radius + b.radius + 4) / baseDist);
+          }
+        }
+      }
+    }
+    for (const s of innerStars) {
+      s.orbit = s.savedRadius < 1 ? s.savedRadius : (realistic ? s.savedRadius * clusterScale : s.savedRadius);
+    }
+    const innerEdge = stars.length === 1
+      ? primary.radius
+      : Math.max(0, ...innerStars.map(s => s.orbit + s.radius));
+    const innerPlanetsEdge = layoutOrbits(planets, innerEdge, false);
+
+    const outerStarsByOrbit = new Map();
+    for (const s of outerStars) {
+      if (!outerStarsByOrbit.has(s.baseOrbit)) outerStarsByOrbit.set(s.baseOrbit, []);
+      outerStarsByOrbit.get(s.baseOrbit).push(s);
+    }
+    let companionEdge = innerPlanetsEdge;
+    for (const [base, group] of [...outerStarsByOrbit].sort((a, b) => a[0] - b[0])) {
+      const extent = Math.max(...group.map(outerRadius));
+      let next = base;
+      if (realistic) {
+        next = Math.max(base * 1.3, companionEdge + extent + 12);
+        for (const [i, a] of group.entries()) {
+          const aAngle = Math.atan2(a.dz, a.dx);
+          for (const b of group.slice(i + 1)) {
+            const chord = 2 * Math.abs(Math.sin((aAngle - Math.atan2(b.dz, b.dx)) / 2));
+            if (chord > 0) next = Math.max(next, (outerRadius(a) + outerRadius(b) + 12) / chord);
+          }
+        }
+      }
+      for (const s of group) s.orbit = realistic ? next : s.savedRadius;
+      companionEdge = Math.max(companionEdge, ...group.map(s => s.orbit + outerRadius(s)));
+    }
+    const starExtent = Math.max(0, ...stars.map(state => state.orbit + outerRadius(state)));
+    systemEdge = Math.max(starExtent, innerPlanetsEdge, companionEdge);
     const byOrbit = new Map();
     for (const state of planets) {
       const baseOrbit = isSol ? state.body.orbit : state.baseOrbit;
@@ -4576,10 +4810,19 @@ export function createSystem3DView(container, systemData, options = {}) {
 
     const visibleOrbits = new Set();
     for (const { state, loop } of orbitLines) {
-      loop.scale.setScalar(state.orbit);
-      const key = `${state.body.moonOf ?? 'center'}:${state.orbit.toFixed(5)}`;
-      loop.visible = !visibleOrbits.has(key);
-      visibleOrbits.add(key);
+      const parentKey = state.parent?.body.id ?? 'center';
+      if (state.isSatellite) {
+        loop.scale.setScalar(state.orbit);
+        const key = `${parentKey}:sat:${state.body.id}`;
+        loop.visible = !visibleOrbits.has(key);
+        visibleOrbits.add(key);
+      } else {
+        const loopRadius = scaleMode === 'realspace' ? state.baseOrbit : state.orbit;
+        loop.scale.setScalar(loopRadius);
+        const key = `${parentKey}:flat:${loopRadius.toFixed(3)}`;
+        loop.visible = !visibleOrbits.has(key);
+        visibleOrbits.add(key);
+      }
     }
     for (const state of followers) {
       const scale = realistic ? 0.75 : 1;
@@ -5562,6 +5805,17 @@ export function createSystem3DView(container, systemData, options = {}) {
     toBaseCoords,
     fromBaseCoords,
     getBodyState,
+    getOrbitLines() {
+      return orbitLines.map(({ state, loop }) => ({
+        bodyId: state.body.id,
+        parentId: state.parent?.body.id ?? null,
+        isSatellite: state.isSatellite,
+        baseOrbit: state.baseOrbit,
+        radius: loop.scale.x,
+        visible: loop.visible,
+        center: loop.position.toArray(),
+      }));
+    },
     setPaused(v) {
       paused = !!v;
       if (paused) progressive.trimSky();

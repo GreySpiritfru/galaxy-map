@@ -93,6 +93,86 @@ SOL_DWARF_SURFACES = {
     ),
 }
 
+# Терраформированный Марс с зеленью и реальным рельефом (Олимп, долины Маринер, Эллада).
+SOL_ENTITY_OVERRIDES = {
+    "NAME_Mars": "savannah_planet_mars_entity",
+}
+
+
+def repair_saved_orbits(raw_bodies: list[dict], wall: float = 499.99, min_coorbit_arc: float = 22.0) -> None:
+    """Чинит зажатые о границу ±500 координаты сейва и разводит слипшиеся тела на одной орбите."""
+    by_id = {b["id"]: b for b in raw_bodies}
+    visited = set()
+
+    def unclamp(b: dict) -> None:
+        if b["id"] in visited:
+            return
+        visited.add(b["id"])
+        parent = by_id.get(b["moonOf"])
+        if parent:
+            unclamp(parent)
+        orbit = b["orbit"]
+        if orbit <= 0:
+            return
+        px, py = (parent["x"], parent["y"]) if parent else (0.0, 0.0)
+        x, y = b["x"], b["y"]
+        clamp_x = abs(x) >= wall
+        clamp_y = abs(y) >= wall
+        if not (clamp_x or clamp_y):
+            return
+        cur_r = math.hypot(x - px, y - py)
+        if abs(orbit - cur_r) <= 1.5:
+            return
+        if clamp_x and not clamp_y and abs(y - py) < orbit:
+            dx = math.copysign(math.sqrt(orbit * orbit - (y - py) ** 2), x)
+            b["x"] = round(px + dx, 5)
+        elif clamp_y and not clamp_x and abs(x - px) < orbit:
+            dy = math.copysign(math.sqrt(orbit * orbit - (x - px) ** 2), y)
+            b["y"] = round(py + dy, 5)
+        else:
+            angle = math.atan2(y - py, x - px) if cur_r > 1e-6 else 0.0
+            b["x"] = round(px + math.cos(angle) * orbit, 5)
+            b["y"] = round(py + math.sin(angle) * orbit, 5)
+
+    for body in raw_bodies:
+        unclamp(body)
+
+    groups: dict[tuple, list[dict]] = {}
+    for body in raw_bodies:
+        if body["isStar"] or body["isMoon"] or body["orbit"] <= 0:
+            continue
+        key = (body["moonOf"], round(body["orbit"], 2))
+        groups.setdefault(key, []).append(body)
+
+    for (parent_id, _), group in groups.items():
+        if len(group) < 2:
+            continue
+        parent = by_id.get(parent_id)
+        px, py = (parent["x"], parent["y"]) if parent else (0.0, 0.0)
+        ordered = sorted(group, key=lambda item: math.atan2(item["y"] - py, item["x"] - px))
+        n = len(ordered)
+        angles = [math.atan2(item["y"] - py, item["x"] - px) for item in ordered]
+        radii = [math.hypot(item["x"] - px, item["y"] - py) or item["orbit"] for item in ordered]
+        for i in range(n):
+            j = (i + 1) % n
+            gap = (angles[j] - angles[i]) % math.tau
+            r_avg = 0.5 * (radii[i] + radii[j])
+            min_angle = min_coorbit_arc / max(r_avg, 1.0)
+            if gap < min_angle and n >= 2:
+                prev_gap = (angles[i] - angles[(i - 1) % n]) % math.tau
+                next_gap = (angles[(j + 1) % n] - angles[j]) % math.tau
+                need = min_angle - gap
+                if prev_gap >= next_gap:
+                    angles[i] -= need
+                    target_idx = i
+                else:
+                    angles[j] += need
+                    target_idx = j
+                b_adj = ordered[target_idx]
+                r_adj = radii[target_idx]
+                b_adj["x"] = round(px + math.cos(angles[target_idx]) * r_adj, 5)
+                b_adj["y"] = round(py + math.sin(angles[target_idx]) * r_adj, 5)
+
 SYSTEM_ALIASES = {
     "солнце": ("sol", ["Солнце", "NAME_Sol"]),
     "денеб": ("денеб", ["Денеб", "NAME_Deneb"]),
@@ -1111,6 +1191,7 @@ def build_system(slug_ru: str, save_path: Path, mod_dir: Path, game_dir: Path, r
             "buildings": len(section(pb, "buildings_cache").split()),
         })
 
+    repair_saved_orbits(raw_bodies)
     stars = [b for b in raw_bodies if b["isStar"]]
     duplicates = Counter(b["rawName"] for b in stars)
     star_index = {b["id"]: i for i, b in enumerate(stars, 1)}
@@ -1160,6 +1241,8 @@ def build_system(slug_ru: str, save_path: Path, mod_dir: Path, game_dir: Path, r
                 entity_scale = 1.5
             else:
                 entity_scale = 11.0
+            if out_slug == "sol" and rn in SOL_ENTITY_OVERRIDES:
+                b["entityName"] = SOL_ENTITY_OVERRIDES[rn]
             tex_slug, diff_src, norm_src, spec_src, night_src, cloud_map = catalog.resolve(b)
             if dwarf_surface:
                 diff_src, norm_src, spec_src = (catalog.texture(name) for name in dwarf_surface)
