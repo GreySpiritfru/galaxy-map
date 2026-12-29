@@ -1,29 +1,29 @@
-import objects from './planet-records.js?v=330';
-import { kind as bodyKind } from './planet-view.js?v=330';
+import objects from './planet-records.js?v=331';
+import { kind as bodyKind } from './planet-view.js?v=331';
 /* ============================================================
    Загрузка и инициализация карты галактики
    ============================================================ */
-import { createPanZoom, prefersReducedMotion } from './panzoom.js?v=330';
-import { closeModal } from './modal.js?v=330';
-import { openSystem, slugify, closeSystem, isSystemOpen, getOpenSystem, setSystemDecorator, setSystemTabs, setSystemPickHandler, trySystemPick, isSystemPicking, getSystemViewMode, setSystemViewMode, isSystemNodesOpen, setSystemNodesOpen, setSystem3DMarkersProvider, setSystemLabelsHidden, areSystemLabelsHidden, selectSystemMarker, setSystemDefaultModeProvider, getLastSystemName } from './system-view.js?v=330';
-import { currentWorldId, openWorldWindow, setSubmapCharacters, closePhenom, isPhenomOpen, setSubmapPickHandler, openSubmapView, focusSubmap, focusSubmapChar, setSubmapRecordHandler } from './phenom.js?v=330';
-import { initEditor, isEditMode, showEditorList, canEdit, showNodeEditor, applyPendingEdits, showPendingToast } from './editor.js?v=330';
-import { openStory, setCharacterNavigator, closeStory, isStoryOpen } from './stories.js?v=330';
-import { openCharacter, closeCharacter } from './characters.js?v=330';
-import { buildNodes, layoutNodes, layoutGraphView, layoutSubtree, siblingLinks, WIDE_ASPECT } from './graph.js?v=330';
-import { markerEl } from './node-window.js?v=330';
-import { registerTourHooks, startTour, tourSeen } from './tour.js?v=330';
-import { hideSplash } from './splash.js?v=330';
-import { fetchT, showLoadError } from './net.js?v=330';
-import { noteRecord, setRestorer } from './navigation.js?v=330';
-import { buildRecords, resolveAddress } from './records.js?v=330';
-import { setRegistry, setRecordOpener, openRecord, getRegistry } from './open-record.js?v=330';
-import { decodeAddress } from './address.js?v=330';
-import { findInRecord } from './find-in-text.js?v=330';
-import { setPlanshetPlayer, showPlanshet, isPlanshetShown, planshetSurface, togglePlanshetMenu, openPlanshetSearch, setPlanshetData, warmPlanshet, isPlanshetSectionOpen, togglePlanshetSection } from './planshet.js?v=330';
-import { REF_ARTICLES } from './articles.js?v=330';
-import { LOCAL_ARTICLES } from './reader.js?v=330';
-import { hasReaderSession, openPostsReader, isPostsReaderOpen, closePostsReader } from './posts-reader.js?v=330';
+import { createPanZoom, prefersReducedMotion } from './panzoom.js?v=331';
+import { closeModal } from './modal.js?v=331';
+import { openSystem, slugify, closeSystem, isSystemOpen, getOpenSystem, setSystemDecorator, setSystemTabs, setSystemPickHandler, trySystemPick, isSystemPicking, getSystemViewMode, setSystemViewMode, isSystemNodesOpen, setSystemNodesOpen, setSystem3DMarkersProvider, setSystemLabelsHidden, areSystemLabelsHidden, selectSystemMarker, setSystemDefaultModeProvider, getLastSystemName } from './system-view.js?v=331';
+import { currentWorldId, openWorldWindow, setSubmapCharacters, closePhenom, isPhenomOpen, setSubmapPickHandler, openSubmapView, focusSubmap, focusSubmapChar, setSubmapRecordHandler } from './phenom.js?v=331';
+import { initEditor, isEditMode, showEditorList, canEdit, showNodeEditor, applyPendingEdits, showPendingToast } from './editor.js?v=331';
+import { openStory, setCharacterNavigator, closeStory, isStoryOpen } from './stories.js?v=331';
+import { openCharacter, closeCharacter } from './characters.js?v=331';
+import { buildNodes, layoutNodes, layoutGraphView, layoutSubtree, siblingLinks, WIDE_ASPECT } from './graph.js?v=331';
+import { markerEl } from './node-window.js?v=331';
+import { registerTourHooks, startTour, tourSeen } from './tour.js?v=331';
+import { hideSplash } from './splash.js?v=331';
+import { fetchT, showLoadError } from './net.js?v=331';
+import { noteRecord, setRestorer } from './navigation.js?v=331';
+import { buildRecords, resolveAddress } from './records.js?v=331';
+import { setRegistry, setRecordOpener, openRecord, getRegistry } from './open-record.js?v=331';
+import { decodeAddress } from './address.js?v=331';
+import { findInRecord } from './find-in-text.js?v=331';
+import { setPlanshetPlayer, showPlanshet, isPlanshetShown, planshetSurface, togglePlanshetMenu, openPlanshetSearch, setPlanshetData, warmPlanshet, isPlanshetSectionOpen, togglePlanshetSection } from './planshet.js?v=331';
+import { REF_ARTICLES } from './articles.js?v=331';
+import { LOCAL_ARTICLES } from './reader.js?v=331';
+import { hasReaderSession, openPostsReader, isPostsReaderOpen, closePostsReader } from './posts-reader.js?v=331';
 
 setPlanshetPlayer({hasPosts: hasReaderSession, onPosts: openPostsReader, hasEditor: isEditMode, onEditor: showEditorList});
 
@@ -194,7 +194,7 @@ function finishMapPick(p) {
 
   // Замер кадра на живом устройстве — только с ?fps=1 в адресе (js/fps.js).
   if (new URLSearchParams(location.search).has('fps')) {
-    import('./fps.js?v=330').then(m => m.startFpsMeter(svg)).catch(() => {});
+    import('./fps.js?v=331').then(m => m.startFpsMeter(svg)).catch(() => {});
   }
 
   /* Декоративный "космос" для маски — вместо плоской заливки одним цветом.
@@ -572,7 +572,7 @@ function finishMapPick(p) {
      (репозиторий без прогона build-graphics-background.py), режим тихо
      останется на обычном фоне вместо чёрного экрана. Тот же принцип, что у
      битых картинок маркеров в createMapIcon. */
-  function requestGraphicsTiles() {
+  function requestGraphicsTiles(view, focus) {
     if (graphicsRequested || !graphicsPreview) return;
     graphicsRequested = true;
     graphicsPreview.addEventListener('load', () => svg.classList.add('graphics-ready'), {once: true});
@@ -581,11 +581,25 @@ function finishMapPick(p) {
       graphicsPreview.remove();
     }, {once: true});
     graphicsPreview.setAttribute('href', `${GRAPHICS_DIR}preview.webp?v=${GRAPHICS_VER}`);
-    // У SVG событие load ещё не гарантирует готовности к увеличению.
-    // Загружаем файлы параллельно, но показываем поверх превью по одному
-    // после decode: иначе при первом щипке WebView разом готовит всю сетку.
+    // При возврате из графа карта ещё скрыта. Считаем по целевому кадру,
+    // включая видимую область за краями квадратного viewBox на телефоне.
+    const w = container.clientWidth, h = container.clientHeight;
+    const scale = (focus?.w ?? view.w) / (Math.min(w, h) || 1);
+    const cx = focus?.x ?? view.x + view.w / 2;
+    const cy = focus?.y ?? view.y + view.h / 2;
+    const dx = w * scale / 2, dy = h * scale / 2;
+    const first = [], rest = [];
+    for (const tile of graphicsTiles) {
+      const x = tile.x.baseVal.value, y = tile.y.baseVal.value;
+      const visible = x < cx + dx && x + tile.width.baseVal.value > cx - dx &&
+                      y < cy + dy && y + tile.height.baseVal.value > cy - dy;
+      (visible ? first : rest).push(tile);
+    }
+
+    // После load показываем поверх превью по одной плитке после decode:
+    // иначе при первом щипке WebView разом готовит всю сетку.
     let preparation = Promise.resolve();
-    graphicsTiles.forEach(t => {
+    function request(t) {
       t.addEventListener('error', () => t.remove(), {once: true});
       if (typeof t.decode === 'function') {
         t.setAttribute('decoding', 'async');
@@ -600,7 +614,27 @@ function finishMapPick(p) {
         }, {once: true});
       }
       t.setAttribute('href', t.dataset.src);
-    });
+    }
+    if (!first.length || !rest.length) {
+      graphicsTiles.forEach(request);
+      return;
+    }
+    // Когда видимые файлы получены, качаем остальные параллельно с decode.
+    // Если один ответ задержался, не держим всю очередь дольше 200 мс.
+    let pending = first.length;
+    const timer = setTimeout(startRest, 200);
+    function startRest() {
+      clearTimeout(timer);
+      if (graphicsPreview.isConnected) rest.splice(0).forEach(request);
+    }
+    function settled() {
+      if (--pending === 0) startRest();
+    }
+    for (const t of first) {
+      t.addEventListener('load', settled, {once: true});
+      t.addEventListener('error', settled, {once: true});
+      request(t);
+    }
   }
 
   /* --- Слой графа: все наши точки и нити между ними, одной группой ---
@@ -2419,9 +2453,6 @@ function finishMapPick(p) {
        far-links снимается СРАЗУ при уходе из нод — длинная нить не мелькает
        поверх карты ни в одну сторону. */
     svg.classList.toggle('far-links', graphShown());
-    // Качаем тайлы фона только когда в режим реально зашли (см.
-    // requestGraphicsTiles выше) — до этого момента ноль байт.
-    if (viewMode === 'graphics') requestGraphicsTiles();
     if (viewMode === 'map') requestPoliticalTiles();
     /* 📍 калибровка и 🏷️ подписи — инструменты САМОЙ карты, в режиме нод они
        бессмысленны и даже опасны: подписей там нет вообще, а координаты —
@@ -2513,6 +2544,10 @@ function finishMapPick(p) {
     if (mode === 'nodes') nodesArrangement = arrangement;
     const toNodes = graphShown();   // дальше «ноды» — это граф; планшет для SVG — та же карта
     updateViewModeUi();
+    if (mode === 'graphics') {
+      if (wasNodes) requestGraphicsTiles(savedMapView, focus);
+      else requestGraphicsTiles(pz.getViewBox());
+    }
     try { localStorage.setItem(VIEW_MODE_KEY, mode); } catch (e) {}
 
     /* "Карта" <-> "Графика" и карта <-> планшет — это ВООБЩЕ не смена
