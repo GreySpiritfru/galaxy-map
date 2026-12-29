@@ -4209,6 +4209,7 @@ body.system-open .map-dock { z-index: 215; }
 #systemContainer svg.system-labels-hidden text { display: none; }
 .sys3d-label {
   position: absolute;
+  will-change: transform;
   top: 0;
   left: 0;
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;

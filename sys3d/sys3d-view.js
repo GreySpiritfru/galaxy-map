@@ -1,8 +1,8 @@
 import * as THREE from '../js/vendor/three/three.module.min.js?v=3';
 import { OrbitControls } from '../js/vendor/three/OrbitControls.js?v=3';
-import { createMarkers, phenomMarker } from './markers.js?v=65';
-import { makeStructureFallback } from './structures.js?v=65';
-import { createProgressive } from './progressive.js?v=65';
+import { createMarkers, phenomMarker } from './markers.js?v=66';
+import { makeStructureFallback } from './structures.js?v=66';
+import { createProgressive } from './progressive.js?v=66';
 
 const SYSTEM_FOV = 30;
 const ORBIT_SEGMENTS = 128;
@@ -3369,6 +3369,7 @@ export function createSystem3DView(container, systemData, options = {}) {
   const version = new URL(import.meta.url).searchParams.get('v');
   const queue = [];
   const readyImages = [];
+  const skyBitmaps = []; // Keep all six sources available for WebGL context restoration.
   let focusPaths = null;
   const active = new Set();
   const failed = new Map();
@@ -3391,15 +3392,16 @@ export function createSystem3DView(container, systemData, options = {}) {
         active.delete(cancel);
         img.removeAttribute('src');
       }
-      function finish(ok) {
+      function finish(ok, source = img) {
         clearTimeout(timer);
         img.onload = img.onerror = null;
         active.delete(cancel);
         if (ok && isMobile) {
           // A warm cache can deliver dozens of images before the next draw.
           // Focus may have changed while decode() was still pending.
-          if (followTarget && focusPaths?.has(job.path)) readyImages.unshift({ job, img });
-          else readyImages.push({ job, img });
+          const item = { job, img: source };
+          if (followTarget && focusPaths?.has(job.path)) readyImages.unshift(item);
+          else readyImages.push(item);
         } else if (ok) {
           pendingLoads--;
           job.ready(img);
@@ -3417,11 +3419,30 @@ export function createSystem3DView(container, systemData, options = {}) {
         pump();
       }
       active.add(cancel);
-      img.onload = () => {
-        if (!isMobile || !img.decode) return finish(true);
-        // onload already succeeded. Keep the Image fallback if decode is unavailable.
-        const done = () => { if (active.has(cancel)) finish(true); };
-        img.decode().then(done, done);
+      img.onload = async () => {
+        if (!isMobile) return finish(true);
+        // Decode before creating a bitmap. This keeps work on the six
+        // incoming sky faces from delaying the first camera gesture.
+        if (img.decode) {
+          try { await img.decode(); } catch { /* onload already succeeded */ }
+          if (!active.has(cancel)) return;
+        }
+        // Three uploads the complete preview cube at once. Prepare its faces
+        // before that draw, with the same orientation as CubeTexture.
+        if (job.cube?.sky && typeof createImageBitmap === 'function') {
+          let bitmap;
+          try {
+            bitmap = await createImageBitmap(img, {
+              imageOrientation: 'none', colorSpaceConversion: 'none', premultiplyAlpha: 'none',
+            });
+          } catch { /* Older WebViews can still use the loaded Image. */ }
+          if (!active.has(cancel)) return bitmap?.close();
+          if (bitmap) {
+            skyBitmaps.push(bitmap);
+            return finish(true, bitmap);
+          }
+        }
+        finish(true);
       };
       img.onerror = () => finish(false);
       if (isAsset) img.crossOrigin = 'anonymous';
@@ -3429,16 +3450,16 @@ export function createSystem3DView(container, systemData, options = {}) {
     }
   }
 
-  function enqueue(path, ready, priority) {
+  function enqueue(path, ready, priority, cube = null) {
     pendingLoads++;
-    queue.push({ path, ready, priority, attempt: 0 });
+    queue.push({ path, ready, priority, cube, attempt: 0 });
   }
 
   function prioritize(paths) {
     for (const [path, job] of failed) {
       if (!paths || paths.has(path)) {
         failed.delete(path);
-        enqueue(path, job.ready, job.priority);
+        enqueue(path, job.ready, job.priority, job.cube);
       }
     }
     const rank = job => paths?.has(job.path) ? -1 : job.priority;
@@ -3483,14 +3504,14 @@ export function createSystem3DView(container, systemData, options = {}) {
     return tex;
   }
 
-  function loadCubemap(faces, srgb = true, priority = 0) {
+  function loadCubemap(faces, srgb = true, priority = 0, sky = false) {
     const cubeTex = new THREE.CubeTexture();
-    let remaining = 6;
+    const cube = { remaining: 6, sky };
     ['px', 'nx', 'py', 'ny', 'pz', 'nz'].forEach((face, i) => {
       enqueue(faces[face], img => {
         cubeTex.images[i] = img;
-        if (--remaining === 0) cubeTex.needsUpdate = true;
-      }, priority);
+        if (--cube.remaining === 0) cubeTex.needsUpdate = true;
+      }, priority, cube);
     });
     cubeTex.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
     textures.add(cubeTex);
@@ -3500,7 +3521,7 @@ export function createSystem3DView(container, systemData, options = {}) {
   // Скайбокс (порядок Three.js CubeTextureLoader: px, nx, py, ny, pz, nz)
   if (systemData.skybox) {
     const small = Object.fromEntries(Object.entries(systemData.skybox).map(([k, v]) => [k, 'preview/' + v]));
-    scene.background = loadCubemap(small, true);
+    scene.background = loadCubemap(small, true, 0, true);
     const warmNebula = systemData.slug === 'компас_хора' || systemData.slug === 'кхар-ра';
     const defaultIntensity = isSol ? 0.34 : 0.78;
     scene.backgroundIntensity = systemData.backgroundIntensity ?? defaultIntensity * (warmNebula ? 1.12 : 1);
@@ -5468,8 +5489,16 @@ export function createSystem3DView(container, systemData, options = {}) {
     const dt = Math.min(0.1, (now - lastFrameTs) / 1000);
     const dtMs = now - lastFrameTs;
     lastFrameTs = now;
+    // On mobile, budget one 512² image per frame. The first upload always
+    // fits. A cube costs nothing until the last face submits all six.
+    let uploadPixels = 0;
     for (let i = 0; i < 6 && readyImages.length; i++) {
-      const { job, img } = readyImages.shift();
+      const { job, img } = readyImages[0];
+      const faces = job.cube ? (job.cube.remaining === 1 ? 6 : 0) : 1;
+      const pixels = faces * img.width * img.height;
+      if (uploadPixels && uploadPixels + pixels > 512 * 512) break;
+      uploadPixels += pixels;
+      readyImages.shift();
       pendingLoads--;
       job.ready(img);
     }
@@ -5704,6 +5733,8 @@ export function createSystem3DView(container, systemData, options = {}) {
     for (const cancel of active) cancel();
     queue.length = 0;
     readyImages.length = 0;
+    for (const bitmap of skyBitmaps) bitmap.close();
+    skyBitmaps.length = 0;
     failed.clear();
     if (rafId) cancelAnimationFrame(rafId);
     rafId = 0;
