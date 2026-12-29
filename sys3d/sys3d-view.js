@@ -1,8 +1,8 @@
 import * as THREE from '../js/vendor/three/three.module.min.js?v=3';
 import { OrbitControls } from '../js/vendor/three/OrbitControls.js?v=3';
-import { createMarkers, phenomMarker } from './markers.js?v=66';
-import { makeStructureFallback } from './structures.js?v=66';
-import { createProgressive } from './progressive.js?v=66';
+import { createMarkers, phenomMarker } from './markers.js?v=67';
+import { makeStructureFallback } from './structures.js?v=67';
+import { createProgressive } from './progressive.js?v=67';
 
 const SYSTEM_FOV = 30;
 const ORBIT_SEGMENTS = 128;
@@ -3369,7 +3369,7 @@ export function createSystem3DView(container, systemData, options = {}) {
   const version = new URL(import.meta.url).searchParams.get('v');
   const queue = [];
   const readyImages = [];
-  const skyBitmaps = []; // Keep all six sources available for WebGL context restoration.
+  const sourceBitmaps = []; // Keep texture sources available for WebGL context restoration.
   let focusPaths = null;
   const active = new Set();
   const failed = new Map();
@@ -3386,8 +3386,10 @@ export function createSystem3DView(container, systemData, options = {}) {
       if (isAsset && version) url.searchParams.set('v', version);
       if (job.attempt) url.searchParams.set('retry', job.attempt);
       const timer = setTimeout(() => finish(false), 15000);
+      let request;
       function cancel() {
         clearTimeout(timer);
+        request?.abort();
         img.onload = img.onerror = null;
         active.delete(cancel);
         img.removeAttribute('src');
@@ -3399,6 +3401,7 @@ export function createSystem3DView(container, systemData, options = {}) {
         if (ok && isMobile) {
           // A warm cache can deliver dozens of images before the next draw.
           // Focus may have changed while decode() was still pending.
+          if (source !== img) sourceBitmaps.push(source);
           const item = { job, img: source };
           if (followTarget && focusPaths?.has(job.path)) readyImages.unshift(item);
           else readyImages.push(item);
@@ -3437,16 +3440,39 @@ export function createSystem3DView(container, systemData, options = {}) {
             });
           } catch { /* Older WebViews can still use the loaded Image. */ }
           if (!active.has(cancel)) return bitmap?.close();
-          if (bitmap) {
-            skyBitmaps.push(bitmap);
-            return finish(true, bitmap);
-          }
+          if (bitmap) return finish(true, bitmap);
         }
         finish(true);
       };
       img.onerror = () => finish(false);
       if (isAsset) img.crossOrigin = 'anonymous';
-      img.src = url.href;
+      // A large structure atlas can spend a whole frame in texSubImage2D.
+      // Decode the original bytes with the orientation of a regular Texture.
+      async function loadAtlas() {
+        let bitmap;
+        try {
+          const response = await fetch(url, { signal: request.signal });
+          if (!active.has(cancel)) return;
+          if (!response.ok) return finish(false);
+          const blob = await response.blob();
+          if (!active.has(cancel)) return;
+          bitmap = await createImageBitmap(blob, {
+            imageOrientation: 'flipY', colorSpaceConversion: 'none', premultiplyAlpha: 'none',
+          });
+        } catch {
+          if (active.has(cancel)) img.src = url.href;
+          return;
+        }
+        if (!active.has(cancel)) return bitmap.close();
+        finish(true, bitmap);
+      }
+      if (isMobile && isAsset && job.path.startsWith('assets/structures/tex/') &&
+          typeof createImageBitmap === 'function') {
+        request = new AbortController();
+        loadAtlas();
+      } else {
+        img.src = url.href;
+      }
     }
   }
 
@@ -3556,7 +3582,10 @@ export function createSystem3DView(container, systemData, options = {}) {
 
   // Загружаем текстуры звезды из Stellaris
   let starMatBundle = null;
-  if (systemData.starMaterial) {
+  // A black hole with a disk uses its own material instead of stellar flares.
+  const needsStarTextures = systemData.bodies.some(b =>
+    b.isStar && (b.starKind !== 'blackHole' || b.starMaterial?.noDisk));
+  if (systemData.starMaterial && needsStarTextures) {
     const sm = systemData.starMaterial;
     starMatBundle = {
       solar: isSol,
@@ -5733,8 +5762,8 @@ export function createSystem3DView(container, systemData, options = {}) {
     for (const cancel of active) cancel();
     queue.length = 0;
     readyImages.length = 0;
-    for (const bitmap of skyBitmaps) bitmap.close();
-    skyBitmaps.length = 0;
+    for (const bitmap of sourceBitmaps) bitmap.close();
+    sourceBitmaps.length = 0;
     failed.clear();
     if (rafId) cancelAnimationFrame(rafId);
     rafId = 0;

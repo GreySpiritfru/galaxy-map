@@ -15,14 +15,14 @@
    (нижний, он же умеет тайловую карту), stories.js (средний) и characters.js
    (верхний, персонаж; с 24.09.2026 — раньше он был статьёй в модале).
    ============================================================ */
-import { escapeHtml } from './modal.js?v=327';
-import { REF_ARTICLES } from './articles.js?v=327';
-import { renderMirror, renderModule, mirrorDoc, scrollToAnchor, anchorOf, openExternal } from './reader.js?v=327';
-import { renderSheetCard } from './sheet-card.js?v=327';
-import { wireImageGallery } from './viewer.js?v=327';
-import { frameHtml, safeHttps } from './net.js?v=327';
-import { loadRolls, rollsOf, rollRowHtml, d20Faces, average, NPC_SIDE, NPC_DEFAULT } from './rolls.js?v=327';
-import { wakePanel } from './panel-idle.js?v=327';
+import { escapeHtml } from './modal.js?v=328';
+import { REF_ARTICLES } from './articles.js?v=328';
+import { renderMirror, renderModule, mirrorDoc, scrollToAnchor, anchorOf, openExternal } from './reader.js?v=328';
+import { renderSheetCard } from './sheet-card.js?v=328';
+import { wireImageGallery } from './viewer.js?v=328';
+import { frameHtml, safeHttps } from './net.js?v=328';
+import { loadRolls, rollsOf, rollRowHtml, d20Faces, average, NPC_SIDE, NPC_DEFAULT } from './rolls.js?v=328';
+import { wakePanel } from './panel-idle.js?v=328';
 
 /* Куда идти новичку: шаблон анкеты и контакты админов — посты инфоканала.
    Одни и те же в обучении (js/tour.js) и в плашке набора ниже. */
