@@ -1,8 +1,8 @@
 import * as THREE from '../js/vendor/three/three.module.min.js?v=3';
 import { OrbitControls } from '../js/vendor/three/OrbitControls.js?v=3';
-import { createMarkers, phenomMarker } from './markers.js?v=64';
-import { makeStructureFallback } from './structures.js?v=64';
-import { createProgressive } from './progressive.js?v=64';
+import { createMarkers, phenomMarker } from './markers.js?v=65';
+import { makeStructureFallback } from './structures.js?v=65';
+import { createProgressive } from './progressive.js?v=65';
 
 const SYSTEM_FOV = 30;
 const ORBIT_SEGMENTS = 128;
@@ -4345,7 +4345,7 @@ export function createSystem3DView(container, systemData, options = {}) {
     return resp;
   }
 
-  function createStructureMaterial(cfg, id) {
+  function createStructureMaterial(cfg, id, surface = null) {
     const maps = [
       ['diffuse', 'uDiffuseLoaded', true, 1],
       ['normal', 'uNormalLoaded', false, 2],
@@ -4368,9 +4368,15 @@ export function createSystem3DView(container, systemData, options = {}) {
       opts.opacityScale = 0.32;
     }
     for (const [key, , srgb, priority] of maps) {
-      opts[key] = loadCachedTexture(cfg[key], srgb, false, null, priority);
+      // Only planet skins have preview copies. Keep structure atlases on the normal path.
+      const load = surface && cfg[key].startsWith('assets/planets/') ? bodyMap : loadCachedTexture;
+      opts[key] = load(cfg[key], srgb, false, null, priority);
     }
     const material = createShipMaterial(opts);
+    if (surface) {
+      const { uDiffuse, uNormal, uSpec } = material.uniforms;
+      progressive.register(surface, [uDiffuse, uNormal, uSpec]);
+    }
     for (const [key, uniform] of maps) {
       const tex = opts[key];
       const ready = () => { material.uniforms[uniform].value = 1; };
@@ -4423,7 +4429,7 @@ export function createSystem3DView(container, systemData, options = {}) {
           diffuse: body.surfaceTexture,
           normal: body.surfaceNormal || matCfg.normal,
           specular: body.surfaceSpecular || matCfg.specular,
-        }, id);
+        }, id, state);
       }
       const mesh = instances
         ? new THREE.InstancedMesh(geometry, useMat, instances.length)
@@ -4921,7 +4927,7 @@ export function createSystem3DView(container, systemData, options = {}) {
           paths.add(body.texture);
           if (body === b) {
             for (const path of [b.normalMap, b.specularMap, b.nightLights, b.ringTexture,
-              b.clouds?.map]) paths.add(path);
+              b.clouds?.map, b.surfaceTexture, b.surfaceNormal, b.surfaceSpecular]) paths.add(path);
           }
         }
       }
@@ -5524,6 +5530,8 @@ export function createSystem3DView(container, systemData, options = {}) {
     frameInspector(dt);
     controls.update();
     if (markers && viewH) markers.update(camera, viewH);
+    // Lazy marker images can arrive after the initial queue has drained.
+    if (queue.length) pump();
     if (options.inspector?.active() && inspected) {
       camera.updateMatrixWorld();
       const p = stateCenter(inspected, sitePoint).project(camera);

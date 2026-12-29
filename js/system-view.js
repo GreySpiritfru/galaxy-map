@@ -1,12 +1,12 @@
 /* ============================================================
    П.3: полноэкранный просмотр системы (2D SVG «Схема» + 3D «Графика»)
    ============================================================ */
-import { createInspector } from './planet-view.js?v=325';
-import { createPanZoom } from './panzoom.js?v=325';
-import { openIframeModal, closeModal, isDockedWith, escapeHtml } from './modal.js?v=325';
-import { fetchT } from './net.js?v=325';
+import { createInspector } from './planet-view.js?v=326';
+import { createPanZoom } from './panzoom.js?v=326';
+import { openIframeModal, closeModal, isDockedWith, escapeHtml } from './modal.js?v=326';
+import { fetchT } from './net.js?v=326';
 
-export const SYS3D_VERSION = 64;
+export const SYS3D_VERSION = 65;
 const SYSTEM_MODE_KEY = 'galaxySystemViewMode';
 
 const systemOverlay = document.getElementById('systemOverlay');
@@ -412,7 +412,7 @@ function sanitizeSvg(svgText) {
 }
 
 async function mount3DView(opened, focusId, token) {
-  const isCurrent = () => current === opened && systemViewMode === 'graphics' && token === modeToken;
+  const isCurrent = () => current === opened && resolveSystemMode() === 'graphics' && token === modeToken;
   if (!isCurrent()) return false;
   try {
     if (!view3d || view3dSlug !== opened.slug) {
