@@ -1,29 +1,29 @@
-import objects from './planet-records.js?v=329';
-import { kind as bodyKind } from './planet-view.js?v=329';
+import objects from './planet-records.js?v=330';
+import { kind as bodyKind } from './planet-view.js?v=330';
 /* ============================================================
    Загрузка и инициализация карты галактики
    ============================================================ */
-import { createPanZoom, prefersReducedMotion } from './panzoom.js?v=329';
-import { closeModal } from './modal.js?v=329';
-import { openSystem, slugify, closeSystem, isSystemOpen, getOpenSystem, setSystemDecorator, setSystemTabs, setSystemPickHandler, trySystemPick, isSystemPicking, getSystemViewMode, setSystemViewMode, isSystemNodesOpen, setSystemNodesOpen, setSystem3DMarkersProvider, setSystemLabelsHidden, areSystemLabelsHidden, selectSystemMarker, setSystemDefaultModeProvider, getLastSystemName } from './system-view.js?v=329';
-import { currentWorldId, openWorldWindow, setSubmapCharacters, closePhenom, isPhenomOpen, setSubmapPickHandler, openSubmapView, focusSubmap, focusSubmapChar, setSubmapRecordHandler } from './phenom.js?v=329';
-import { initEditor, isEditMode, showEditorList, canEdit, showNodeEditor, applyPendingEdits, showPendingToast } from './editor.js?v=329';
-import { openStory, setCharacterNavigator, closeStory, isStoryOpen } from './stories.js?v=329';
-import { openCharacter, closeCharacter } from './characters.js?v=329';
-import { buildNodes, layoutNodes, layoutGraphView, layoutSubtree, siblingLinks, WIDE_ASPECT } from './graph.js?v=329';
-import { markerEl } from './node-window.js?v=329';
-import { registerTourHooks, startTour, tourSeen } from './tour.js?v=329';
-import { hideSplash } from './splash.js?v=329';
-import { fetchT, showLoadError } from './net.js?v=329';
-import { noteRecord, setRestorer } from './navigation.js?v=329';
-import { buildRecords, resolveAddress } from './records.js?v=329';
-import { setRegistry, setRecordOpener, openRecord, getRegistry } from './open-record.js?v=329';
-import { decodeAddress } from './address.js?v=329';
-import { findInRecord } from './find-in-text.js?v=329';
-import { setPlanshetPlayer, showPlanshet, isPlanshetShown, planshetSurface, togglePlanshetMenu, openPlanshetSearch, setPlanshetData, warmPlanshet, isPlanshetSectionOpen, togglePlanshetSection } from './planshet.js?v=329';
-import { REF_ARTICLES } from './articles.js?v=329';
-import { LOCAL_ARTICLES } from './reader.js?v=329';
-import { hasReaderSession, openPostsReader, isPostsReaderOpen, closePostsReader } from './posts-reader.js?v=329';
+import { createPanZoom, prefersReducedMotion } from './panzoom.js?v=330';
+import { closeModal } from './modal.js?v=330';
+import { openSystem, slugify, closeSystem, isSystemOpen, getOpenSystem, setSystemDecorator, setSystemTabs, setSystemPickHandler, trySystemPick, isSystemPicking, getSystemViewMode, setSystemViewMode, isSystemNodesOpen, setSystemNodesOpen, setSystem3DMarkersProvider, setSystemLabelsHidden, areSystemLabelsHidden, selectSystemMarker, setSystemDefaultModeProvider, getLastSystemName } from './system-view.js?v=330';
+import { currentWorldId, openWorldWindow, setSubmapCharacters, closePhenom, isPhenomOpen, setSubmapPickHandler, openSubmapView, focusSubmap, focusSubmapChar, setSubmapRecordHandler } from './phenom.js?v=330';
+import { initEditor, isEditMode, showEditorList, canEdit, showNodeEditor, applyPendingEdits, showPendingToast } from './editor.js?v=330';
+import { openStory, setCharacterNavigator, closeStory, isStoryOpen } from './stories.js?v=330';
+import { openCharacter, closeCharacter } from './characters.js?v=330';
+import { buildNodes, layoutNodes, layoutGraphView, layoutSubtree, siblingLinks, WIDE_ASPECT } from './graph.js?v=330';
+import { markerEl } from './node-window.js?v=330';
+import { registerTourHooks, startTour, tourSeen } from './tour.js?v=330';
+import { hideSplash } from './splash.js?v=330';
+import { fetchT, showLoadError } from './net.js?v=330';
+import { noteRecord, setRestorer } from './navigation.js?v=330';
+import { buildRecords, resolveAddress } from './records.js?v=330';
+import { setRegistry, setRecordOpener, openRecord, getRegistry } from './open-record.js?v=330';
+import { decodeAddress } from './address.js?v=330';
+import { findInRecord } from './find-in-text.js?v=330';
+import { setPlanshetPlayer, showPlanshet, isPlanshetShown, planshetSurface, togglePlanshetMenu, openPlanshetSearch, setPlanshetData, warmPlanshet, isPlanshetSectionOpen, togglePlanshetSection } from './planshet.js?v=330';
+import { REF_ARTICLES } from './articles.js?v=330';
+import { LOCAL_ARTICLES } from './reader.js?v=330';
+import { hasReaderSession, openPostsReader, isPostsReaderOpen, closePostsReader } from './posts-reader.js?v=330';
 
 setPlanshetPlayer({hasPosts: hasReaderSession, onPosts: openPostsReader, hasEditor: isEditMode, onEditor: showEditorList});
 
@@ -132,7 +132,14 @@ function finishMapPick(p) {
   let detailReady = false;
   // То же для подписей систем по читаемости (syncLabelLod ниже).
   let labelLodReady = false;
+  const panLayer = document.createElementNS(svg.namespaceURI, 'g');
+  panLayer.id = 'mapPanLayer';
   const pz = createPanZoom(svg, {
+    // Сдвиг группы выгоден, только когда видны мелкие названия. На общем
+    // плане, в «Нодах» и с сокращёнными надписями оставляем обычный viewBox.
+    getPanLayer: () => panLayer.parentNode && !labelsFar && viewMode !== 'nodes'
+      && !svg.classList.contains('nodes-mode')
+      ? panLayer : null,
     zoomOutLimit: 1,     // нельзя отдалиться дальше исходного вида карты — П.2
     /* Доля исходной ширины, ближе которой не подпускаем. Было 0.02 — это ~12
        единиц в кадре, при которых одна звезда занимала весь экран: смотреть
@@ -187,7 +194,7 @@ function finishMapPick(p) {
 
   // Замер кадра на живом устройстве — только с ?fps=1 в адресе (js/fps.js).
   if (new URLSearchParams(location.search).has('fps')) {
-    import('./fps.js?v=329').then(m => m.startFpsMeter(svg)).catch(() => {});
+    import('./fps.js?v=330').then(m => m.startFpsMeter(svg)).catch(() => {});
   }
 
   /* Декоративный "космос" для маски — вместо плоской заливки одним цветом.
@@ -602,7 +609,7 @@ function finishMapPick(p) {
      группа понадобилась режиму "Ноды" (15.09.2026): там база карты (растр,
      ~1600 подписей, территории, маска) уходит из отрисовки целиком, а
      остаться должны ровно эти элементы — одним селектором
-     (`svg.nodes-mode > *:not(#graphLayer)` в css/styles.css) вместо
+     (`svg.nodes-mode > #mapPanLayer > :not(#graphLayer)` в css/styles.css) вместо
      перечисления того, что прятать.
 
      ⚠️ Создаётся ЗДЕСЬ, то есть после маски и до setupSystemLabels — порядок
@@ -663,8 +670,19 @@ function finishMapPick(p) {
   const LABELS_MINIMAL_KEY = 'galaxyMapLabelsMinimal';
   const labelsToggle = document.getElementById('labelsToggle');
   function applyLabelsMinimal(on) {
+    pz.stopMotion();
     svg.classList.toggle('labels-minimal', on);
     labelsToggle.classList.toggle('active', on);
+    // В сокращённом режиме дополнительная группа замедляла обычный
+    // viewBox. Меняем дерево только при выборе режима, не на каждом жесте.
+    if (on && panLayer.parentNode) {
+      panLayer.replaceWith(...panLayer.children);
+    } else if (!on && !panLayer.parentNode) {
+      for (const child of [...svg.children]) {
+        if (child.localName !== 'defs' && child.localName !== 'style') panLayer.appendChild(child);
+      }
+      svg.appendChild(panLayer);
+    }
   }
   /* Жест, начатый на кнопках панели карты («Феном ▴», 🔍, 🏷️/▦, Ноды/Карта/
      Графика), двигает карту (v=158, замечание игрока: «случайно зацепил —
@@ -710,7 +728,7 @@ function finishMapPick(p) {
       window.removeEventListener('pointerup', stop);
       window.removeEventListener('pointercancel', stop);
       lastDownAt = performance.now();
-      if (pan) { pan.end(); return; }
+      if (pan) { pan.end(ev.type === 'pointercancel'); return; }
       if (moved || ev.type !== 'pointerup' || !btn || btn.disabled) return;
       const under = document.elementFromPoint(ev.clientX, ev.clientY);
       if (!under || !btn.contains(under)) return;
@@ -2488,6 +2506,7 @@ function finishMapPick(p) {
     if (!graphNodes.length) await graphReady;
     if (!graphNodes.length) return;
 
+    pz.stopMotion();
     if (viewMode !== 'nodes' && mode === 'nodes') mapModeBeforeNodes = viewMode;
     const wasNodes = graphShown();
     viewMode = mode;
@@ -3520,7 +3539,7 @@ function finishMapPick(p) {
     // только у того, кто сам её выключил ('0').
     let saved = null;
     try { saved = localStorage.getItem(LABELS_MINIMAL_KEY); } catch (e) {}
-    if (saved !== '0') applyLabelsMinimal(true);
+    applyLabelsMinimal(saved !== '0');
   });
   // Значкам нужны и размеры подписей (после шрифта), и граф.
   Promise.all([labelsReady, graphReady]).then(([, graph]) => renderSystemBadges(graph));

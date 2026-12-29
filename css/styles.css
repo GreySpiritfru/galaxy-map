@@ -2593,10 +2593,10 @@ body:has(#charOverlay.open) #storyOverlay > .phenom-card {
    Одним селектором "всё, кроме слоя графа", а не перечислением того, что
    прятать: содержимое экспорта StellarMaps мы не контролируем, и после
    следующего экспорта список элементов может быть другим.
-   <defs> исключён явно — он и так ничего не рисует, но внутри него живут
-   паттерн звёзд и градиенты, на которые ссылается фон самого режима нод.
+   <defs> и стили остаются вне подвижной группы.
    ============================================================ */
-.svg-widget svg.nodes-mode > *:not(#graphLayer):not(defs) {
+.svg-widget svg.nodes-mode > :not(#mapPanLayer):not(#graphLayer):not(defs):not(style),
+.svg-widget svg.nodes-mode > #mapPanLayer > :not(#graphLayer) {
   display: none;
 }
 

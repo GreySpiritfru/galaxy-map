@@ -60,32 +60,37 @@ export function createPanZoom(svg, opts) {
   const boundY0 = initialViewBox.y - initialViewBox.h * boundsPad;
   const boundY1 = initialViewBox.y + initialViewBox.h * (1 + boundsPad);
 
-  function setViewBox(v) {
+  // cur всегда описывает видимый кадр. Пока двигаем группу, у корня
+  // остаётся прежний viewBox, иначе WebView заново раскладывает SVG-текст.
+  let shift = null;
+  function renderViewBox() {
+    if (shift) {
+      shift.layer.removeAttribute('transform');
+      shift = null;
+    }
+    svg.setAttribute('viewBox', `${cur.x} ${cur.y} ${cur.w} ${cur.h}`);
+  }
+  function commitPan() {
+    if (shift) renderViewBox();
+  }
+  function setViewBox(v, pan = false) {
+    const layer = pan && v.w === cur.w && v.h === cur.h && opts.getPanLayer?.();
+    if (layer) {
+      if (!shift) shift = {layer, x: cur.x, y: cur.y};
+      layer.setAttribute('transform', `translate(${shift.x - v.x} ${shift.y - v.y})`);
+    }
     cur = v;
-    svg.setAttribute('viewBox', `${v.x} ${v.y} ${v.w} ${v.h}`);
+    if (!layer) renderViewBox();
     if (onViewBox) onViewBox(cur);
   }
 
-  /* Пока viewBox меняется каждый кадр (перетаскивание, щипок, перелёт камеры),
-     на SVG висит класс .panning — чтобы CSS мог на это время спрятать самое
-     дорогое в отрисовке. На карте галактики это подписи систем: их ~1600, и
-     каждая перерисовывается на КАЖДОМ кадре, съедая почти половину его
-     стоимости (замер: 28 мс на кадр всего, 14.4 мс без подписей). См.
-     `.svg-widget svg.panning text` в css/styles.css — там же оговорено, какие
-     подписи остаются видимыми, чтобы не терять ориентацию при перетаскивании.
-
-     Три независимых источника (мышь/палец, щипок, анимация), поэтому не
-     булев флаг, а три — иначе окончание одного гасило бы класс, когда другой
-     ещё активен (например, палец отпустил один из двух при щипке).
-
-     ⚠️ Снимается класс с задержкой BUSY_OFF_MS, ставится сразу: жесты часто
-     идут вплотную (двойной тап за двойным тапом, щелчки колёсика, отпустил и
-     снова потянул) — без задержки подписи мигали бы между ними (замечание
-     игрока к v=159: «частые тапы — текст моргает»). */
+  // Класс движения для счётчика FPS снимается с задержкой между жестами.
+  // Сдвиг камеры фиксируем сразу, до обработки следующего касания.
   let busyDrag = false, busyPinch = false, busyAnim = false, busyWheel = false;
   const BUSY_OFF_MS = 150;
   let busyOffTimer = null;
   function refreshBusy() {
+    if (!busyDrag) commitPan();
     if (busyDrag || busyPinch || busyAnim || busyWheel) {
       if (busyOffTimer) { clearTimeout(busyOffTimer); busyOffTimer = null; }
       svg.classList.add('panning');
@@ -104,7 +109,14 @@ export function createPanZoom(svg, opts) {
   let paneW = svg.clientWidth || 0, paneH = svg.clientHeight || 0;
   if (typeof ResizeObserver !== 'undefined') {
     new ResizeObserver(() => {
+      commitPan();
       paneW = svg.clientWidth || 0; paneH = svg.clientHeight || 0;
+      if (paneW && paneH && press?.dragging && pointers.has(press.id)) {
+        const pos = pointers.get(press.id);
+        press.view0 = {...cur};
+        press.ox = pos.x; press.oy = pos.y;
+        press.rs = pxPerUnit(cur);
+      }
       /* Поворот экрана (v=202, аудит): упёрлись в край, повернули — видно
          маску, а первый драг прыгал на ~100 px (кадр переклэмпливался только
          на нём). Без активного жеста — сразу поставить кадр в границы. */
@@ -138,6 +150,8 @@ export function createPanZoom(svg, opts) {
   }
 
   function clientToSvgPoint(clientX, clientY) {
+    // У щипка и колеса якорь вычисляется по матрице корня.
+    commitPan();
     const pt = svg.createSVGPoint();
     pt.x = clientX; pt.y = clientY;
     const ctm = svg.getScreenCTM();
@@ -327,7 +341,7 @@ export function createPanZoom(svg, opts) {
     busyDrag = false; refreshBusy();
     return true;
   }
-  function startFling(rs) {
+  function startFling() {
     const now = performance.now();
     const recent = samples.filter(s => now - s.t <= FLING_SAMPLE_MS);
     samples = [];
@@ -352,7 +366,8 @@ export function createPanZoom(svg, opts) {
       // Путь за кадр — интеграл экспоненты, а не v·dt: не зависит от частоты кадров.
       const k = (1 - Math.exp(-FLING_DECAY * d)) / FLING_DECAY;
       const before = cur;
-      setViewBox(clampViewBox({x: cur.x - fling.vx * k / rs, y: cur.y - fling.vy * k / rs, w: cur.w, h: cur.h}));
+      const rs = pxPerUnit(cur); // Размер окна может измениться во время доката.
+      setViewBox(clampViewBox({x: cur.x - fling.vx * k / rs, y: cur.y - fling.vy * k / rs, w: cur.w, h: cur.h}), true);
       // Упёрлись в край — по этой оси дальше не едем.
       if (Math.abs(cur.x - before.x) < 1e-9) fling.vx = 0;
       if (Math.abs(cur.y - before.y) < 1e-9) fling.vy = 0;
@@ -484,7 +499,10 @@ export function createPanZoom(svg, opts) {
     if (e.button && e.button !== 0) return;
     // Первое касание нового жеста — забываем касания, чей pointerup потерялся
     // (иначе «висящий» палец превратил бы следующий тап в щипок).
-    if (e.isPrimary && pointers.size) { pointers.clear(); pinch = null; press = null; busyPinch = false; }
+    if (e.isPrimary && pointers.size) {
+      pointers.clear(); pinch = null; press = null;
+      busyDrag = busyPinch = false; refreshBusy();
+    }
     if (pointers.size >= 2) return;          // третий палец не участвует
     try { svg.setPointerCapture(e.pointerId); } catch (err) {}
     pointers.set(e.pointerId, {x: e.clientX, y: e.clientY});
@@ -557,7 +575,7 @@ export function createPanZoom(svg, opts) {
       x: p.view0.x - (e.clientX - p.ox) / p.rs,
       y: p.view0.y - (e.clientY - p.oy) / p.rs,
       w: p.view0.w, h: p.view0.h,
-    }));
+    }), true);
   });
 
   function endPointer(e, cancelled) {
@@ -581,7 +599,7 @@ export function createPanZoom(svg, opts) {
     if (p.longPressed || cancelled) { busyDrag = false; refreshBusy(); return; }
     if (p.dragging) {
       samples.push({t: performance.now(), x: e.clientX, y: e.clientY});
-      if (!startFling(p.rs)) { busyDrag = false; refreshBusy(); }
+      if (!startFling()) { busyDrag = false; refreshBusy(); }
       return;
     }
     if (!p.noTap) handleTap(e, p);
@@ -642,21 +660,31 @@ export function createPanZoom(svg, opts) {
     // Первое смещение (порог вызывающего) вычитается — карта не прыгает;
     // отпускание с разгона — та же инерция, что у обычного драга.
     // Касание панели поверх карты останавливает инерцию и колёсико, как касание самой карты (ночной аудит, v=247).
-    stopMotion: () => { stopFling(); stopWheel(); },
+    stopMotion: () => { stopFling(); stopWheel(); commitPan(); },
     externalPan: () => {
       cancelAnim(); stopFling(); stopWheel();
-      const start = {...cur}, rs = pxPerUnit(cur);
-      let origin = null;
+      let start = cur, rs = pxPerUnit(cur);
+      let origin = null, last = null;
       samples = [];
       busyDrag = true; refreshBusy();
       return {
         move: (dx, dy) => {
-          if (!origin) origin = {x: dx, y: dy};
-          samples.push({t: performance.now(), x: dx, y: dy});
+          // После поворота продолжаем от предыдущего положения пальца.
+          const nextScale = pxPerUnit(cur);
+          if (nextScale !== rs) {
+            start = cur;
+            rs = nextScale;
+            origin = last;
+          }
+          last = {t: performance.now(), x: dx, y: dy};
+          if (!origin) origin = last;
+          samples.push(last);
           if (samples.length > 2 && samples[samples.length - 1].t - samples[0].t > FLING_SAMPLE_MS) samples.shift();
-          setViewBox(clampViewBox({x: start.x - (dx - origin.x) / rs, y: start.y - (dy - origin.y) / rs, w: start.w, h: start.h}));
+          setViewBox(clampViewBox({x: start.x - (dx - origin.x) / rs, y: start.y - (dy - origin.y) / rs, w: start.w, h: start.h}), true);
         },
-        end: () => { if (!startFling(rs)) { busyDrag = false; refreshBusy(); } },
+        end: (cancelled = false) => {
+          if (cancelled || !startFling()) { busyDrag = false; refreshBusy(); }
+        },
       };
     },
     // Центрирует на (x,y) на ФИКСИРОВАННОМ уровне приближения targetWidth (в единицах
