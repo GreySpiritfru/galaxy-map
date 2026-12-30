@@ -2,12 +2,12 @@
    модулей), стили — .splash в css/styles.css. Здесь — только уход: map.js
    зовёт hideSplash(), когда карта и точки готовы (или загрузка сорвалась).
 
-   SPLASH_MIN_MS — от открытия страницы, а не от вызова: из кэша карта
-   готова за ~0.4 с, и заставка мелькнула бы, не успев проявить логотип. */
-import { wakePanel } from './panel-idle.js?v=333';
+   Минимум считаем от открытия страницы. На быстром входе логотип успевает
+   проявиться, на медленном уходим сразу после готовности и двух кадров. */
+import { wakePanel } from './panel-idle.js?v=334';
 
-const SPLASH_MIN_MS = 1000;
-const SPLASH_FADE_MS = 600; // = transition .splash в css (+ запас)
+const SPLASH_MIN_MS = 450;
+const SPLASH_FADE_MS = 350; // transition .splash в css (+ запас)
 
 let hiding = false;
 export function hideSplash() {

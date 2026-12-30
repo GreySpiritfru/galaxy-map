@@ -3500,7 +3500,7 @@ svg.nodes-mode.far-links .hotspot.nodes-only { display: inline; }
   color: #e8f6f6;
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   overflow: hidden;
-  transition: opacity 0.55s ease;
+  transition: opacity 0.32s ease;
   -webkit-user-select: none;
   user-select: none;
 }
@@ -3517,7 +3517,7 @@ svg.nodes-mode.far-links .hotspot.nodes-only { display: inline; }
   width: min(118vw, 600px);
   aspect-ratio: 1;
   transform: translate(-50%, -50%) rotate(-24deg) scaleY(0.52);
-  animation: splashGalaxyIn 1.3s cubic-bezier(.2,.7,.2,1) backwards;
+  animation: splashGalaxyIn 0.55s cubic-bezier(.2,.7,.2,1) backwards;
 }
 .splash-spin {
   width: 100%;
@@ -3545,20 +3545,20 @@ svg.nodes-mode.far-links .hotspot.nodes-only { display: inline; }
   height: 100%;
   opacity: 0;
 }
-.splash-logo.is-loaded { animation: splashLogoIn 0.8s cubic-bezier(.2,.8,.2,1) forwards; }
+.splash-logo.is-loaded { animation: splashLogoIn 0.36s cubic-bezier(.2,.8,.2,1) forwards; }
 .splash-title {
   font-size: 20px;
   font-weight: 800;
   letter-spacing: 0.42em;
   margin-right: -0.42em; /* разрядка не сдвигает слово влево */
-  animation: splashTextIn 0.9s 0.25s ease-out backwards;
+  animation: splashTextIn 0.34s 0.06s ease-out backwards;
 }
 .splash-sub {
   margin-top: 6px;
   font-size: 12px;
   letter-spacing: 0.08em;
   color: rgba(232,246,246,0.5);
-  animation: splashTextIn 0.9s 0.4s ease-out backwards;
+  animation: splashTextIn 0.34s 0.12s ease-out backwards;
 }
 .splash-bar {
   position: relative;
@@ -3568,7 +3568,7 @@ svg.nodes-mode.far-links .hotspot.nodes-only { display: inline; }
   border-radius: 2px;
   background: rgba(255,255,255,0.08);
   overflow: hidden;
-  animation: splashTextIn 0.9s 0.55s ease-out backwards;
+  animation: splashTextIn 0.34s 0.18s ease-out backwards;
 }
 .splash-bar span {
   position: absolute;

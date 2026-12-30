@@ -11,15 +11,15 @@
    .over-map), шторка — над прозрачной подложкой (тап мимо — закрыть), поиск — своим экраном, как в «Нодах».
    Закрыли и то и другое — поверхность снова прячется. Раздел из шторки и новость из поиска — в «Ноды».
    ============================================================ */
-import { systemMenu } from './system-menu.js?v=333';
-import { loadMirrorDoc } from './reader.js?v=333';
-import { closePostsReader, isPostsReaderOpen } from './posts-reader.js?v=333';
-import { wakePanel } from './panel-idle.js?v=333';
+import { systemMenu } from './system-menu.js?v=334';
+import { loadMirrorDoc } from './reader.js?v=334';
+import { closePostsReader, isPostsReaderOpen } from './posts-reader.js?v=334';
+import { wakePanel } from './panel-idle.js?v=334';
 
 const root = document.getElementById('planshet');
 const dock = document.getElementById('controls');
 // Версия модулей planshet/ — та же, что ?v= в их импортах и у planshet.css.
-const PV = 67;
+const PV = 68;
 let shell = null, loading = null;
 // nodesOn — планшет показан режимом «Ноды» (showPlanshet); over — открыт над картой шторкой или поиском.
 let nodesOn = false, over = false;
@@ -46,7 +46,12 @@ const idle = fn => {
   if (window.requestIdleCallback) requestIdleCallback(run, {timeout: 4000}); else setTimeout(run, 800);
 };
 export function warmPlanshet() {
-  idle(() => import(`../planshet/app.js?v=${PV}`).then(() => idle(() => { cssReady = loadCss(); idle(() => ensure()); })));
+  // Модули и стили пригодятся уже при первом нажатии лупы. Тяжёлую сборку
+  // откладываем за первый свайп. По нажатию ensure() запускается сразу.
+  idle(() => import(`../planshet/app.js?v=${PV}`).then(() => idle(() => {
+    cssReady = loadCss();
+    setTimeout(() => { if (!loading) idle(() => ensure()); }, 650);
+  })));
 }
 
 /* Отступы под панель карты: --dock-top — от низа экрана до верха панели (шторка встаёт над ней),

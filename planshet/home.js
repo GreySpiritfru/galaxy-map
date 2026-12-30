@@ -1,7 +1,7 @@
-import {getRegistry} from '../js/open-record.js?v=333';
-import {C,el,BASE,viewKind,articles,buildings,places,stories,pickedStories,newsFor,storyState,mapLink,MAP_SVG,storyColor,truth,articleModules,plain,EPOCHS,ARCHIVE,img,shortOf,chipList,plural,rows,placeSub,cardSections} from './common.js?v=67';
-import {inChip} from './filters.js?v=67';
-import {newsNow,elTile,zones,artOf,bg} from './start.js?v=67';
+import {getRegistry} from '../js/open-record.js?v=334';
+import {C,el,BASE,viewKind,articles,buildings,places,stories,pickedStories,newsFor,storyState,mapLink,MAP_SVG,storyColor,truth,articleModules,plain,EPOCHS,ARCHIVE,img,shortOf,chipList,plural,rows,placeSub,cardSections} from './common.js?v=68';
+import {inChip} from './filters.js?v=68';
+import {newsNow,elTile,zones,artOf,bg} from './start.js?v=68';
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const EASE = 'cubic-bezier(.2,.7,.2,1)';
 // Выдвинуть/задвинуть: высота коробки плавно идёт от старого содержимого к новому.

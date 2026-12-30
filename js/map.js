@@ -1,29 +1,29 @@
-import objects from './planet-records.js?v=333';
-import { kind as bodyKind } from './planet-view.js?v=333';
+import objects from './planet-records.js?v=334';
+import { kind as bodyKind } from './planet-view.js?v=334';
 /* ============================================================
    Загрузка и инициализация карты галактики
    ============================================================ */
-import { createPanZoom, prefersReducedMotion } from './panzoom.js?v=333';
-import { closeModal } from './modal.js?v=333';
-import { openSystem, slugify, closeSystem, isSystemOpen, getOpenSystem, setSystemDecorator, setSystemTabs, setSystemPickHandler, trySystemPick, isSystemPicking, getSystemViewMode, setSystemViewMode, isSystemNodesOpen, setSystemNodesOpen, setSystem3DMarkersProvider, setSystemLabelsHidden, areSystemLabelsHidden, selectSystemMarker, setSystemDefaultModeProvider, getLastSystemName } from './system-view.js?v=333';
-import { currentWorldId, openWorldWindow, setSubmapCharacters, closePhenom, isPhenomOpen, setSubmapPickHandler, openSubmapView, focusSubmap, focusSubmapChar, setSubmapRecordHandler } from './phenom.js?v=333';
-import { initEditor, isEditMode, showEditorList, canEdit, showNodeEditor, applyPendingEdits, showPendingToast } from './editor.js?v=333';
-import { openStory, setCharacterNavigator, closeStory, isStoryOpen } from './stories.js?v=333';
-import { openCharacter, closeCharacter } from './characters.js?v=333';
-import { buildNodes, layoutNodes, layoutGraphView, layoutSubtree, siblingLinks, WIDE_ASPECT } from './graph.js?v=333';
-import { markerEl } from './node-window.js?v=333';
-import { registerTourHooks, startTour, tourSeen } from './tour.js?v=333';
-import { hideSplash } from './splash.js?v=333';
-import { fetchT, showLoadError } from './net.js?v=333';
-import { noteRecord, setRestorer } from './navigation.js?v=333';
-import { buildRecords, resolveAddress } from './records.js?v=333';
-import { setRegistry, setRecordOpener, openRecord, getRegistry } from './open-record.js?v=333';
-import { decodeAddress } from './address.js?v=333';
-import { findInRecord } from './find-in-text.js?v=333';
-import { setPlanshetPlayer, showPlanshet, isPlanshetShown, planshetSurface, togglePlanshetMenu, openPlanshetSearch, setPlanshetData, warmPlanshet, isPlanshetSectionOpen, togglePlanshetSection } from './planshet.js?v=333';
-import { REF_ARTICLES } from './articles.js?v=333';
-import { LOCAL_ARTICLES } from './reader.js?v=333';
-import { hasReaderSession, openPostsReader, isPostsReaderOpen, closePostsReader } from './posts-reader.js?v=333';
+import { createPanZoom, prefersReducedMotion } from './panzoom.js?v=334';
+import { closeModal } from './modal.js?v=334';
+import { openSystem, slugify, closeSystem, isSystemOpen, getOpenSystem, setSystemDecorator, setSystemTabs, setSystemPickHandler, trySystemPick, isSystemPicking, getSystemViewMode, setSystemViewMode, isSystemNodesOpen, setSystemNodesOpen, setSystem3DMarkersProvider, setSystemLabelsHidden, areSystemLabelsHidden, selectSystemMarker, setSystemDefaultModeProvider, getLastSystemName } from './system-view.js?v=334';
+import { currentWorldId, openWorldWindow, setSubmapCharacters, closePhenom, isPhenomOpen, setSubmapPickHandler, openSubmapView, focusSubmap, focusSubmapChar, setSubmapRecordHandler } from './phenom.js?v=334';
+import { initEditor, isEditMode, showEditorList, canEdit, showNodeEditor, applyPendingEdits, showPendingToast } from './editor.js?v=334';
+import { openStory, setCharacterNavigator, closeStory, isStoryOpen } from './stories.js?v=334';
+import { openCharacter, closeCharacter } from './characters.js?v=334';
+import { buildNodes, layoutNodes, layoutGraphView, layoutSubtree, siblingLinks, WIDE_ASPECT } from './graph.js?v=334';
+import { markerEl } from './node-window.js?v=334';
+import { registerTourHooks, startTour, tourSeen } from './tour.js?v=334';
+import { hideSplash } from './splash.js?v=334';
+import { fetchT, showLoadError } from './net.js?v=334';
+import { noteRecord, setRestorer } from './navigation.js?v=334';
+import { buildRecords, resolveAddress } from './records.js?v=334';
+import { setRegistry, setRecordOpener, openRecord, getRegistry } from './open-record.js?v=334';
+import { decodeAddress } from './address.js?v=334';
+import { findInRecord } from './find-in-text.js?v=334';
+import { setPlanshetPlayer, showPlanshet, isPlanshetShown, planshetSurface, togglePlanshetMenu, openPlanshetSearch, setPlanshetData, warmPlanshet, isPlanshetSectionOpen, togglePlanshetSection } from './planshet.js?v=334';
+import { REF_ARTICLES } from './articles.js?v=334';
+import { LOCAL_ARTICLES } from './reader.js?v=334';
+import { hasReaderSession, openPostsReader, isPostsReaderOpen, closePostsReader } from './posts-reader.js?v=334';
 
 setPlanshetPlayer({hasPosts: hasReaderSession, onPosts: openPostsReader, hasEditor: isEditMode, onEditor: showEditorList});
 
@@ -46,6 +46,12 @@ function finishMapPick(p) {
 
 (async function(){
   const container = document.getElementById('svgWidget');
+  // Эти данные не зависят от SVG. Пока приходит и разбирается карта, получаем
+  // обе части графа и справочники. Как и прежде, ждём все четыре до раскладки.
+  const namesPromise = loadSystemNames();
+  const manifestPromise = loadReadySystems();
+  const worldPromise = loadJsonList('world.json');
+  const charactersPromise = loadJsonList('characters.json');
   /* v=200 (аудит 04.10.2026): раньше статус не проверялся — страница ошибки
      GitHub (404/5xx) вставлялась в карту как есть, а querySelector('svg')
      находил иконку панели (#labelsToggle) и цеплял карту к ней; сетевой сбой
@@ -194,7 +200,7 @@ function finishMapPick(p) {
 
   // Замер кадра на живом устройстве — только с ?fps=1 в адресе (js/fps.js).
   if (new URLSearchParams(location.search).has('fps')) {
-    import('./fps.js?v=333').then(m => m.startFpsMeter(svg)).catch(() => {});
+    import('./fps.js?v=334').then(m => m.startFpsMeter(svg)).catch(() => {});
   }
 
   /* Декоративный "космос" для маски — вместо плоской заливки одним цветом.
@@ -519,6 +525,9 @@ function finishMapPick(p) {
   const POLITICAL_DIR = 'images/political/';
   const POLITICAL_GRID = 2;   // = --grid у tools/bake-political.py
   const POLITICAL_VER = '1';
+  const VIEW_MODE_KEY = 'galaxyMapViewMode';
+  let initialMode = null;
+  try { initialMode = localStorage.getItem(VIEW_MODE_KEY); } catch (e) {}
   let politicalTiles = [];
   let politicalRequested = false;
 
@@ -547,7 +556,9 @@ function finishMapPick(p) {
     first.parentNode.insertBefore(g, first);
   })();
 
-  // Качаем при первом показе «Карты» (в «Графике» и «Нодах» слой не виден).
+  // На старте «Карты» даём плиткам фору перед загрузкой аватаров и первым
+  // свайпом. В «Графике» и «Нодах» по-прежнему ждём перехода на «Карту».
+  if (!initialMode || initialMode === 'map') requestPoliticalTiles();
   function requestPoliticalTiles() {
     if (politicalRequested || !politicalTiles.length) return;
     politicalRequested = true;
@@ -793,8 +804,6 @@ function finishMapPick(p) {
        characters.json — игровые точки, правит игрок-владелец.
      Отрисовка иконки общая (createMapIcon), разный только набор полей. --- */
   const ns = 'http://www.w3.org/2000/svg';
-  const WORLD_PATH = 'world.json';
-  const CHARACTERS_PATH = 'characters.json';
   const MARKER_SIZE = 8; // размер картинки-маркера в единицах SVG
 
   async function loadJsonList(path) {
@@ -809,10 +818,9 @@ function finishMapPick(p) {
       const data = await resp.json();
       return Array.isArray(data) ? data : [];
     } catch (e) {
-      // Сеть оборвалась/таймаут/битый ответ — карту рисуем без этих точек,
-      // но говорим игроку, а не молчим (v=200).
-      showLoadError('Часть данных карты не загрузилась — маркеры могут быть не все.');
-      return [];
+      // Сообщаем только после успешной загрузки SVG. Поздний отказ списка
+      // не должен затереть сообщение о том, что не открылась сама карта.
+      return null;
     }
   }
 
@@ -2166,7 +2174,6 @@ function finishMapPick(p) {
 
      Третий раздел переключателя ("Графика") — заглушка, кнопка disabled.
      ============================================================ */
-  const VIEW_MODE_KEY = 'galaxyMapViewMode';
   // Полная длительность переключения режима: столько едут узлы, и в это же
   // время укладываются оба остальных такта (см. setViewMode ниже).
   const VIEW_TWEEN_DURATION = 750;
@@ -2748,17 +2755,15 @@ function finishMapPick(p) {
     return setViewMode('nodes', false, null, 'planshet');
   };
 
-  const MANIFEST_PATH = 'systems/manifest.json';
   /* systems/names.json — переименование подписей систем без нового экспорта
      map.svg: {"название в map.svg": "название на карте"}. Подпись меняется
      прямо в SVG при загрузке, и дальше система живёт под НОВЫМ именем: слаг
      для manifest.json, lore.json и файла systems/<slug>.svg берётся из него.
      Пример: {"?-UX71": "G-UX71"} → файл systems/g-ux71.svg. Нет файла — ничего
      не переименовываем. */
-  const NAMES_PATH = 'systems/names.json';
   async function loadSystemNames() {
     try {
-      const resp = await fetchT(NAMES_PATH, {cache:'no-cache'});
+      const resp = await fetchT('systems/names.json', {cache:'no-cache'});
       if (resp.status === 404) return {};
       const data = await resp.json();
       return data && typeof data === 'object' && !Array.isArray(data) ? data : {};
@@ -2771,7 +2776,7 @@ function finishMapPick(p) {
   // тогда просто ничего не подсвечиваем, это не ошибка.
   async function loadReadySystems() {
     try {
-      const resp = await fetchT(MANIFEST_PATH, {cache:'no-cache'});
+      const resp = await fetchT('systems/manifest.json', {cache:'no-cache'});
       // Та же история: не полагаемся на resp.ok из-за ложного срабатывания на 304
       const list = await resp.json();
       return new Set(list);
@@ -2780,9 +2785,6 @@ function finishMapPick(p) {
     }
   }
 
-  // Одна загрузка на всех: и подписи систем, и граф (системы как узлы).
-  const namesPromise = loadSystemNames();
-  const manifestPromise = loadReadySystems();
 
   /* Системы как точки графа (17.09.2026): "parent": "system:<слаг>" у сюжета
      или локации. Место системы на карте — её звезда: значок StellarMaps
@@ -2822,11 +2824,16 @@ function finishMapPick(p) {
      по части графа позиции посчитать нельзя. Раньше маркеры фракций
      рисовались сразу, не дожидаясь остальных — теперь так нельзя. */
   const graphReady = Promise.all([
-    loadJsonList(WORLD_PATH),
-    loadJsonList(CHARACTERS_PATH),
+    worldPromise,
+    charactersPromise,
     namesPromise,
     manifestPromise,
   ]).then(([world, characters, names, readySlugs]) => {
+    if (!world || !characters) {
+      showLoadError('Часть данных карты не загрузилась — маркеры могут быть не все.');
+      world ??= [];
+      characters ??= [];
+    }
     // Свои отправленные, но ещё не доехавшие до GitHub Pages правки редактора
     // (js/editor.js) — поверх скачанных файлов и ДО раскладки: новая привязка
     // или место должны попасть в расчёт позиций.
@@ -2931,9 +2938,7 @@ function finishMapPick(p) {
 
     // Сохранённый режим применяем без анимации: страница только что
     // открылась, перелетать не от чего.
-    let saved = null;
-    try { saved = localStorage.getItem(VIEW_MODE_KEY); } catch (e) {}
-    if (saved && saved !== 'map') setViewMode(saved, true);
+    if (initialMode && initialMode !== 'map') setViewMode(initialMode, true);
     else updateViewModeUi();
 
     openFromLink(readySlugs);
