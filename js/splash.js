@@ -4,7 +4,7 @@
 
    Минимум считаем от открытия страницы. На быстром входе логотип успевает
    проявиться, на медленном уходим сразу после готовности и двух кадров. */
-import { wakePanel } from './panel-idle.js?v=334';
+import { wakePanel } from './panel-idle.js?v=335';
 
 const SPLASH_MIN_MS = 450;
 const SPLASH_FADE_MS = 350; // transition .splash в css (+ запас)

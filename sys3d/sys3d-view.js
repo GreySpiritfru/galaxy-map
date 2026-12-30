@@ -1,10 +1,13 @@
 import * as THREE from '../js/vendor/three/three.module.min.js?v=3';
 import { OrbitControls } from '../js/vendor/three/OrbitControls.js?v=3';
-import { createMarkers, phenomMarker } from './markers.js?v=67';
-import { makeStructureFallback } from './structures.js?v=67';
-import { createProgressive } from './progressive.js?v=67';
+import { createMarkers, phenomMarker } from './markers.js?v=68';
+import { makeStructureFallback } from './structures.js?v=68';
+import { createProgressive } from './progressive.js?v=68';
 
 const SYSTEM_FOV = 30;
+// В WebView удаление src при отмене удерживало Image и его служебные узлы.
+// Локальный GIF 1×1 прерывает незавершённый запрос без ошибки и новой загрузки по сети.
+const CANCEL_IMAGE = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==';
 const ORBIT_SEGMENTS = 128;
 const TAU = 2 * Math.PI;
 const ORBIT_SPEED_SCALE = 0.6;
@@ -3392,7 +3395,7 @@ export function createSystem3DView(container, systemData, options = {}) {
         request?.abort();
         img.onload = img.onerror = null;
         active.delete(cancel);
-        img.removeAttribute('src');
+        if (img.hasAttribute('src') && !img.complete) img.src = CANCEL_IMAGE;
       }
       function finish(ok, source = img) {
         clearTimeout(timer);
