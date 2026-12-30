@@ -11,7 +11,7 @@ export const phenomMarker = {
   x: -1.85, y: 64.9, marker: true, art: true,
 };
 
-export function createMarkers(scene, textures, pickables, { lab, loadArt, loadUrl, points = [], links = [], geometries, materials, showDemoPhenom = true }) {
+export function createMarkers(scene, textures, pickables, { lab, loadArt, loadUrl, points = [], geometries, showDemoPhenom = true }) {
   const plane = new THREE.PlaneGeometry();
   const dot = new THREE.CircleGeometry(1,24);
   const leader = new THREE.BufferGeometry().setFromPoints([
@@ -148,36 +148,6 @@ export function createMarkers(scene, textures, pickables, { lab, loadArt, loadUr
     worldItems.push(addPointItem(pt, i, false));
   }
 
-  if (links.length > 0) {
-    const parentPos = [];
-    const allyPos = [];
-    for (const l of links) {
-      const bucket = l.kind === 'link' ? allyPos : parentPos;
-      bucket.push(l.ax, 0.05, l.ay, l.bx, 0.05, l.by);
-    }
-    if (parentPos.length) {
-      const geo = new THREE.BufferGeometry();
-      geo.setAttribute('position', new THREE.Float32BufferAttribute(parentPos, 3));
-      const mat = new THREE.LineBasicMaterial({ color: 0x9fd8ff, transparent: true, opacity: 0.42, depthWrite: false });
-      const segs = new THREE.LineSegments(geo, mat);
-      segs.renderOrder = 1;
-      scene.add(segs);
-      if (geometries) geometries.add(geo);
-      if (materials) materials.add(mat);
-    }
-    if (allyPos.length) {
-      const geo = new THREE.BufferGeometry();
-      geo.setAttribute('position', new THREE.Float32BufferAttribute(allyPos, 3));
-      const mat = new THREE.LineDashedMaterial({ color: 0xffd27d, transparent: true, opacity: 0.5, dashSize: 2.2, gapSize: 1.8, depthWrite: false });
-      const segs = new THREE.LineSegments(geo, mat);
-      segs.computeLineDistances();
-      segs.renderOrder = 1;
-      scene.add(segs);
-      if (geometries) geometries.add(geo);
-      if (materials) materials.add(mat);
-    }
-  }
-
   // Две прозрачные плоскости позади рисунка образуют кромку и глубину.
   function addArt(key,name,url,width,height,object) {
     const item = makeItem(key,name,'Двумерный арт',object?.x ?? 26,0xaadfff,object);
@@ -243,7 +213,9 @@ export function createMarkers(scene, textures, pickables, { lab, loadArt, loadUr
       const near = smooth(2.35*focal/d,44,74);
       const stand = near*side;
       const baseSize = 2.35*(item.scale ?? 1);
-      const size = Math.min(baseSize*1.1, THREE.MathUtils.clamp(baseSize*focal/d,48,136)*d/focal);
+      const size = item.body.groupSize
+        ? THREE.MathUtils.clamp(baseSize*focal/d,34,136)*d/focal
+        : Math.min(baseSize*1.1, THREE.MathUtils.clamp(baseSize*focal/d,48,136)*d/focal);
       upright.setFromAxisAngle(axis,Math.atan2(offset.x,offset.z));
       pivot.quaternion.copy(camera.quaternion);
       let lift, lineHeight;

@@ -5,10 +5,10 @@
    игрока, к сайту/репозиторию отношения не имеет) надпись «Феном ▴» мягко пульсирует,
    чтобы её было видно, но не мигает резко и не лезет с окном сама.
    ============================================================ */
-import { showLoadError } from './net.js?v=336';
-import { openModal, closeModal } from './modal.js?v=336';
-import { startTour, tourSeen } from './tour.js?v=336';
-import { quoteHtml, initQuotes } from './quotes.js?v=336';
+import { showLoadError } from './net.js?v=337';
+import { openModal, closeModal } from './modal.js?v=337';
+import { startTour, tourSeen } from './tour.js?v=337';
+import { quoteHtml, initQuotes } from './quotes.js?v=337';
 
 const ONBOARDING_SEEN_KEY = 'galaxyMapOnboardingSeen';
 const helpBtn = document.getElementById('helpBtn');
@@ -64,7 +64,8 @@ function showOnboarding() {
           <li>Остальные названия систем появляются, когда приблизишь карту настолько, что их можно прочитать.</li>
           <li><b>Значки справа от названия системы</b> — что внутри неё: сюжет, локация. Тап — к этому месту в системе.</li>
           <li><b>Квадрат с острыми углами</b> — место на карте (локация, фракция, корабль), <b>круг с золотыми кольцами</b> — сюжет, к которому зовут, <b>шестиугольник</b> — у места есть своя карта внутри, <b>квадрат со скруглением</b> — персонаж.</li>
-          <li>Персонажи и точки стоят вокруг того, к чему привязаны. Сплошная нить — привязка, золотой пунктир — союз.</li>
+          <li>Нажми на <b>маркер с числом</b>, чтобы увидеть, кто и что здесь находится. На «Феноме» можно выбрать сюжет, открыть локации или посмотреть всех персонажей сразу. Нажми на портрет, чтобы прочитать анкету.</li>
+          <li>На графе сплошная линия показывает привязку к системе, золотой пунктир — союз между группами.</li>
         </ul>`)}
       </div>
 
@@ -98,7 +99,7 @@ helpBtn.addEventListener('click', () => {
   });
   document.getElementById('helpGameBtn')?.addEventListener('click', () => {
     closeModal();
-    import('./flappy.js?v=336').then(m => m.openFlappy(),
+    import('./flappy.js?v=337').then(m => m.openFlappy(),
       () => showLoadError('Игра не загрузилась — проверь соединение.'));
   });
   planshetBrand?.classList.remove('pulse');

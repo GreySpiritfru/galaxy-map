@@ -18,13 +18,13 @@
    ⚠️ Тексты — черновик из инфоканала (введение, «Что такое Феном», анкета),
    игрок обещал поправить. Править прямо здесь, в INTRO_TABS и STEPS.
    ============================================================ */
-import { closeModal, isArticleOpen } from './modal.js?v=336';
-import { closeStory, isStoryOpen } from './stories.js?v=336';
-import { closePhenom, isPhenomOpen } from './phenom.js?v=336';
-import { closeCharacter, isCharacterOpen } from './characters.js?v=336';
-import { closeSystem, isSystemOpen } from './system-view.js?v=336';
-import { quoteHtml, initQuotes } from './quotes.js?v=336';
-import { JOIN_LINKS } from './node-window.js?v=336';
+import { closeModal, isArticleOpen } from './modal.js?v=337';
+import { closeStory, isStoryOpen } from './stories.js?v=337';
+import { closePhenom, isPhenomOpen } from './phenom.js?v=337';
+import { closeCharacter, isCharacterOpen } from './characters.js?v=337';
+import { closeSystem, isSystemOpen } from './system-view.js?v=337';
+import { quoteHtml, initQuotes } from './quotes.js?v=337';
+import { JOIN_LINKS } from './node-window.js?v=337';
 
 const TOUR_SEEN_KEY = 'galaxyMapTourSeen';
 const LINKS = JOIN_LINKS;
@@ -94,15 +94,15 @@ const STEPS = [
     prepare: async h => { closeWindows(); await h.showGraph(); },
     target: h => h.plotEl(),
     optional: true,
-    title: 'Сюжет',
-    text: 'Круг с золотыми кольцами — сюжет. Рядом стоят персонажи, которые в нём играют. Пунктир между персонажами — соигроки: персонажи, которых связывает общая история. Линия слева связывает маркеры, которые зависят друг от друга или находятся поблизости: например, сюжет, идущий на Феноме, и сам Феном.',
+    title: 'Маркеры и сюжеты',
+    text: 'Нажми на маркер с числом, чтобы увидеть его персонажей и сюжеты. На «Феноме» можно открыть весь состав или выбрать отдельный сюжет. Линия связывает корабль с его системой.',
   },
   {
     prepare: async h => { await h.showPlanshet(); await h.openPlot(); },
     target: () => topCard('.node-recruit') || topCard('.story-title'),
     optional: true,
     title: 'Окно сюжета',
-    text: 'Тап по маркеру открывает его описание. Плашка <b>«Набор открыт»</b> — кого сейчас ищут.',
+    text: 'Нажми на название сюжета над портретами, чтобы открыть описание. Плашка <b>«Набор открыт»</b> показывает, кого сейчас ищут.',
   },
   {
     prepare: async h => { await h.showPlanshet(); await h.openPlot(); },

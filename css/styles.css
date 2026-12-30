@@ -2697,31 +2697,12 @@ svg.nodes-mode.far-links .hotspot.nodes-only { display: inline; }
 
 /* Уровень детализации карты (24.09.2026, DETAIL_WIDTH в js/map.js): персонажи
    и нити к ним появляются только на кадре, где их уже видно — на общем виде
-   это 3-пиксельные точки, которые нельзя ни разглядеть, ни нажать. Вместо них
-   у родителя счётчик «+N».
+   это 3-пиксельные точки, которые нельзя ни разглядеть, ни нажать.
 
    ⚠️ :not(.nodes-mode) обязательно — в режиме нод свой кадр и свои размеры,
    там персонажи 45 px и прятать их не за что. */
 .svg-widget svg.detail-far:not(.nodes-mode) .map-node-detail,
 .svg-widget svg.detail-far:not(.nodes-mode) .map-thread.detail { display: none; }
-
-.map-detail-badge {
-  display: none;
-  pointer-events: none;
-  fill: #AFEEEE;
-  font-weight: 600;
-  dominant-baseline: central;
-  /* Обводка цветом фона под самими цифрами: счётчик висит поверх карты, где
-     под ним может оказаться что угодно — подпись, гиперлейн, светлая
-     туманность. paint-order кладёт обводку ПОД заливку, иначе она съела бы
-     тонкие цифры.
-     ⚠️ stroke-width здесь НЕТ сознательно: её ставит атрибутом
-     renderDetailBadges в js/map.js от размера шрифта (он свой у каждого
-     маркера), а правило css оказалось бы сильнее атрибута. */
-  stroke: #0b0b10;
-  paint-order: stroke;
-}
-.svg-widget svg.detail-far:not(.nodes-mode) .map-detail-badge { display: inline; }
 
 /* Значки у подписи системы (renderSystemBadges в js/map.js) — как значки справа
    от названия системы в Stellaris. Маяк у значка мельче и спокойнее, чем у
@@ -4206,7 +4187,7 @@ body.system-open .map-dock { z-index: 215; }
 }
 .sys3d-labels.labels-hidden { display: none; }
 #systemContainer svg text:has(textPath) { font-size: var(--system-label-size, 10px); font-family: system-ui, sans-serif; }
-#systemContainer svg.system-labels-hidden text { display: none; }
+#systemContainer svg.system-labels-hidden text:not(.group-count text) { display: none; }
 .sys3d-label {
   position: absolute;
   will-change: transform;

@@ -746,9 +746,40 @@ function packRoots(roots, aspect) {
    сам сохранить/восстановить то, что там было до этого — см. map.js).
    Возвращает габариты получившегося кластера: по ним камера наводится на
    него целиком. */
+// Если на обзоре остались одиночки и пары, выстраиваем их рядами.
+// Нить проходит только между соседями, под каждым значком есть место для имени.
+// Для разветвлённых систем и перекрёстных союзов остаётся раскладка связей.
+function layoutPairs(nodes, cx, cy, aspect) {
+  const taken = new Set(), rows = [];
+  const pairs = buildThreads(nodes);
+  for (const {a,b} of pairs) {
+    if (taken.has(a) || taken.has(b)) return null;
+    taken.add(a); taken.add(b);
+  }
+  const cell = 18, step = 19;
+  const columns = Math.min(nodes.length, Math.max(2, Math.round(Math.sqrt(nodes.length * aspect * step / cell))));
+  for (const {a,b} of pairs) {
+    if (!rows.length || rows.at(-1).length + 2 > columns) rows.push([]);
+    rows.at(-1).push(a,b);
+  }
+  let r = 0;
+  for (const n of nodes) {
+    if (taken.has(n)) continue;
+    while (rows[r]?.length === columns) r++;
+    (rows[r] ??= []).push(n);
+  }
+  rows.forEach((row,i) => row.forEach((n,j) => {
+    n.x = cx + (j - (row.length - 1) / 2) * cell;
+    n.y = cy + (i - (rows.length - 1) / 2) * step - 2;
+  }));
+  return {width: columns*cell, height: rows.length*step, cell};
+}
+
 export function layoutGraphView(byId, cx, cy, aspect) {
   const nodes = [...byId.values()].filter(n => n.onMap);
   if (!nodes.length) return {width: 0, height: 0};
+  const rows = layoutPairs(nodes, cx, cy, aspect);
+  if (rows) return rows;
 
   /* Вся раскладка (кольца, просветы, расталкивание) считается в размерах
      РЕЖИМА НОД — они площе карточных, см. GRAPH_VIEW_SIZE. Подменяем size на
@@ -791,66 +822,35 @@ export function siblingLinks(node) {
   return node.links.filter(other => other.parent === node.parent);
 }
 
-/* Локальная раскладка одного поддерева вокруг (cx, cy) с масштабом scale —
-   используется 3D-системой для маркеров внутри неё (например, Феном в Сейфпорте
-   вместе с его сюжетами, кораблями и персонажами). Переиспользует те же
-   placeChildren / buildThreads / relax, не трогая исходные узлы графа. */
-export function layoutSubtree(root, cx, cy, scale = 0.85) {
-  if (!root || root.onMap === false) return {nodes: [], threads: []};
-  const originals = subtreeNodes(root);
-  const byOrig = new Map();
-  const clones = originals.map(orig => {
-    const c = {
-      id: orig.id,
-      kind: orig.kind,
-      data: orig.data,
-      parent: null,
-      children: [],
-      links: [],
-      depth: Math.max(0, orig.depth - root.depth),
-      size: orig.size,
-      aspect: orig.aspect,
-      onMap: orig.onMap,
-      x: 0,
-      y: 0,
-      rest: 0,
-      pinned: orig === root,
-      _orig: orig,
-    };
-    byOrig.set(orig, c);
-    return c;
-  });
-  originals.forEach(orig => {
-    const c = byOrig.get(orig);
-    if (orig !== root && orig.parent && byOrig.has(orig.parent)) {
-      const p = byOrig.get(orig.parent);
-      c.parent = p;
-      p.children.push(c);
+/* Для карты и графа связей ветка сворачивается до первой точки внутри
+   системы или корневой точки галактики. Полное дерево остаётся у карточек,
+   поиска и редактора, координаты для обзора рассчитываем на отдельных узлах. */
+export function markerRoot(node) {
+  while (node.parent && node.parent.kind !== 'system') node = node.parent;
+  return node;
+}
+
+export function markerGraph(byId) {
+  const overview = new Map();
+  for (const n of byId.values()) {
+    if (n.onMap && markerRoot(n) === n) {
+      overview.set(n.id, {...n, parent: null, children: [], links: []});
     }
-    orig.links.forEach(other => {
-      if (byOrig.has(other)) {
-        const oc = byOrig.get(other);
-        if (!c.links.includes(oc)) c.links.push(oc);
-      }
-    });
-  });
-  const cloneRoot = byOrig.get(root);
-  placeChildren([cloneRoot], true);
-  const threads = buildThreads(clones);
-  relax(clones, threads, () => LINK_PULL);
-  return {
-    nodes: clones.map(c => ({
-      node: c._orig,
-      depth: c.depth,
-      x: cx + c.x * scale,
-      y: cy + c.y * scale,
-    })),
-    threads: threads.map(t => ({
-      kind: t.kind,
-      ax: cx + t.a.x * scale,
-      ay: cy + t.a.y * scale,
-      bx: cx + t.b.x * scale,
-      by: cy + t.b.y * scale,
-    })),
-  };
+  }
+  for (const n of byId.values()) {
+    if (!n.onMap) continue;
+    const a = overview.get(markerRoot(n).id);
+    if (n.id === a.id && n.parent) {
+      a.parent = overview.get(n.parent.id);
+      a.parent.children.push(a);
+    }
+    // Между двумя группами достаточно одной нити. Связи внутри группы
+    // остаются у исходных записей, без петель на общем плане.
+    for (const other of n.links) {
+      if (!other.onMap) continue;
+      const b = overview.get(markerRoot(other).id);
+      if (a !== b && !a.links.includes(b)) a.links.push(b);
+    }
+  }
+  return overview;
 }

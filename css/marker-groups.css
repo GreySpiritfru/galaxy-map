@@ -1,0 +1,114 @@
+/* Общая раскладка маркера на галактике и внутри системы. */
+.marker-group {
+  position: fixed; inset: 0; z-index: 235;
+  display: grid; place-items: center;
+  padding: calc(var(--safe-top,0px) + 10px) 12px calc(var(--dock-pad,96px) + 12px);
+  grid-template-rows: minmax(0,1fr);
+  grid-template-columns: minmax(0,1fr);
+  box-sizing: border-box;
+  color: #ececf2; font: 500 14px/1.3 system-ui,sans-serif;
+  background: rgba(3,5,12,.69); overscroll-behavior: contain;
+}
+body:has(.phenom-overlay.open, .modal-backdrop.open) .marker-group {
+  pointer-events: none; background: #090b12ed;
+}
+body:has(.phenom-overlay.open, .modal-backdrop.open) .mg-page { visibility: hidden; }
+.marker-group *, .marker-group *::before { box-sizing: border-box; }
+.marker-group button {
+  display: inline-flex; align-items: center; justify-content: center;
+  color: inherit; border: 0; padding: 0; background: none; font: inherit;
+  min-height: 48px; min-width: 48px; border-radius: 8px; cursor: pointer;
+  -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+}
+.marker-group button:focus-visible { outline: 2px solid #afeeee; outline-offset: -2px; }
+.marker-group button:active { background-color: #ffffff10; }
+.mg-icon { display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.mg-icon svg { width: 23px; height: 23px; fill: none; stroke: currentColor; stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round; }
+.mg-page:not([hidden]) { display: flex; flex-direction: column; }
+.mg-page { position: relative; width: min(100%,410px); max-height: 100%; min-height: 0; }
+.mg-bar { flex: none; display: grid; grid-template-columns: 48px 1fr 48px; align-items: center; padding: 4px; }
+.mg-title { margin: 0; grid-column: 2; text-align: center; font-size: 17px; font-weight: 650; line-height: 1.2; overflow-wrap: anywhere; }
+.mg-close { grid-column: 3; }
+.mg-body { overflow: auto; min-height: 0; overscroll-behavior: contain; scrollbar-width: thin; }
+.mg-wheel { text-shadow: 0 1px 5px #05070f,0 1px 2px #05070f; }
+.mg-wheel .mg-bar { padding-inline: 8px; }
+.mg-wheel .mg-title { font-size: 21px; }
+.mg-wheel .mg-close, .mg-wheel .mg-back { background: rgba(13,17,28,.76); }
+.mg-dial {
+  width: 100%; aspect-ratio: 1; position: relative;
+  margin: 0 auto 18px;
+  background: radial-gradient(ellipse closest-side, #090e1b 14%, rgba(9,14,27,.94) 64%, rgba(9,14,27,.8) 80%, transparent 100%);
+}
+.mg-dial::before {
+  content: ''; position: absolute; inset: 16%; border-radius: 50%;
+  border: 1px solid rgba(198,222,238,.5);
+  box-shadow: inset 0 0 25px rgba(151,213,239,.055);
+}
+.mg-dial .mg-core {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%);
+  width: 25%; aspect-ratio: 1; padding: 2px;
+  clip-path: polygon(50% 0,95% 24%,95% 76%,50% 100%,5% 76%,5% 24%);
+  background: #e4edf7;
+}
+.mg-core .node-marker { width: 100%; height: 100%; border: 0; border-radius: 0; clip-path: inherit; background: #141622; font-size: 32px; }
+.mg-dial .mg-spoke {
+  width: 32%; height: 52px; position: absolute; transform: translate(-50%,-50%);
+  flex-direction: column; text-shadow: inherit;
+}
+.mg-disc {
+  width: 49px; height: 49px; display: grid; place-items: center; position: relative;
+  flex: none; border-radius: 50%; background: #171b29;
+  border: 1px solid rgba(210,223,237,.45);
+}
+.mg-disc .node-marker { width: 43px; height: 43px; border: none; border-radius: 50%; clip-path: none; }
+.mg-count {
+  position: absolute; top: -4px; right: -9px; min-width: 22px; padding: 2px 4px;
+  color: #ddf8fb; background: #233739; border: 1px solid #8ebebd;
+  font: 650 12px/1.15 system-ui; border-radius: 6px; text-align: center;
+}
+.mg-label {
+  position: absolute; top: calc(100% + 3px); left: 0; width: 100%;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  font-size: 13px; font-weight: 600; line-height: 1.16; overflow-wrap: anywhere;
+  text-shadow: 0 1px 3px #000, 0 0 7px #000;
+}
+.mg-spoke:active .mg-disc { border-color: #afeeee; transform: scale(.95); }
+.mg-card {
+  background: rgba(17,21,32,.97); border: 1px solid rgba(219,232,248,.18);
+  border-radius: 16px; overflow: hidden;
+}
+.mg-card .mg-bar { border-bottom: 1px solid #ffffff13; }
+.mg-card .mg-body { padding: 9px; }
+.mg-body .mg-owner, .mg-body .mg-row {
+  width: 100%; justify-content: flex-start; gap: 10px; padding: 6px 9px; text-align: left;
+}
+.mg-body .mg-owner { margin-bottom: 9px; background: #ffffff0b; }
+.mg-owner .node-marker, .mg-row .node-marker { width: 34px; height: 34px; flex: none; }
+.mg-owner .mg-icon, .mg-row .mg-icon { color: #b6becd; }
+.mg-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.mg-number { font-variant-numeric: tabular-nums; color: #c3cada; }
+.mg-row + .mg-row { border-top: 1px solid #ffffff0d; border-radius: 0; }
+.mg-grid { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 9px 3px; }
+.mg-grid .mg-person { flex-direction: column; justify-content: flex-start; gap: 4px; padding: 3px 1px; }
+.mg-person .node-marker { width: min(88%,58px); aspect-ratio: 1; border: 1px solid #ffffff30; border-radius: 9px; font-size: 19px; }
+.mg-caption {
+  font-size: 11.5px; font-weight: 550; line-height: 1.18; width: 100%;
+  overflow: hidden; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+}
+.mg-person[aria-current] { outline: 1px solid #afeeee; background: #afeeee20; }
+@media (max-width: 308px) { .mg-grid { grid-template-columns: repeat(4,minmax(0,1fr)); } }
+@media (max-height: 560px) {
+  .marker-group { padding-bottom: calc(var(--safe-bottom,0px) + 10px); }
+  .mg-dial { width: min(100%, 300px); }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .mg-page { animation: mg-enter .17s ease-out; }
+  @keyframes mg-enter { from { opacity: 0; transform: translateY(6px); } }
+}
+.hotspot .group-count, .hotspot .group-count * { pointer-events: none; }
+.group-count rect { fill: #16252e; stroke: #b1dbde; }
+.group-count text { fill: #e2ffff; text-anchor: middle; font-weight: 700; font-family: system-ui,sans-serif; }
+.graph-caption { display: none; fill: #e1e3eb; text-anchor: middle; font-family: system-ui,sans-serif; font-weight: 500; }
+svg.nodes-mode.far-links .graph-caption { display: inline; cursor: pointer; }
+.sys3d-label .group-total { display: inline-block; font: 650 12px/1.3 system-ui; padding: 0 4px; margin-left: 5px; color: #e2ffff; background: #16252e; border: 1px solid #92b9bd; border-radius: 5px; }

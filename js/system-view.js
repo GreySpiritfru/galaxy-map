@@ -1,12 +1,12 @@
 /* ============================================================
    П.3: полноэкранный просмотр системы (2D SVG «Схема» + 3D «Графика»)
    ============================================================ */
-import { createInspector } from './planet-view.js?v=336';
-import { createPanZoom } from './panzoom.js?v=336';
-import { openIframeModal, closeModal, isDockedWith, escapeHtml } from './modal.js?v=336';
-import { fetchT } from './net.js?v=336';
+import { createInspector } from './planet-view.js?v=337';
+import { createPanZoom } from './panzoom.js?v=337';
+import { openIframeModal, closeModal, isDockedWith, escapeHtml } from './modal.js?v=337';
+import { fetchT } from './net.js?v=337';
 
-export const SYS3D_VERSION = 69;
+export const SYS3D_VERSION = 70;
 const SYSTEM_MODE_KEY = 'galaxySystemViewMode';
 
 const systemOverlay = document.getElementById('systemOverlay');
@@ -144,7 +144,7 @@ function notifySystemChange() {
 
 function hasBlockingOverlay() {
   return !!document.querySelector(
-    '#planshet:not([hidden]).searching, #planshet:not([hidden]) .p-menu:not([hidden]), .phenom-overlay.open, .story-overlay.open, .char-overlay.open, .modal-backdrop.open, #tourOverlay.open, #flappyOverlay.open, .posts-reader-overlay.open'
+    '.marker-group, #planshet:not([hidden]).searching, #planshet:not([hidden]) .p-menu:not([hidden]), .phenom-overlay.open, .story-overlay.open, .char-overlay.open, .modal-backdrop.open, #tourOverlay.open, #flappyOverlay.open, .posts-reader-overlay.open'
   );
 }
 
@@ -172,6 +172,7 @@ export function sync3DPause() {
 }
 
 document.addEventListener('visibilitychange', sync3DPause);
+document.addEventListener('marker-group-change', sync3DPause);
 document.addEventListener('planshet-change', sync3DPause);
 document.addEventListener('reader-change', sync3DPause);
 document.addEventListener('system-change', sync3DPause);
@@ -344,6 +345,10 @@ function trackBody(body) {
 }
 
 export function selectSystemBody(body) {
+  if (body.worldMarker && body.groupSize) {
+    getMarkerApi()?.openGroup(body.id);
+    return;
+  }
   trackBody(body);
   view3d?.focusById(body.id);
 }
@@ -439,11 +444,14 @@ async function mount3DView(opened, focusId, token) {
         ships,
         showDemoPhenom: false,
         worldMarkers: opened.worldMarkers,
-        worldLinks: provided.links || [],
         labelsVisible: !systemLabelsHidden,
         isPicking: isSystemPicking,
         onPickPlane: p => trySystemPick(p),
         onSelect: hit => {
+          if (hit.worldMarker && hit.groupSize) {
+            provided.openGroup(hit.id);
+            return;
+          }
           const found = sysData.bodies.find(b => b.id === hit.id)
             || ships.find(s => s.id === hit.id)
             || opened.worldMarkers.find(m => m.id === hit.id)
@@ -470,7 +478,7 @@ async function mount3DView(opened, focusId, token) {
     view3d.setLabelsVisible(!systemLabelsHidden);
     sync3DPause();
     if (opened.selectedBody) view3d.focusById(opened.selectedBody.id);
-    else if (focusId) view3d.focusById(focusId);
+    else if (focusId) view3d.focusById(getMarkerApi(opened)?.focusMarker?.(focusId) ?? focusId);
     return true;
   } catch {
     if (!isCurrent()) return false;
@@ -530,7 +538,7 @@ export async function openSystem(name, opts = {}) {
     if (fromNodes) setSystemNodesOpen(false, opts.focusId);
     if (systemDecorator) systemDecorator({ slug, svg: current.svg, pz: current.pz, focusId: opts.focusId });
     if (resolveSystemMode() === 'graphics') {
-      if (view3d && opts.focusId) view3d.focusById(opts.focusId);
+      if (view3d && opts.focusId) view3d.focusById(getMarkerApi()?.focusMarker?.(opts.focusId) ?? opts.focusId);
       else if (!view3d && !fromNodes && current.has3d !== false) {
         await setSystemViewMode('graphics', { focusId: opts.focusId, silent: true });
       }

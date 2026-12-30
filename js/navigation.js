@@ -39,16 +39,17 @@
    + записи стопки; по ней, как и раньше, — History API, фокус и ✕/↩.
    Временные слои (Flappy, обучение, статья в модале) — по-прежнему по DOM.
    ============================================================ */
-import { closeModal, isArticleOpen } from './modal.js?v=336';
-import { inspector, resetSystemSelection, closeSystem, isSystemOpen, isSystemLoreOpen, showSystemMap, getOpenSystem, isSystemNodesOpen, setSystemNodesOpen } from './system-view.js?v=336';
-import { closePhenom, isPhenomOpen } from './phenom.js?v=336';
-import { closeStory, isStoryOpen } from './stories.js?v=336';
-import { closeCharacter, isCharacterOpen } from './characters.js?v=336';
-import { closeTour, isTourOpen } from './tour.js?v=336';
-import { isViewerOpen, closeViewer } from './viewer.js?v=336';
-import { isPostsReaderOpen, postsReaderDepth, postsReaderBack } from './posts-reader.js?v=336';
-import { planshetDepth, planshetBack } from './planshet.js?v=336';
-import { wakePanel } from './panel-idle.js?v=336';
+import { closeModal, isArticleOpen } from './modal.js?v=337';
+import { inspector, resetSystemSelection, closeSystem, isSystemOpen, isSystemLoreOpen, showSystemMap, getOpenSystem, isSystemNodesOpen, setSystemNodesOpen } from './system-view.js?v=337';
+import { closePhenom, isPhenomOpen } from './phenom.js?v=337';
+import { closeStory, isStoryOpen } from './stories.js?v=337';
+import { closeCharacter, isCharacterOpen } from './characters.js?v=337';
+import { closeTour, isTourOpen } from './tour.js?v=337';
+import { isViewerOpen, closeViewer } from './viewer.js?v=337';
+import { isPostsReaderOpen, postsReaderDepth, postsReaderBack } from './posts-reader.js?v=337';
+import { planshetDepth, planshetBack } from './planshet.js?v=337';
+import { wakePanel } from './panel-idle.js?v=337';
+import { groupDepth, groupFocus, backGroup } from './marker-groups.js?v=337';
 
 /* Мини-игра (js/flappy.js, v=195) — модуль грузится только по нажатию, поэтому
    отсюда его не импортируем: смотрим на класс слоя, закрываем событием. */
@@ -133,7 +134,7 @@ function transientDepth() {
 
 function depth() {
   syncScreens();
-  return transientDepth() + inspector.depth() + (getOpenSystem()?.selectedBody ? 1 : 0) + screens.length + (isSystemOpen() && isSystemNodesOpen() ? 1 : 0) + planshetDepth();
+  return transientDepth() + groupDepth() + inspector.depth() + (getOpenSystem()?.selectedBody ? 1 : 0) + screens.length + (isSystemOpen() && isSystemNodesOpen() ? 1 : 0) + planshetDepth();
 }
 
 /* Закрывает ровно один верхний слой. Порядок — по фактическому z-index
@@ -163,6 +164,7 @@ function closeTop() {
   syncScreens();
   const top = screens[screens.length - 1];
   if (!top || top.layer === 'system') {
+    if (backGroup()) return true;
     if (document.getElementById('planshetBrand')?.getAttribute('aria-expanded') === 'true') return !!planshetBack();
     if (postsReaderBack()) return true;
     if (planshetDepth() > 0) return !!planshetBack();
@@ -285,6 +287,7 @@ function topCloseButton() {
   if (isCharacterOpen()) return document.getElementById('charToolbarClose');
   if (isStoryOpen()) return document.getElementById('storyClose');
   if (isPhenomOpen()) return document.getElementById('phenomClose');
+  if (groupDepth()) return groupFocus();
   if (isSystemOpen()) {
     if (inspector.depth() || planshetDepth() > 0 || isSystemNodesOpen() || isPostsReaderOpen()) return null;
     return document.getElementById('planshetBrand');
@@ -384,6 +387,7 @@ function scheduleSync() {
 // даёт один sync(), а не два, и если итоговая глубина не изменилась —
 // история вообще не трогается.
 const observer = new MutationObserver(scheduleSync);
+document.addEventListener('marker-group-change', scheduleSync);
 ['modalBackdrop', 'systemOverlay', 'phenomOverlay', 'storyOverlay', 'charOverlay', 'tourOverlay', 'flappyOverlay', 'postsReaderOverlay'].forEach(id => {
   observer.observe(document.getElementById(id), { attributes: true, attributeFilter: ['class'] });
 });

@@ -1,29 +1,30 @@
-import objects from './planet-records.js?v=336';
-import { kind as bodyKind } from './planet-view.js?v=336';
+import objects from './planet-records.js?v=337';
+import { kind as bodyKind } from './planet-view.js?v=337';
 /* ============================================================
    Загрузка и инициализация карты галактики
    ============================================================ */
-import { createPanZoom, prefersReducedMotion } from './panzoom.js?v=336';
-import { closeModal } from './modal.js?v=336';
-import { openSystem, slugify, closeSystem, isSystemOpen, getOpenSystem, setSystemDecorator, setSystemTabs, setSystemPickHandler, trySystemPick, isSystemPicking, getSystemViewMode, setSystemViewMode, isSystemNodesOpen, setSystemNodesOpen, setSystem3DMarkersProvider, setSystemLabelsHidden, areSystemLabelsHidden, selectSystemMarker, setSystemDefaultModeProvider, getLastSystemName } from './system-view.js?v=336';
-import { currentWorldId, openWorldWindow, setSubmapCharacters, closePhenom, isPhenomOpen, setSubmapPickHandler, openSubmapView, focusSubmap, focusSubmapChar, setSubmapRecordHandler } from './phenom.js?v=336';
-import { initEditor, isEditMode, showEditorList, canEdit, showNodeEditor, applyPendingEdits, showPendingToast } from './editor.js?v=336';
-import { openStory, setCharacterNavigator, closeStory, isStoryOpen } from './stories.js?v=336';
-import { openCharacter, closeCharacter } from './characters.js?v=336';
-import { buildNodes, layoutNodes, layoutGraphView, layoutSubtree, siblingLinks, WIDE_ASPECT } from './graph.js?v=336';
-import { markerEl } from './node-window.js?v=336';
-import { registerTourHooks, startTour, tourSeen } from './tour.js?v=336';
-import { hideSplash } from './splash.js?v=336';
-import { fetchT, showLoadError } from './net.js?v=336';
-import { noteRecord, setRestorer } from './navigation.js?v=336';
-import { buildRecords, resolveAddress } from './records.js?v=336';
-import { setRegistry, setRecordOpener, openRecord, getRegistry } from './open-record.js?v=336';
-import { decodeAddress } from './address.js?v=336';
-import { findInRecord } from './find-in-text.js?v=336';
-import { setPlanshetPlayer, showPlanshet, isPlanshetShown, planshetSurface, togglePlanshetMenu, openPlanshetSearch, setPlanshetData, warmPlanshet, isPlanshetSectionOpen, togglePlanshetSection } from './planshet.js?v=336';
-import { REF_ARTICLES } from './articles.js?v=336';
-import { LOCAL_ARTICLES } from './reader.js?v=336';
-import { hasReaderSession, openPostsReader, isPostsReaderOpen, closePostsReader } from './posts-reader.js?v=336';
+import { createPanZoom, prefersReducedMotion } from './panzoom.js?v=337';
+import { closeModal } from './modal.js?v=337';
+import { openSystem, slugify, closeSystem, isSystemOpen, getOpenSystem, setSystemDecorator, setSystemTabs, setSystemPickHandler, trySystemPick, isSystemPicking, getSystemViewMode, setSystemViewMode, isSystemNodesOpen, setSystemNodesOpen, setSystem3DMarkersProvider, setSystemLabelsHidden, areSystemLabelsHidden, selectSystemMarker, setSystemDefaultModeProvider, getLastSystemName } from './system-view.js?v=337';
+import { currentWorldId, openWorldWindow, setSubmapCharacters, closePhenom, isPhenomOpen, setSubmapPickHandler, openSubmapView, focusSubmap, focusSubmapChar, setSubmapRecordHandler } from './phenom.js?v=337';
+import { initEditor, isEditMode, showEditorList, canEdit, showNodeEditor, applyPendingEdits, showPendingToast } from './editor.js?v=337';
+import { openStory, setCharacterNavigator, closeStory, isStoryOpen } from './stories.js?v=337';
+import { openCharacter, closeCharacter } from './characters.js?v=337';
+import { buildNodes, layoutNodes, layoutGraphView, markerRoot, markerGraph, siblingLinks, WIDE_ASPECT } from './graph.js?v=337';
+import { openGroup, closeGroup, markerCount } from './marker-groups.js?v=337';
+import { markerEl } from './node-window.js?v=337';
+import { registerTourHooks, startTour, tourSeen } from './tour.js?v=337';
+import { hideSplash } from './splash.js?v=337';
+import { fetchT, showLoadError } from './net.js?v=337';
+import { noteRecord, setRestorer } from './navigation.js?v=337';
+import { buildRecords, resolveAddress } from './records.js?v=337';
+import { setRegistry, setRecordOpener, openRecord, getRegistry } from './open-record.js?v=337';
+import { decodeAddress } from './address.js?v=337';
+import { findInRecord } from './find-in-text.js?v=337';
+import { setPlanshetPlayer, showPlanshet, isPlanshetShown, planshetSurface, togglePlanshetMenu, openPlanshetSearch, setPlanshetData, warmPlanshet, isPlanshetSectionOpen, togglePlanshetSection } from './planshet.js?v=337';
+import { REF_ARTICLES } from './articles.js?v=337';
+import { LOCAL_ARTICLES } from './reader.js?v=337';
+import { hasReaderSession, openPostsReader, isPostsReaderOpen, closePostsReader } from './posts-reader.js?v=337';
 
 setPlanshetPlayer({hasPosts: hasReaderSession, onPosts: openPostsReader, hasEditor: isEditMode, onEditor: showEditorList});
 
@@ -200,7 +201,7 @@ function finishMapPick(p) {
 
   // Замер кадра на живом устройстве — только с ?fps=1 в адресе (js/fps.js).
   if (new URLSearchParams(location.search).has('fps')) {
-    import('./fps.js?v=336').then(m => m.startFpsMeter(svg)).catch(() => {});
+    import('./fps.js?v=337').then(m => m.startFpsMeter(svg)).catch(() => {});
   }
 
   /* Декоративный "космос" для маски — вместо плоской заливки одним цветом.
@@ -990,8 +991,7 @@ function finishMapPick(p) {
      отдельный лёгкий слой поверх карты, не внутри её SVG.
      Обводка — vector-effect: non-scaling-stroke (толщина в пикселях экрана на
      любом зуме). pointer-events: none — маяк не расширяет зону тапа. */
-  /* Виден только на общем виде (css: svg.detail-far), где персонажи вокруг
-     сюжета спрятаны, — поэтому может быть крупнее маркера. */
+  // Маяк виден только на общем виде (css: svg.detail-far).
   const BEACON_ARC_R = 1.15;    // внешние дуги — в размерах маркера
   const BEACON_TICK = [1.3, 1.7]; // штрихи по диагоналям: от и до
   const BEACON_INNER_R = 0.8;   // бледное внутреннее кольцо
@@ -1239,6 +1239,7 @@ function finishMapPick(p) {
      союзник → назад = первый персонаж). Вкладка персонажа (броски, заметки) —
      тоже в историю; правка — нет. */
   function openSystemRecord(id, title, focusId) {
+    closeGroup();
     void openSystem(title, {focusId});
     noteRecord(id, 'system');
   }
@@ -1486,6 +1487,7 @@ function finishMapPick(p) {
   // opts — передаются в openNode (у системы: focusId — на какую точку внутри навести камеру).
   const systemOf = node => { for (let n = node.parent; n; n = n.parent) if (n.kind === 'system') return n; return null; };
   function goToNode(node, instant, opts) {
+    const anchor = markerRoot(node);
     const targetSys = node.mapHidden && node.kind !== 'system' ? systemOf(node) : null;
     if (isSystemOpen()) {
       if (targetSys) {
@@ -1501,6 +1503,10 @@ function finishMapPick(p) {
       if (isSystemNodesOpen() || node.mapHidden) { openNode(node, opts); return; }
     }
     if (!node.onMap) { openNode(node, opts); return; }
+    if (opts?.showOnly && !targetSys && anchor !== node) {
+      focusAndOpen(anchor.x, anchor.y, () => showGroup(anchor, node), instant);
+      return;
+    }
     /* В режиме "Ноды" весь граф помещается в кадр целиком (камера наведена на
        кластер), так что лететь некуда — перелёт только сдвинул бы кластер под
        уже открывшимся окном, а после его закрытия игрок обнаружил бы граф не
@@ -1585,7 +1591,8 @@ function finishMapPick(p) {
           if (mapPickHandler) { finishMapPick({x: node.x, y: node.y}); return; }
           if (calibMode) { showCalib(node.x, node.y); return; }
           tapPulse(node);
-          goToNode(node);
+          if (markerCount(node)) showGroup(node);
+          else goToNode(node);
         },
         // Долгое нажатие — переход между нодами и картой прямо к этому маркеру
         // (locateNode). Во время выбора места/калибровки — обычный тап.
@@ -1594,6 +1601,7 @@ function finishMapPick(p) {
           locateNode(node);
         },
       });
+      identifyMarker(node.__el, node, node.size);
       // Картинка обесцвечивается в css (.map-node-completed image) — фильтр
       // только на маленькой <image>, не на всей группе (грабли №17).
       if (isCompleted(node)) node.__el.classList.add('map-node-completed');
@@ -1608,30 +1616,8 @@ function finishMapPick(p) {
     return node.kind === 'world' && node.data.completed === true;
   }
 
-  /* ============================================================
-     Уровень детализации карты (24.09.2026, v=135)
-
-     Замер общего вида (кадр 588 единиц, панель 754 px): 27 маркеров в кадре,
-     медиана размера 3.8 px, медианный просвет до соседа 1.2 px. Из этих 27
-     двадцать два — персонажи (2.42 единицы = 3.1 px): их нельзя ни
-     разглядеть, ни попасть по ним пальцем, но место они занимают и просвет у
-     соседей съедают. Убрать их с общего вида — 13 маркеров вместо 35.
-
-     Поэтому персонажи (и нити к ним) показываются только на кадре не шире
-     DETAIL_WIDTH, а на общем виде вместо них у родителя счётчик «+N» — та же
-     мысль, что у значков рядом с подписями систем (renderSystemBadges):
-     «тут есть ещё, приблизься».
-
-     ⚠️ Порог обязан быть ЗАМЕТНО больше кадров, на которые камера встаёт
-     сама: FOCUS_WIDTH (80) при тапе по маркеру и LOCATE_WIDTH (160) при
-     долгом нажатии. Иначе игрок прилетал бы к персонажу, которого в этот
-     момент не видно.
-     ⚠️ Режима нод это не касается вообще — там свой кадр и свои размеры
-     (см. :not(.nodes-mode) в css/styles.css).
-     ⚠️ Персонаж БЕЗ родителя (корневой, стоит на своих x/y) на общем виде
-     просто пропадёт, и счётчик ему повесить некуда — сейчас таких нет, но
-     если появятся, придётся решать отдельно.
-     ============================================================ */
+  // Вложенные персонажи открываются из группы. Дальность показа применяется
+  // только к самостоятельным персонажам и к кольцам сюжетных маяков.
   /* ⚠️ Порог — НЕ фиксированное число единиц (так было в первой версии, 180).
      Масштаб карты задаёт КОРОТКАЯ сторона панели: viewBox квадратный и
      вписывается целиком (`preserveAspectRatio="xMidYMid meet"`), поэтому
@@ -1656,15 +1642,6 @@ function finishMapPick(p) {
   let charUnitSize = 2.42;   // реальный размер берётся из графа, см. graphReady
   let detailWidth = FOCUS_WIDTH * DETAIL_FOCUS_MARGIN;
 
-  /* Высота цифр счётчика — доля размера маркера-родителя, в ЕДИНИЦАХ КАРТЫ:
-     счётчик масштабируется вместе с маркером, как его часть.
-     ⚠️ Была версия с постоянным размером на экране (10 px на любом зуме) —
-     отказались по замечанию игрока (24.09.2026): при отдалении маркеры
-     мельчали, а цифры нет, и на общем виде «+9» оказывался крупнее самих
-     маркеров и мешал обзору. На общем виде цифра почти не читается — это
-     осознанно: она там декорация «тут есть ещё», читается она на подлёте
-     (на пороге детализации «+9» у «Переворота» — около 10 px). */
-  const DETAIL_BADGE_FONT = 0.5;
   let detailFar = null;
 
   function computeDetailWidth() {
@@ -1789,37 +1766,34 @@ function finishMapPick(p) {
   labelLodReady = true;
   syncLabelLod(pz.getViewBox());
 
-  /* Сколько персонажей прячется ПОД этой точкой — вся ветка вниз, а не только
-     прямые дети: персонаж персонажа скрыт так же. Ребёнок-НЕ-персонаж виден
-     сам и получит собственный счётчик, поэтому вглубь него не идём. */
-  function hiddenCharCount(node) {
-    let n = 0;
-    node.children.forEach(c => {
-      if (c.onMap === false || c.kind !== 'character') return;
-      n += 1 + hiddenCharCount(c);
+  function showGroup(node, selected) {
+    cancelPendingOpen();
+    openGroup(node, {
+      title: shortName, portrait: n => markerEl(tabIconOf(n, {id:n.id})),
+      open: n => openNode(n), onMap: openHostSchema, selected,
     });
-    return n;
   }
 
-  function renderDetailBadges(nodes) {
-    nodes.forEach(node => {
-      if (!node.__el || node.kind === 'character' || node.mapHidden) return;
-      const count = hiddenCharCount(node);
-      if (!count) return;
-      const size = node.size * DETAIL_BADGE_FONT;
-      const t = document.createElementNS(ns, 'text');
-      // map-label-major — чтобы счётчик не мигал на каждом перетаскивании
-      // вместе с мелкими подписями карты (см. .panning в css).
-      t.setAttribute('class', 'map-detail-badge map-label-major');
-      t.setAttribute('font-size', size);
-      // ⚠️ Толщина обводки — атрибутом, в css её нет: правило таблицы стилей
-      // сильнее атрибута-презентации (та же грабля, что с нитями в окне системы).
-      t.setAttribute('stroke-width', size * 0.14);
-      t.setAttribute('x', node.size * (node.aspect || 1) / 2 + size * 0.2);
-      t.setAttribute('y', -(node.size / 2 + size * 0.25));
-      t.textContent = `+${count}`;
-      node.__el.appendChild(t);
-    });
+  // Счётчик — часть маркера, всегда движется и масштабируется вместе с ним.
+  function identifyMarker(el, node, size) {
+    el.dataset.nodeId = node.id;
+    const count = markerCount(node);
+    if (!count) return;
+    el.setAttribute('aria-label', shortName(node) + ' · ' + count);
+    const badge = document.createElementNS(ns,'g');
+    badge.setAttribute('class','group-count');
+    const x = size * (node.aspect || 1) * .43, y = -size * .43;
+    badge.setAttribute('transform', `translate(${x} ${y}) scale(${size/100})`);
+    const rect = document.createElementNS(ns,'rect');
+    const width = 17 + 20*String(count).length;
+    for (const [k,v] of Object.entries({x:-width/2,y:-20,width,height:40,rx:9,'stroke-width':3})) rect.setAttribute(k,v);
+    const text = document.createElementNS(ns,'text');
+    text.setAttribute('class','map-label-major');
+    text.setAttribute('y',11);
+    text.setAttribute('font-size',32);
+    text.textContent = count;
+    badge.append(rect,text);
+    el.append(badge);
   }
 
   function wireStoryWindows(graph) {
@@ -1838,43 +1812,13 @@ function finishMapPick(p) {
      её маркера нет, вместо него — значок справа от подписи системы (как значки
      у названий систем в самой Stellaris), по значку на каждую точку. В окне
      системы — маркер на systemX/systemY (единицы SVG системы) и вкладка в
-     таб-баре. В нодах — обычный кластер: система → сюжет → персонажи.
+     таб-баре. На графе остаётся связь системы с точкой, состав раскрывается по тапу.
      ============================================================ */
 
-  /* Маркеры внутри системы: размер в единицах САМОЙ системы, но с окном
-     допустимого размера НА ЭКРАНЕ (20.09.2026, вторая попытка — первая
-     развалилась, см. ниже).
-
-     ⚠️ Главное правило: маркер, кольцо его детей и нити к ним — ОДНО созвездие
-     и масштабируются ТОЛЬКО ЦЕЛИКОМ, одним `scale()` на группе. В первой
-     версии потолок ужимал сами иконки, а кольцо и нити оставались в единицах
-     системы — на четырёхкратном приближении маркеры были 44 px, а нить между
-     ними 162 px (замер), то есть дети улетали от родителя тем дальше, чем
-     ближе камера («линии очень далеко от центрального маркера»). Там же
-     терялась иерархия: потолок упирал и родителя (50 ед.), и ребёнка (27.5)
-     в одно и то же число пикселей, и они становились одинаковыми.
-
-     ⚠️ Размер — ЧИСЛО ЕДИНИЦ, а не доля стороны системы, как было. Доля не
-     годится: viewBox у систем разный (1000 у G-UX71, 1200 у остальных), а
-     сам рисунок везде в одном масштабе — звезда r≈8, планеты r≈2..8, подписи
-     font-size 10. Маркер в 36 единиц — это чуть больше двух звёзд, то есть
-     он читается как объект системы, а не накрывает её целиком (5% от 1000
-     давали 50 единиц — три звезды, отсюда «слишком огромные»).
-
-     ⚠️ Почему вообще окно, а не чистый «как на карте галактики». Кадр системы
-     меняется в разы сильнее галактического (zoomInLimit ниже + сам рисунок
-     занимает то весь viewBox, то его четверть — у Тау Кита содержимое в
-     радиусе 130 из 600), а работа этого маркера — показать аватар, и ему
-     нужно примерно постоянное число пикселей. Внутри окна созвездие живёт в
-     единицах системы и растёт/мельчает вместе с картой, как любой маркер
-     проекта; упёрлось в край окна — держит размер, по-прежнему целиком. */
+  // Общий план системы показывает одно место на каждую самостоятельную точку.
   const SYSTEM_MARKER_UNITS = 36;
-  const SYSTEM_MARKER_MIN_PX = 26;
-  const SYSTEM_MARKER_MAX_PX = 42;
-  // Ребёнок маркера (персонаж сюжета) мельче родителя — та же доля, что в графе.
-  const SYSTEM_CHILD_SHRINK = 0.55;
-  // Просвет между родителем и кольцом его детей, в долях размера родителя.
-  const SYSTEM_RING_GAP = 0.35;
+  const SYSTEM_MARKER_MIN_PX = 36;
+  const SYSTEM_MARKER_MAX_PX = 52;
   // Ширина кадра (доля всей системы), на которую камера подлетает к маркеру.
   const SYSTEM_FOCUS_SHARE = 0.35;
 
@@ -1883,11 +1827,10 @@ function finishMapPick(p) {
   }
 
   function wireSystemWindows(graph) {
-    // Камера на точке — или на её ближайшем предке со своим местом в системе (персонаж сюжета внутри системы; аудит, п.4).
-    const placed = node => { for (let n = node; n && n.kind !== 'system'; n = n.parent) if (hasSystemPlace(n)) return n; return null; };
+    // У вложенной записи камера наводится на видимый маркер её группы.
     const focusIn = (sys, node, duration) => {
-      const at = placed(node);
-      if (!sys || !sys.pz || !at) return;
+      const at = markerRoot(node);
+      if (!sys?.pz || !hasSystemPlace(at)) return;
       const full = sys.pz.getInitialViewBox().w;
       const w = Math.min(sys.pz.getViewBox().w, full * SYSTEM_FOCUS_SHARE);
       sys.pz.focusOn(at.data.systemX, at.data.systemY, w, duration);
@@ -1918,46 +1861,24 @@ function finishMapPick(p) {
     setSystem3DMarkersProvider((slug) => {
       const sysNode = graph.get('system:' + slug);
       const inside = sysNode ? sysNode.children : [];
-      const markers = [];
-      const links = [];
-      inside.filter(hasSystemPlace).forEach(root => {
-        const layout = layoutSubtree(root, root.data.systemX, root.data.systemY, 0.85);
-        layout.nodes.forEach(({ node, depth, x, y }) => {
-          const icon = tabIconOf(node, { id: node.id });
-          const isChar = node.kind === 'character';
-          const scale = depth === 0 ? 1.3 : depth === 1 ? 0.9 : 0.62;
-          const parentNode = node.parent && node.parent.kind !== 'system' ? node.parent : null;
-          markers.push({
-            id: node.id,
-            name: shortName(node),
-            fullName: node.data?.title || node.data?.name || shortName(node),
-            color: icon.ring || '#7fe0ff',
-            image: icon.image || '',
-            x,
-            y,
-            scale,
-            minor: isChar,
-            lazyImage: isChar,
-            worldMarker: true,
-            markerKind: isChar ? 'character' : 'world',
-            subtitle: markerKindLabel(node),
-            hasSubmap: !!node.data?.submap,
-            isLocation: !!node.data?.location,
-            isStory: !!(node.data?.story || node.data?.beacon),
-            parentId: parentNode ? parentNode.id : null,
-            parentName: parentNode ? shortName(parentNode) : '',
-            contents: (node.children || []).map(child => ({
-              id: child.id,
-              name: shortName(child),
-              kindLabel: markerKindLabel(child),
-            })),
-          });
-        });
-        layout.threads.forEach(t => links.push(t));
+      const markers = inside.filter(n => n.onMap && hasSystemPlace(n)).map(node => {
+        const icon = tabIconOf(node, {id:node.id});
+        return {
+          id: node.id, name: shortName(node), fullName: node.data.title || node.data.name || shortName(node),
+          color: icon.ring || '#7fe0ff', image: icon.image || '',
+          x: node.data.systemX, y: node.data.systemY, scale: 1.3,
+          worldMarker: true, markerKind: node.kind, subtitle: markerKindLabel(node),
+          hasSubmap: !!node.data.submap, isLocation: !!node.data.location,
+          isStory: !!(node.data.story || node.data.beacon), groupSize: markerCount(node),
+        };
       });
       return {
         markers,
-        links,
+        focusMarker: id => graph.has(id) ? markerRoot(graph.get(id)).id : id,
+        openGroup: id => {
+          const node = graph.get(id);
+          if (node && markerCount(node)) showGroup(node);
+        },
         openMarker: (id, opts) => {
           const node = graph.get(id);
           if (node) openNode(node, opts);
@@ -1968,75 +1889,31 @@ function finishMapPick(p) {
     });
   }
 
-  /* Маркеры внутри окна системы: сама точка на своих systemX/systemY и её дети
-     кольцом вокруг неё — ровно как на карте галактики, где персонажи стоят на
-     орбите вокруг своего сюжета (20.09.2026, по просьбе игрока: «вокруг маркера
-     в системе нет его детей»). Своих координат у детей нет и не нужно — место
-     в системе задаётся только родителю, остальное считается от него.
-     ⚠️ Рисуется заново при КАЖДОМ открытии окна (раньше — один раз на SVG, по
-     флагу): состав детей и их аватары меняются через редактор, а SVG системы
-     переиспользуется. */
+  // SVG переиспользуется при повторном входе в ту же систему.
   function drawSystemMarkers(sysSvg, sysPz, inside) {
     // Повторное открытие той же системы карту не пересоздаёт (см. openSystem),
     // поэтому старых наблюдателей надо снять руками — иначе на том же SVG их
     // копилось по одному на открытие.
     (sysSvg.__markerObservers || []).forEach(o => o.disconnect());
     sysSvg.querySelectorAll('.system-markers').forEach(el => el.remove());
-    const placed = inside.filter(hasSystemPlace);
+    const placed = inside.filter(n => n.onMap && hasSystemPlace(n));
     if (!placed.length) return;
-
     const layer = document.createElementNS(ns, 'g');
     layer.setAttribute('class', 'system-markers');
     sysSvg.appendChild(layer);
-
     const size = SYSTEM_MARKER_UNITS;
-    const childSize = size * SYSTEM_CHILD_SHRINK;
-    const ringGap = size / 2 + size * SYSTEM_RING_GAP + childSize / 2;
-
-    /* Одно созвездие = одна группа: родитель в её начале координат, дети и
-       нити — вокруг него в ТЕХ ЖЕ локальных единицах. Масштаб задаётся всей
-       группе разом, поэтому нить физически не может отвязаться от маркера:
-       расстояние до ребёнка ужимается ровно во столько же раз, во сколько сам
-       маркер (в первой версии ужимались только иконки, см. комментарий выше). */
     const clusters = placed.map(node => {
       const g = document.createElementNS(ns, 'g');
       g.setAttribute('class', 'system-cluster');
       layer.appendChild(g);
-      // Нити — отдельной группой ПОД маркерами, как #graphLayer на карте.
-      const threads = document.createElementNS(ns, 'g');
-      g.appendChild(threads);
-
-      const cluster = {g, x: node.data.systemX, y: node.data.systemY, k: 1};
-      const kids = node.children.filter(c => c.onMap !== false);
-      // Кольцо шире, если детей много: иначе на 10+ персонажах они налезли бы
-      // друг на друга (та же мысль, что ringRadius в graph.js, только проще —
-      // тут одно кольцо, без поддеревьев).
-      const radius = Math.max(ringGap, kids.length * childSize * 1.15 / (2 * Math.PI));
-      // Начинаем сверху и идём по часовой — тот же порядок, что у колец в
-      // графе (в SVG y растёт вниз, см. js/graph.js).
-      kids.forEach((child, i) => {
-        const a = -Math.PI / 2 + (2 * Math.PI * i) / kids.length;
-        const lx = radius * Math.cos(a), ly = radius * Math.sin(a);
-        const line = document.createElementNS(ns, 'line');
-        line.setAttribute('class', 'map-thread');
-        line.setAttribute('x1', 0); line.setAttribute('y1', 0);
-        line.setAttribute('x2', lx); line.setAttribute('y2', ly);
-        /* Толщина — от размера маркера: .map-thread в CSS посчитана в единицах
-           карты галактики, а тут единицы системы, их в кадре в разы больше.
-           ⚠️ Именно style, а не setAttribute: правило таблицы стилей сильнее
-           атрибута-презентации, и нити в системе оставались теми же 0.25
-           единицы — волосок, который вдобавок не менялся вместе с маркером. */
-        line.style.strokeWidth = childSize * 0.07;
-        threads.appendChild(line);
-        addSystemMarker(g, child, lx, ly, childSize, cluster);
-      });
-      addSystemMarker(g, node, 0, 0, size, cluster);
+      const cluster = {g, x: node.data.systemX, y: node.data.systemY};
+      const el = addSystemMarker(g, node, size);
+      identifyMarker(el,node,size);
       return cluster;
     });
 
-    /* Окно размера на экране. Внутри него масштаб 1 — созвездие просто часть
-       карты системы и ездит вместе с ней; за краями окна оно целиком ужимается
-       или растягивается ровно во столько раз, во сколько вышло за край.
+    /* В пределах допустимого размера маркер следует за масштабом карты.
+       За границами этого диапазона компенсируем избыточный зум.
        Функция от масштаба непрерывная (на самой границе k = 1), поэтому в
        момент включения потолка маркер не прыгает. */
     /* Размер окна — из ResizeObserver, а не clientWidth на каждом кадре жеста
@@ -2055,7 +1932,6 @@ function finishMapPick(p) {
       if (k === lastK) return;
       lastK = k;
       clusters.forEach(c => {
-        c.k = k;
         c.g.setAttribute('transform', `translate(${c.x} ${c.y})` + (k !== 1 ? ` scale(${k})` : ''));
       });
     };
@@ -2075,15 +1951,12 @@ function finishMapPick(p) {
     sysSvg.__markerObservers = [onViewBox, onSize];
   }
 
-  /* x/y — ЛОКАЛЬНЫЕ координаты внутри созвездия (у родителя 0,0). Настоящее
-     место ребёнка в системе зависит от текущего масштаба группы, поэтому для
-     выбора места (редактор) оно считается в момент тапа, а не при отрисовке. */
-  function addSystemMarker(layer, node, x, y, size, cluster) {
+  function addSystemMarker(layer, node, size) {
     const el = createMapIcon({
       ...nodeIconOptions(node),
-      x, y, size, container: layer,
+      x: 0, y: 0, size, container: layer,
       onTap: () => {
-        if (trySystemPick({x: cluster.x + x * cluster.k, y: cluster.y + y * cluster.k})) return;
+        if (trySystemPick({x: node.data.systemX, y: node.data.systemY})) return;
         selectSystemMarker(node.id);
       },
       // Долгое нажатие — как на карте: к этой точке в нодах (20.09.2026).
@@ -2143,6 +2016,7 @@ function finishMapPick(p) {
             locateNode(node);
           },
         });
+        identifyMarker(el, node, SYSTEM_BADGE_SIZE);
         if (isCompleted(node)) el.classList.add('map-node-completed');
       });
       const extra = inside.length - SYSTEM_BADGE_MAX;
@@ -2236,14 +2110,42 @@ function finishMapPick(p) {
   function ensureGraphLayout() {
     if (graphLaidOut || !graphById.size) return;
     graphLaidOut = true;
-    const nodes = [...graphById.values()];
-    const was = nodes.map(n => [n.x, n.y]);
-    // Форма экрана передаётся в раскладку: кластер вытягивается под неё,
-    // чтобы не упираться одной стороной в кадр, пока другая пустует
-    // (см. packRoots в graph.js).
-    graphViewBox = layoutGraphView(graphById, graphViewCenter.x, graphViewCenter.y,
-      (svg.clientWidth || 1) / (svg.clientHeight || 1));
-    nodes.forEach((n, i) => { n.graphX = n.x; n.graphY = n.y; [n.x, n.y] = was[i]; });
+    const layout = markerGraph(graphById);
+    const res = screenReserve();
+    const area = Math.max(svg.clientHeight * .5, svg.clientHeight - res.top - res.bottom);
+    graphViewBox = layoutGraphView(layout, graphViewCenter.x, graphViewCenter.y,
+      (svg.clientWidth || 1) / (area || 1));
+    if (graphViewBox.cell) graphNodes.forEach(addGraphLabel);
+    for (const n of graphById.values()) {
+      const p = layout.get(markerRoot(n).id);
+      if (p) { n.graphX = p.x; n.graphY = p.y; }
+    }
+  }
+
+  function addGraphLabel(node) {
+    const title = shortName(node).trim();
+    const words = title.split(/\s+/);
+    // Две строки по ближайшей к середине границе слов.
+    let lines = [title];
+    if (words.length > 1 && title.length > 12) {
+      let cut = 1;
+      while (cut < words.length - 1 && words.slice(0,cut).join(' ').length < title.length/2 - words[cut].length/2) cut++;
+      lines = [words.slice(0,cut).join(' '), words.slice(cut).join(' ')];
+    }
+    node.__el.setAttribute('aria-label', node.__el.getAttribute('aria-label') || title);
+    const k = node.size / node.graphSize;
+    for (const [i,name] of lines.entries()) {
+      const el = document.createElementNS(ns,'text');
+      el.setAttribute('class','map-label-major graph-caption');
+      el.setAttribute('font-size',1.88*k);
+      el.setAttribute('y',(6.55+i*2.15)*k);
+      if (name.length > 14) {
+        el.setAttribute('textLength',(graphViewBox.cell-1.6)*k);
+        el.setAttribute('lengthAdjust','spacingAndGlyphs');
+      }
+      el.textContent = name.length > 22 ? name.slice(0,21)+'…' : name;
+      node.__el.append(el);
+    }
   }
 
   // Где узел стоит в графе и какого он там размера.
@@ -2501,6 +2403,7 @@ function finishMapPick(p) {
   const LOCATE_NODES_ZOOM = 0.6;
   const LOCATE_PULSES = 3;
   async function locateNode(node) {
+    node = markerRoot(node);
     try { window.Telegram?.WebApp?.HapticFeedback?.impactOccurred('medium'); } catch (e) {}
     const toNodes = viewMode !== 'nodes';
     if (toNodes) {
@@ -2873,12 +2776,13 @@ function finishMapPick(p) {
     graphById = graph;
     loadRegistry(world, characters, anchors, readySlugs);
 
-    /* Обе раскладки считаются тут же, одна за другой, и обе замораживаются.
-       Порядок важен только тем, что вторая перезаписывает x/y — поэтому
-       карточные координаты снимаем в mapX/mapY ДО неё, а в конце возвращаем
-       x/y на карточные (стартовый режим по умолчанию — "Карта"). */
-    const threads = layoutNodes(graph);
-    graph.forEach(n => { n.mapX = n.x; n.mapY = n.y; });
+    // У вложенной записи остаются свои данные и адрес, камера летит к группе.
+    const layout = markerGraph(graph);
+    const threads = layoutNodes(layout).map(t => ({...t, a:graph.get(t.a.id), b:graph.get(t.b.id)}));
+    for (const node of graph.values()) {
+      const at = layout.get(markerRoot(node).id);
+      if (at) { node.x = node.mapX = at.x; node.y = node.mapY = at.y; }
+    }
 
     const core = pz.getInitialViewBox();
     graphViewCenter = {x: core.x + core.w / 2, y: core.y + core.h / 2};
@@ -2887,14 +2791,13 @@ function finishMapPick(p) {
 
     graphThreads = threads;
     renderThreads(threads);
-    renderNodes([...graph.values()]);
-    graphNodes = [...graph.values()].filter(n => n.onMap && n.__el);
-    renderDetailBadges(graphNodes);
+    graphNodes = [...layout.keys()].map(id => graph.get(id));
+    renderNodes(graphNodes);
     // Размер персонажа в единицах карты берём из графа, а не константой: он
     // считается от размера родителя (см. BASE_SIZE/55% в js/graph.js), и от
     // него же зависит, на каком кадре персонаж дорастает до DETAIL_MIN_PX.
     // Самый мелкий — значит порог годится для всех.
-    const charSizes = [...graph.values()].filter(n => n.kind === 'character').map(n => n.size);
+    const charSizes = graphNodes.filter(n => n.kind === 'character').map(n => n.size);
     if (charSizes.length) charUnitSize = Math.min(...charSizes);
     measurePane();
     applyGraphPositions();
@@ -2909,9 +2812,11 @@ function finishMapPick(p) {
 
     /* Обучение (js/tour.js) управляет картой только через эти крючки. Сюжет
        для показа — первый с набором, иначе первый идущий. */
-    const tourPlot = () => graphNodes.find(n => n.kind === 'world' && !isCompleted(n)
-        && typeof n.data.recruit === 'string' && n.data.recruit.trim())
-      || graphNodes.find(n => n.kind === 'world' && n.data.beacon && !isCompleted(n)) || null;
+    const tourPlot = () => {
+      const points = [...graph.values()].filter(n => n.onMap && n.kind === 'world' && !isCompleted(n));
+      return points.find(n => typeof n.data.recruit === 'string' && n.data.recruit.trim())
+        || points.find(n => n.data.beacon);
+    };
     registerTourHooks({
       // Планшет (вход в «Ноды»); промис — когда всё встало.
       showPlanshet: () => setViewMode('nodes', false, null, 'planshet'),
@@ -2926,7 +2831,8 @@ function finishMapPick(p) {
       plotEl: () => {
         const n = tourPlot();
         if (!n) return null;
-        return n.__el?.querySelector('.hotspot-hit') || n.__el || null;
+        const el = markerRoot(n).__el;
+        return el?.querySelector('.hotspot-hit') || el || null;
       },
       openPlot: async () => {
         const n = tourPlot();
@@ -3011,6 +2917,7 @@ function finishMapPick(p) {
   // Найденное «в тексте» — в открытом окне (js/find-in-text.js).
   window.__mapFindInRecord = (q, nav) => findInRecord(q, nav);
   window.__mapShowOnMap = async (id) => {
+    closeGroup();
     const srec = getRegistry()?.byId.get(id);
     if (srec?.kind === 'system') {
       if (isSystemOpen()) setSystemNodesOpen(false);
@@ -3189,13 +3096,17 @@ function finishMapPick(p) {
   }
   function openShipWindow(rec) {
     openStoryNodeCurrent = null;   // «Правки» у района/здания нет
+    // Вход из перечня локаций не добавляет под карточку ещё и схему.
+    const related = id => openRecord(id, '', {fromShip: true, fromGroup: !isPhenomOpen()});
     openStory(shipRecordView(rec), {
       onParent: () => {
         const parent = rec.parentId;
-        if (parent && graphById.has(parent)) { closeStory(); return; }   // Феном лежит под окном
-        if (parent) openRecord(parent, '', {fromShip: true});
+        if (parent && graphById.has(parent)) {
+          closeStory();
+          if (!isPhenomOpen()) openNode(graphById.get(parent));
+        } else if (parent) related(parent);
       },
-      onChild: (id) => openRecord(id, '', {fromShip: true}),
+      onChild: related,
       onCharacter: () => {},
     });
     noteRecord(rec.id, 'story');
@@ -3234,6 +3145,7 @@ function finishMapPick(p) {
     noteRecord(rec.id, upper ? 'story' : 'phenom', {anchor: anchor || ''});
   }
   const openShipRecord = (rec, anchor, options) => {
+    if (options.fromGroup) { openShipWindow(rec); return true; }
     const target = rec.mapTargets[0];
     const host = target && graphById.get(target.recordId);
     if (!host) return false;
@@ -3370,6 +3282,7 @@ function finishMapPick(p) {
       if (node) openNode(node, {edit: true});
     };
     const closeLayers = () => {
+      closeGroup();
       closeModal();
       closeCharacter();
       closeStory();
@@ -3489,6 +3402,7 @@ function finishMapPick(p) {
      шрифту — область клика получается смещена относительно того, что видно на экране. */
   const setupSystemLabels = (readySlugs, names) => {
     svg.querySelectorAll('text').forEach(textEl => {
+      if (textEl.closest('#graphLayer')) return;
       let name = textEl.textContent.trim();
       if (!name) return;
       const renamed = typeof names[name] === 'string' ? names[name].trim() : '';

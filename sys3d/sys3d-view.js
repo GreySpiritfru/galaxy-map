@@ -1,8 +1,8 @@
 import * as THREE from '../js/vendor/three/three.module.min.js?v=3';
 import { OrbitControls } from '../js/vendor/three/OrbitControls.js?v=3';
-import { createMarkers, phenomMarker } from './markers.js?v=69';
-import { makeStructureFallback } from './structures.js?v=69';
-import { createProgressive } from './progressive.js?v=69';
+import { createMarkers, phenomMarker } from './markers.js?v=70';
+import { makeStructureFallback } from './structures.js?v=70';
+import { createProgressive } from './progressive.js?v=70';
 
 const SYSTEM_FOV = 30;
 // В WebView удаление src при отмене удерживало Image и его служебные узлы.
@@ -3941,16 +3941,13 @@ export function createSystem3DView(container, systemData, options = {}) {
   let pendingStructures = 0;
   const markerLab = !!options.markers;
   const worldMarkers = Array.isArray(options.worldMarkers) ? options.worldMarkers : [];
-  const worldLinks = Array.isArray(options.worldLinks) ? options.worldLinks : [];
   const showDemoPhenom = options.showDemoPhenom !== false && isSol;
   const needMarkers = markerLab || showDemoPhenom || worldMarkers.length > 0;
   const markers = needMarkers
     ? createMarkers(scene, textures, pickables, {
       lab: markerLab,
       points: worldMarkers,
-      links: worldLinks,
       geometries,
-      materials,
       showDemoPhenom,
       loadArt: (path, ready) => enqueue(path, ready, 1),
       loadUrl: (url, ready) => enqueue(url, ready, 1),
@@ -3977,6 +3974,12 @@ export function createSystem3DView(container, systemData, options = {}) {
         const el = document.createElement('div');
         el.className = 'sys3d-label is-marker';
         el.textContent = item.body.name;
+        if (item.body.groupSize) {
+          const count = document.createElement('span');
+          count.className = 'group-total';
+          count.textContent = item.body.groupSize;
+          el.appendChild(count);
+        }
         labelsLayer.appendChild(el);
         labelItems.push({ body: item.body, group: item.group, state, el, lastVis: null, lastX: -9999, lastY: -9999 });
       }
@@ -5178,7 +5181,7 @@ export function createSystem3DView(container, systemData, options = {}) {
     lastTapY = e.clientY;
 
     if (hit) {
-      focusBody(hit);
+      if (!hit.worldMarker || !hit.groupSize) focusBody(hit);
       onSelect(hit);
     }
   };
