@@ -1,4 +1,4 @@
-import { SYS3D_VERSION, resetSystemSelection, getOpenSystem, isSystemNodesOpen, systemBodies, systemShips, systemMarkers, selectSystemBody } from './system-view.js?v=331';
+import { SYS3D_VERSION, resetSystemSelection, getOpenSystem, isSystemNodesOpen, systemBodies, systemShips, systemMarkers, selectSystemBody } from './system-view.js?v=332';
 
 function button(label, action, cls) {
   const b = document.createElement('button');

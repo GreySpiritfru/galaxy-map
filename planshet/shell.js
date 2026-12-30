@@ -1,7 +1,7 @@
-import {C,el,MAP_SVG,storyFilterButton,filterName,load,fontLink,chipList,chipLabel,FILTER_SVG,searchAll,mentionsOf,row,rows,KIND,viewKind} from './common.js?v=65';
-import {inChip} from './filters.js?v=65';
-import {createHistory} from './history.js?v=65';
-import {sectionMenu,toggleSection,currentSection,lastOpenedSection} from './home.js?v=65';
+import {C,el,MAP_SVG,storyFilterButton,filterName,load,fontLink,chipList,chipLabel,FILTER_SVG,searchAll,mentionsOf,row,KIND,viewKind} from './common.js?v=66';
+import {inChip} from './filters.js?v=66';
+import {createHistory} from './history.js?v=66';
+import {sectionMenu,toggleSection,currentSection,lastOpenedSection} from './home.js?v=66';
 const HELP_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.4 2.3c-.7.3-1 .8-1 1.5v.5"/><circle class="dot" cx="12" cy="16.8" r=".6"/></svg>';
 const LENS = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15.5 15.5 21 21" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
 
@@ -76,8 +76,13 @@ export function makeShell({root, renderMain, onChange = () => {}, onHelp, onTour
   };
   /* Строка результата поиска (v=241, владелец): справа значок карты — у записей с маркером на карте; поиск закрывается,
      карта летит к маркеру (window.__mapShowOnMap). */
-  function resultRow(r, sub, onOpen) {
+  function searchRow(r, sub, onOpen) {
     const line = row(r, sub, onOpen);
+    line.dataset.hit = r.id;
+    return line;
+  }
+  function resultRow(r, sub, onOpen) {
+    const line = searchRow(r, sub, onOpen);
     if (!window.__mapCanShow?.(r.id)) return line;
     const pin = el('button', {class: 'res-map', 'aria-label': `«${r.title}» на карте`, title: 'На карте',
       onclick() { closeSearch(); remember(r.id); window.__mapShowOnMap?.(r.id); }});
@@ -224,6 +229,7 @@ export function makeShell({root, renderMain, onChange = () => {}, onHelp, onTour
      и прятала поверхность над картой — шторка оставалась открытой, но невидимой (Codex, проверка v=236). */
   function hideSearch(quiet) {
     if (!isSearchOpen()) return;
+    partialResults = false;
     searchBar.hidden = true;
     root.classList.remove('searching');
     input.blur();
@@ -255,7 +261,12 @@ export function makeShell({root, renderMain, onChange = () => {}, onHelp, onTour
     onChange();
   }
   state.setFilter = setFilter;
-  let lastQuery = null;
+  let lastQuery = null, partialResults = false;
+  // В режиме карты поиск может остаться открытым в скрытом планшете.
+  // Ждём показа, чтобы получить координаты строк до перестройки.
+  function refreshSearch() {
+    if (partialResults && C.documentPolicy === 'full' && isSearchOpen() && !root.hidden) renderResults(true);
+  }
   function onInput() {
     state.q = input.value;
     clear.hidden = !state.q;
@@ -286,16 +297,35 @@ export function makeShell({root, renderMain, onChange = () => {}, onHelp, onTour
   }
   const group = (title, kids) => el('section', {class: 'group'}, el('h3', {}, title), kids);
   // Первые n строк, остальное — по кнопке «Показать ещё N» (v=225: раньше лишнее просто не показывалось).
-  function listMore(list, n, make) {
+  const expanded = new Set();
+  function listMore(key, list, n, anchor, make) {
+    if (expanded.has(key) || (anchor && !anchor.mentions && list.findIndex(h => h.id === anchor.id) >= n)) n = list.length;
     const box = el('div', {class: 'rows'}, list.slice(0, n).map((h, i) => make(h, i)));
     if (list.length > n) {
-      const more = el('button', {class: 'p-more', onclick() { more.replaceWith(...list.slice(n).map((h, i) => make(h, n + i))); }}, `Показать ещё ${list.length - n}`);
+      const more = el('button', {class: 'p-more', onclick() {
+        expanded.add(key);
+        more.replaceWith(...list.slice(n).map((h, i) => make(h, n + i)));
+      }}, `Показать ещё ${list.length - n}`);
       box.append(more);
     }
     return box;
   }
-  function renderResults() {
+  // Анкеты меняют и порядок, и высоту строк. Держим на месте первую строку под полем поиска.
+  function readingAnchor() {
+    if (!root.scrollTop) return;
+    // При возврате с карты planshetDrop сдвигает поле на 10 px. Берём край после анимации.
+    const edge = searchBar.offsetTop + searchBar.offsetHeight;
+    for (const line of results.querySelectorAll('[data-hit]')) {
+      const rect = line.getBoundingClientRect();
+      if (rect.bottom > edge) return {id: line.dataset.hit, top: rect.top, mentions: !!line.closest('details')};
+    }
+  }
+  function renderResults(refresh = false) {
+    if (!refresh) expanded.clear();
+    const anchor = refresh && readingAnchor();
+    const mentions = refresh && results.querySelector('.p-mentions[open]')?.dataset.subject;
     const q = state.q.trim();
+    partialResults = q.length >= 2 && C.documentPolicy !== 'full';
     const out = [];
     if (q.length < 2) {
       out.push(scopeLine(), el('p', {class: 'p-hint'}, 'Наберите хотя бы 2 буквы: имя персонажа, место, слово из события.'));
@@ -320,18 +350,23 @@ export function makeShell({root, renderMain, onChange = () => {}, onHelp, onTour
       const ordered = [...hits].sort((a, b) => rank(a) - rank(b) || b.score - a.score);
       const named = ordered.filter(h => h.where !== 'text'), inText = ordered.filter(h => h.where === 'text');
       if (!hits.length) out.push(el('p', {class: 'empty'}, 'Ничего не нашлось. Попробуйте имя персонажа, название места или слово из события.'));
-      if (named.length) out.push(group('В названии и именах', listMore(named, 20, h => resultRow(h.r, KIND[viewKind(h)], open))));
-      if (inText.length) out.push(group('В тексте', listMore(inText, 10, (h, i) => {
+      if (named.length) out.push(group('В названии и именах', listMore('name', named, 20, anchor, h => resultRow(h.r, KIND[viewKind(h)], open))));
+      if (inText.length) out.push(group('В тексте', listMore('text', inText, 10, anchor, (h, i) => {
         const snip = snippet(h.r, q);
         return resultRow(h.r, [KIND[viewKind(h)], snip ? [': ', snip] : null], () => openFound(inText, i, q));
       })));
       // «Где упоминается» лучшее совпадение по названию — свёрнуто, после основного.
       const top = named[0], ment = top ? mentionsOf(top.id) : [];
-      if (ment.length) out.push(el('details', {class: 'drop p-mentions'},
+      if (ment.length) out.push(el('details', {class: 'drop p-mentions', 'data-subject': top.id, open: mentions === top.id},
         el('summary', {}, el('span', {}, `Где упоминается «${top.r.title}»`), el('span', {class: 'count'}, String(ment.length))),
-        rows(ment, r => KIND[viewKind(r)], open)));
+        el('div', {class: 'rows'}, ment.map(r => searchRow(r, KIND[viewKind(r)], open)))));
     }
     results.replaceChildren(...out);
+    if (anchor) {
+      const scope = anchor.mentions ? '.p-mentions[open]' : '.group';
+      const line = results.querySelector(`${scope} [data-hit="${CSS.escape(anchor.id)}"]`);
+      if (line) root.scrollTop += line.getBoundingClientRect().top - anchor.top;
+    }
     // Наверх — только когда запрос сменился (не при возврате из окна и не при смене сюжета).
     if (q !== lastQuery) root.scrollTo(0, 0);
     lastQuery = q;
@@ -349,6 +384,8 @@ export function makeShell({root, renderMain, onChange = () => {}, onHelp, onTour
     input.placeholder = 'Поиск по Феному';
     if (lazyMain && root.hidden) mainPending = true; else renderMain(main, state, open);
     if (input.value) onInput();
+    // Учитываем запрос и фильтр на момент догрузки. Закрытый поиск не открываем.
+    C.full.then(refreshSearch).catch(err => console.error(err));
     onChange();
   }).catch(err => {
     console.error(err);
@@ -384,7 +421,7 @@ export function makeShell({root, renderMain, onChange = () => {}, onHelp, onTour
     }
   }
   return {state,ready,get C(){return C;},
-    openSearch, closeSearch, toggleSearch, isSearchOpen, openMenu, closeMenu, toggleMenu, isMenuOpen, isMenuShown,
+    openSearch, closeSearch, toggleSearch, isSearchOpen, refreshSearch, openMenu, closeMenu, toggleMenu, isMenuOpen, isMenuShown,
     isSectionOpen, toggleHomeSection,
     // Режим сменился при открытой шторке — кнопка вида и «Сюжет» должны быть от нового режима (Codex, v=236).
     refreshMenu: () => { if (isMenuOpen()) renderMenu(); },
