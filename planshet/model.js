@@ -1,4 +1,4 @@
-import {articleText, buildAliases, mentions, buildSearchIndex} from '../js/linker.js?v=332';
+import {articleText, buildAliases, mentions, buildSearchIndex, extendTexts} from '../js/linker.js?v=333';
 
 export let C = null;
 let pending;
@@ -228,12 +228,22 @@ async function loadAll() {
   C={raw,records,byId,docs,news,table,refs,pop,mods,diagnostics,searchIndex,children,allies,
     world,characters,articlesIndex,shipLore,schema,systemList,systemLore,systemNames,moduleRegistry,relations,resolvedModules,
     presentation,annotations:presentation.annotations,shipRecords,referenceArticles,documentPolicy:'lazy-full-text'};
-  // Остальные копии (анкеты) — в фоне; потом текст персонажей, упоминания и поисковый индекс пересчитываются.
-  C.full=loadDocs(withFile.filter(e=>!isNow(e))).then(()=>{
-    for (const r of records) if (r.kind==='character') r.text=charText(raw[r.id],r.sheet);
-    C.table=buildAliases(records); C.refs=mentions(records,C.table);
-    C.pop=Object.fromEntries(Object.entries(C.refs).map(([id,items])=>[id,items.length]));
-    C.searchIndex=buildSearchIndex(records);
+  // Анкеты из needNow уже учтены в charText. Остальные добавляем в фоне.
+  C.full=loadDocs(withFile.filter(e=>!isNow(e))).then(async()=>{
+    const additions=new Map();
+    for (const r of records) {
+      if (r.kind!=='character' || !r.sheet || needNow.has(r.sheet) || !docs[r.sheet]) continue;
+      const extra=articleText(docs[r.sheet]);
+      if (extra) additions.set(r.id,extra);
+    }
+    if (additions.size) {
+      const next=await extendTexts(C,additions);
+      // До этой точки поиск видит согласованную первую версию. Публикуем всё за один шаг.
+      for (const [id,text] of next.texts) byId.get(id).text=text;
+      C.refs=next.refs;
+      C.pop=Object.fromEntries(Object.entries(C.refs).map(([id,items])=>[id,items.length]));
+      C.searchIndex=next.searchIndex;
+    }
     C.documentPolicy='full';
   });
   return C;

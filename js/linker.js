@@ -146,7 +146,11 @@ export function buildAliases(records) {
 
 export function linkText(text, table, selfId) {
   text = String(text ?? '');
-  const tokens = words(text), chunks = [], seen = new Set();
+  return linkTokens(text, words(text), table, selfId);
+}
+
+function linkTokens(text, tokens, table, selfId) {
+  const chunks = [], seen = new Set();
   let offset = 0;
   for (let i = 0; i < tokens.length; i++) {
     const token = tokens[i];
@@ -174,12 +178,16 @@ export function linkText(text, table, selfId) {
 // Учитываем и явные метки, даже когда имя в тексте не встречается.
 export function mentions(records, table) {
   const byId = new Map(records.map(r => [r.id, r])), result = Object.fromEntries(records.map(r => [r.id, []]));
-  for (const r of records) {
-    const ids = unique([r.story, ...list(r.places), ...list(r.people),
-      ...linkText([r.summary, r.text].filter(Boolean).join('\n'), table, r.id).map(c => c.id)]);
-    for (const id of ids) if (id !== r.id && byId.has(id) && byId.get(id).kind !== r.kind) result[id].push(r.id);
-  }
+  for (const r of records) addMentions(result, byId, table, r);
   return result;
+}
+
+function addMentions(result, byId, table, r) {
+  const text = [r.summary, r.text].filter(Boolean).join('\n'), tokens = words(text);
+  const ids = unique([r.story, ...list(r.places), ...list(r.people),
+    ...linkTokens(text, tokens, table, r.id).map(c => c.id)]);
+  for (const id of ids) if (id !== r.id && byId.has(id) && byId.get(id).kind !== r.kind) result[id].push(r.id);
+  return tokens;
 }
 
 // Поиск: ограниченное снятие окончания + префикс, а не полнотекстовая
@@ -190,22 +198,70 @@ function stem(w) {
   return s.length >= 3 ? s : w;
 }
 
-// Явный вызов при первом поиске. Возвращает {records, vocabulary, postings}.
 // postings хранит максимальный вес поля для каждого слова и записи.
+function indexField({postings, vocabulary}, i, where, tokens, weight, previous) {
+  function put(key) {
+    let row = postings.get(key);
+    if (row?.get(i)?.weight >= weight) return;
+    if (!row) vocabulary.push(key);
+    // При догрузке копируем только изменённые строки. Старый индекс пока обслуживает ввод.
+    if (!row || row === previous?.get(key)) postings.set(key, row = new Map(row));
+    row.set(i, {where, weight});
+  }
+  for (const {key} of tokens) {
+    put(key);
+    const root = stem(key);
+    if (root !== key) put(root);
+  }
+}
+
 export function buildSearchIndex(records) {
-  const postings = new Map();
+  const index = {records: records.map(({id, kind, title}) => ({id, kind, title})), vocabulary: [], postings: new Map()};
   records.forEach((r, i) => {
-    for (const [where, value, weight] of [['title', r.title, 100],
-      ['alias', list(r.aliases).join(' '), 30], ['text', [r.summary, r.text].filter(Boolean).join('\n'), 5]]) {
-      for (const t of words(value)) for (const key of unique([t.key, stem(t.key)])) {
-        if (!postings.has(key)) postings.set(key, new Map());
-        const row = postings.get(key);
-        if (!row.has(i) || row.get(i).weight < weight) row.set(i, {where, weight});
-      }
-    }
+    indexField(index, i, 'title', words(r.title), 100);
+    indexField(index, i, 'alias', words(list(r.aliases).join(' ')), 30);
+    indexField(index, i, 'text', words([r.summary, r.text].filter(Boolean).join('\n')), 5);
   });
-  return {records: records.map(({id, kind, title}) => ({id, kind, title})),
-    vocabulary: [...postings.keys()].sort(), postings};
+  index.vocabulary.sort();
+  return index;
+}
+
+// В WebView цепочка scheduler.yield() может закончиться до следующего кадра.
+// Таймер страхует вкладку, скрытую во время ожидания кадра.
+function nextFrame() {
+  return new Promise(resolve => {
+    if (typeof requestAnimationFrame !== 'function' || globalThis.document?.hidden) {
+      setTimeout(resolve, 0);
+      return;
+    }
+    const frame = requestAnimationFrame(() => { clearTimeout(timer); resolve(); });
+    const timer = setTimeout(() => { cancelAnimationFrame(frame); resolve(); }, 50);
+  });
+}
+
+// Анкеты только дописывают текст с новой строки. Имена, псевдонимы и порядок записей прежние.
+export async function extendTexts({records, byId, table, refs, searchIndex}, additions) {
+  let start = performance.now();
+  const order = new Map(records.map((r, i) => [r.id, i]));
+  const nextRefs = Object.fromEntries(Object.entries(refs).map(([id, ids]) => [id, ids.filter(x => !additions.has(x))]));
+  const index = {...searchIndex, vocabulary: searchIndex.vocabulary.slice(), postings: new Map(searchIndex.postings)};
+  const texts = new Map();
+  for (const [id, extra] of additions) {
+    const r = byId.get(id);
+    const text = [r.text, extra].filter(Boolean).join('\n');
+    texts.set(id, text);
+    // Имя из нескольких слов может оказаться на стыке описания и анкеты.
+    const tokens = addMentions(nextRefs, byId, table, {...r, text});
+    indexField(index, order.get(id), 'text', tokens, 5, searchIndex.postings);
+    if (performance.now() - start >= 4) {
+      // Следующая задача даёт WebView обработать жесты и кадры между анкетами.
+      await nextFrame();
+      start = performance.now();
+    }
+  }
+  for (const ids of Object.values(nextRefs)) ids.sort((a, b) => order.get(a) - order.get(b));
+  index.vocabulary.sort();
+  return {texts, refs: nextRefs, searchIndex: index};
 }
 
 export function search(index, query, limit = 20) {

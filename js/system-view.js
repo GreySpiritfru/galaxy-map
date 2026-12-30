@@ -1,10 +1,10 @@
 /* ============================================================
    П.3: полноэкранный просмотр системы (2D SVG «Схема» + 3D «Графика»)
    ============================================================ */
-import { createInspector } from './planet-view.js?v=332';
-import { createPanZoom } from './panzoom.js?v=332';
-import { openIframeModal, closeModal, isDockedWith, escapeHtml } from './modal.js?v=332';
-import { fetchT } from './net.js?v=332';
+import { createInspector } from './planet-view.js?v=333';
+import { createPanZoom } from './panzoom.js?v=333';
+import { openIframeModal, closeModal, isDockedWith, escapeHtml } from './modal.js?v=333';
+import { fetchT } from './net.js?v=333';
 
 export const SYS3D_VERSION = 67;
 const SYSTEM_MODE_KEY = 'galaxySystemViewMode';
