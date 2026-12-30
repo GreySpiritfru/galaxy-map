@@ -1,8 +1,8 @@
 import * as THREE from '../js/vendor/three/three.module.min.js?v=3';
 import { OrbitControls } from '../js/vendor/three/OrbitControls.js?v=3';
-import { createMarkers, phenomMarker } from './markers.js?v=68';
-import { makeStructureFallback } from './structures.js?v=68';
-import { createProgressive } from './progressive.js?v=68';
+import { createMarkers, phenomMarker } from './markers.js?v=69';
+import { makeStructureFallback } from './structures.js?v=69';
+import { createProgressive } from './progressive.js?v=69';
 
 const SYSTEM_FOV = 30;
 // В WebView удаление src при отмене удерживало Image и его служебные узлы.
@@ -5824,7 +5824,7 @@ export function createSystem3DView(container, systemData, options = {}) {
       textures: renderer.info.memory.textures,
     };
 
-    renderer.forceContextLoss();
+    if (!gl.isContextLost()) renderer.forceContextLoss();
     canvas.remove();
     labelsLayer.remove();
     return memAfter;

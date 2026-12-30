@@ -1,12 +1,12 @@
 /* ============================================================
    П.3: полноэкранный просмотр системы (2D SVG «Схема» + 3D «Графика»)
    ============================================================ */
-import { createInspector } from './planet-view.js?v=335';
-import { createPanZoom } from './panzoom.js?v=335';
-import { openIframeModal, closeModal, isDockedWith, escapeHtml } from './modal.js?v=335';
-import { fetchT } from './net.js?v=335';
+import { createInspector } from './planet-view.js?v=336';
+import { createPanZoom } from './panzoom.js?v=336';
+import { openIframeModal, closeModal, isDockedWith, escapeHtml } from './modal.js?v=336';
+import { fetchT } from './net.js?v=336';
 
-export const SYS3D_VERSION = 68;
+export const SYS3D_VERSION = 69;
 const SYSTEM_MODE_KEY = 'galaxySystemViewMode';
 
 const systemOverlay = document.getElementById('systemOverlay');
@@ -453,6 +453,11 @@ async function mount3DView(opened, focusId, token) {
         },
         onOverview: () => resetSystemSelection(false),
         onContextLost: () => {
+          if (current !== opened) return;
+          // Пауза оставляет старый холст для возврата из 2D. При потере
+          // контекста он непригоден: следующий вход должен создать сцену заново.
+          dispose3D();
+          if (resolveSystemMode() !== 'graphics') return;
           showSystemToast('3D-контекст потерян, переключено на схему');
           void setSystemViewMode('scheme');
         },

@@ -12,11 +12,11 @@
    Данные — characters.json, что показать (view) собирает map.js: там граф,
    камера и переходы.
    ============================================================ */
-import { escapeHtml } from './modal.js?v=335';
-import { canEdit, showEditor } from './editor.js?v=335';
-import { renderSheet, renderNodeLinks } from './node-window.js?v=335';
-import { loadRolls, rollsOf, rollRowHtml, d20Faces, average } from './rolls.js?v=335';
-import { loadNotes, notesOf, notesHtml, wireNotes } from './notes.js?v=335';
+import { escapeHtml } from './modal.js?v=336';
+import { canEdit, showEditor } from './editor.js?v=336';
+import { renderSheet, renderNodeLinks } from './node-window.js?v=336';
+import { loadRolls, rollsOf, rollRowHtml, d20Faces, average } from './rolls.js?v=336';
+import { loadNotes, notesOf, notesHtml, wireNotes } from './notes.js?v=336';
 
 const overlay = document.getElementById('charOverlay');
 const content = document.getElementById('charContent');
