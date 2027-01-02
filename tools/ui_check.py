@@ -1,11 +1,11 @@
-"""Проверка интерфейса карты через headless Edge/CDP (только localhost).
+"""Проверка интерфейса карты через Chrome Headless Shell/CDP (только localhost).
 
 Из корня maap сначала запустить: python -m http.server 8765
 Затем: python tools/ui_check.py [w=360,384,390] [out=папка] [--json [файл]]
 Без out создаётся сохраняемая временная папка; --json без имени пишет report.json
-в неё. Высота 800 CSS px, DPR 2, mobile=True, touch=True. Порт 9462,
-профиль %TEMP%/edgeprofuicheck; не запускать два экземпляра одновременно.
-Нужны штатный Edge и соседние phone-bench/cdp.py, tools/ship-shots/killedge.py.
+в неё. Высота 800 CSS px, DPR 2, mobile=True, touch=True.
+Общий запускатель выбирает свободный порт CDP и отдельный профиль.
+Нужен соседний клиент phone-bench/cdp.py.
 
 Восемь состояний на каждой ширине: карта, планшет, шторка, поиск, граф,
 окна phenome/gilvi/story-1. Каждое состояние начинается с новой страницы.
@@ -23,15 +23,13 @@ JSON содержит все прямоугольники, hit-test, наруш�
 Таблица содержит и прошедшие цели (OK). Нарушений N — число отдельных
 проблем, включая ошибки сценариев/страницы; пересечение пары считается раз.
 Коды выхода: 0 — чисто, 1 — нарушения или неполный прогон, 2 — неверные аргументы.
-Это эмуляция Edge: клавиатура телефона и safe area Telegram не воспроизводятся.
+Это эмуляция Chrome: клавиатура телефона и safe area Telegram не воспроизводятся.
 """
 
 import argparse
 import base64
 import json
-import os
 from pathlib import Path
-import socket
 import subprocess
 import sys
 import tempfile
@@ -40,9 +38,6 @@ import time
 from ui_scenarios import SCENARIOS, run_scenario
 
 
-PORT = 9462
-PROFILE = 'edgeprofuicheck'
-EDGE = Path(r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe')
 URL = 'http://localhost:8765/index.html'
 STATES = ('map', 'planshet', 'menu', 'search', 'graph', 'phenome', 'gilvi', 'story-1')
 HERE = Path(__file__).resolve().parent
@@ -378,7 +373,7 @@ def print_state(result):
 
 
 def check_js():
-    """Check actual injected sources plus static inline bodies without starting Edge."""
+    """Check actual injected sources plus static inline bodies without starting Chrome."""
     import ast
     bodies = [INIT, AUDIT, PROBE_CALL.replace('NONCE', '"?ui_check=syntax"')
               .replace('NAME', '"state"').replace('ARGS', '[]'),
@@ -412,43 +407,18 @@ def main():
               'states': [], 'scenarios': [], 'run_errors': []}
     proc = None
     ws = None
-    killer = None
     print('Снимки: ' + str(out))
     print('Ширина | Состояние | Элемент | Размер CSS px | Проблема')
     try:
-        # Do not attach to or kill an already running checker.
-        with socket.socket() as probe:
-            if probe.connect_ex(('127.0.0.1', PORT)) == 0:
-                raise RuntimeError(f'CDP port {PORT} is already in use')
-        os.environ['CDP_PORT'] = str(PORT)
-        os.environ['PYTHONDONTWRITEBYTECODE'] = '1'
         sys.dont_write_bytecode = True
         project = Path(__file__).resolve().parents[2]
         sys.path.insert(0, str(project / 'phone-bench'))
-        sys.path.insert(0, str(project / 'tools' / 'ship-shots'))
+        sys.path.insert(0, 'D:/neiro/tools/browser')
         import cdp
-        import killedge
-        killer = killedge
-        proc = subprocess.Popen([
-            str(EDGE), '--headless=new', f'--remote-debugging-port={PORT}',
-            '--user-data-dir=' + str(Path(tempfile.gettempdir()) / PROFILE),
-            '--use-angle=swiftshader', '--enable-unsafe-swiftshader',
-            '--window-size=390,800', 'about:blank',
-        ], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        deadline = time.monotonic() + 15
-        while True:
-            if proc.poll() is not None:
-                raise RuntimeError('Edge exited before CDP was ready')
-            try:
-                if any(t.get('type') == 'page' for t in cdp.targets()):
-                    ws = cdp.page()
-                    ws.s.settimeout(75)
-                    break
-            except (OSError, ValueError):
-                pass
-            if time.monotonic() > deadline:
-                raise RuntimeError('Edge CDP startup timeout')
-            time.sleep(0.2)
+        from neiro_browser import launch
+
+        proc = launch(args=['--window-size=390,800'], offline=True)
+        ws = cdp.WS(proc.page_url, timeout=75)
         browser = Browser(ws)
         for domain in ('Page', 'Runtime', 'Network'):
             browser.call(domain + '.enable')
@@ -475,14 +445,9 @@ def main():
             ws.s.close()
         if proc is not None:
             try:
-                proc.terminate()
-            except OSError:
-                pass
-            try:
-                killer.kill(PROFILE)
-                proc.wait(timeout=10)
+                proc.close()
             except Exception as exc:
-                report['run_errors'].append('Edge cleanup: ' + str(exc))
+                report['run_errors'].append('Chrome cleanup: ' + str(exc))
     results = report['states'] + report['scenarios']
     report['violation_count'] = sum(s['violation_count'] for s in results) + len(report['run_errors'])
     expected_states = 0 if args.only == 'scenarios' else len(widths) * len(STATES)

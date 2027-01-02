@@ -10,7 +10,7 @@
 фильтра НЕ помогла (14.8 мс): дорого не размытие, а сами контуры.
 
 Как: tools/bake-political.html рисует только эти пути (остальная карта
-спрятана), Edge без окна снимает скриншот кадра каждого тайла на прозрачном
+спрятана), Chrome Headless Shell снимает скриншот кадра каждого тайла на прозрачном
 фоне. Движок — тот же Chromium, так что картинка совпадает с векторной.
 
 Запуск (нужен локальный сервер из корня проекта: python -m http.server 8765):
@@ -21,27 +21,29 @@
 """
 
 import argparse
-import shutil
-import subprocess
+import base64
+import io
+import json
 import sys
-import tempfile
+import time
 from pathlib import Path
 
 from PIL import Image
 
+sys.path.insert(0, "D:/neiro/tools/browser")
+from neiro_browser import launch
+sys.path.insert(0, "D:/neiro/phenomemap/phone-bench")
+import cdp
+
 ROOT = Path(__file__).resolve().parent.parent
 OUT_DIR = ROOT / "images" / "political"
-EDGE_CANDIDATES = [
-    Path(r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"),
-    Path(r"C:\Program Files\Microsoft\Edge\Application\msedge.exe"),
-    Path(r"C:\Program Files\Google\Chrome\Application\chrome.exe"),
-]
 # Кадр всего слоя = исходный viewBox map.svg (он же initialViewBox в js/map.js).
 # Территории за его краями всё равно под маской карты.
 BOX = (-524.1176470588235, -370.11764705882354, 588.2352941176471, 588.2352941176471)
 
 
 def main() -> None:
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     ap = argparse.ArgumentParser()
     ap.add_argument("--grid", type=int, default=2, help="тайлов по стороне (должно совпадать с POLITICAL_GRID в js/map.js)")
     ap.add_argument("--px", type=int, default=2048, help="сторона одного тайла в пикселях (не больше 2048, грабли №1)")
@@ -49,27 +51,34 @@ def main() -> None:
     ap.add_argument("--quality", type=int, default=88)
     args = ap.parse_args()
 
-    edge = next((p for p in EDGE_CANDIDATES if p.exists()), None)
-    if not edge:
-        sys.exit("Не найден Edge/Chrome")
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     x0, y0, w, h = BOX
     tw, th = w / args.grid, h / args.grid
 
-    with tempfile.TemporaryDirectory() as tmp:
+    with launch(args=['--hide-scrollbars', f'--window-size={args.px},{args.px}'], offline=True) as proc:
+        ws = cdp.WS(proc.page_url)
+        ws.call('Emulation.setDeviceMetricsOverride', {
+            'width': args.px, 'height': args.px, 'deviceScaleFactor': 1, 'mobile': False,
+        })
+        ws.call('Emulation.setDefaultBackgroundColorOverride', {
+            'color': {'r': 0, 'g': 0, 'b': 0, 'a': 0},
+        })
         total = 0
         for r in range(args.grid):
             for c in range(args.grid):
                 box = f"{x0 + c * tw},{y0 + r * th},{tw},{th}"
                 url = f"http://localhost:{args.port}/tools/bake-political.html?px={args.px}&box={box}"
-                png = Path(tmp) / f"{r}_{c}.png"
-                subprocess.run([
-                    str(edge), "--headless=new", "--disable-gpu", "--hide-scrollbars",
-                    "--force-device-scale-factor=1", "--default-background-color=00000000",
-                    f"--user-data-dir={Path(tmp) / 'profile'}", "--virtual-time-budget=20000",
-                    f"--window-size={args.px},{args.px}", f"--screenshot={png}", url,
-                ], check=True, timeout=180)
-                img = Image.open(png).convert("RGBA")
+                navigation = ws.call('Page.navigate', {'url': url})
+                if navigation.get('errorText'):
+                    raise RuntimeError(navigation['errorText'])
+                deadline = time.monotonic() + 180
+                ready = f'document.URL === {json.dumps(url)} && document.title === "ready"'
+                while cdp.evaluate(ws, ready) is not True:
+                    if time.monotonic() >= deadline:
+                        raise TimeoutError(f'Тайл {r},{c}: страница не завершила отрисовку')
+                    time.sleep(0.1)
+                result = ws.call('Page.captureScreenshot', {'format': 'png'})
+                img = Image.open(io.BytesIO(base64.b64decode(result['data']))).convert("RGBA")
                 if img.size != (args.px, args.px):
                     sys.exit(f"Тайл {r},{c}: размер {img.size}, ожидался {args.px}")
                 if img.getextrema()[3][1] == 0:
@@ -78,7 +87,6 @@ def main() -> None:
                 img.save(out, "WEBP", quality=args.quality, method=6)
                 total += out.stat().st_size
                 print(f"{out.relative_to(ROOT)}: {out.stat().st_size // 1024} КБ")
-        shutil.rmtree(Path(tmp) / "profile", ignore_errors=True)
     print(f"Итого {total // 1024} КБ, сетка {args.grid}×{args.grid} по {args.px}px")
 
 

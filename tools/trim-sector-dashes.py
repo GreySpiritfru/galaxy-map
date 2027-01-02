@@ -9,7 +9,7 @@
 отрисовка на процессоре — так рисует SVG Firefox): обрезка — это 23–28%
 стоимости кадра на любом приближении.
 
-Как: tools/trim-sector-dashes.html (Edge без окна) раскладывает каждую линию
+Как: tools/trim-sector-dashes.html (Chrome Headless Shell) раскладывает каждую линию
 на штрихи заранее; штрих, целиком лежащий внутри контура, остаётся как есть,
 штрих у границы укорачивается с концов, пока вся его ширина не окажется
 внутри (до края доходила только полоса границы, которая рисуется поверх).
@@ -29,27 +29,25 @@ tools/optimize-map-svg.py). Повторный запуск на уже обра
 """
 
 import argparse
-import html
 import json
 import re
-import shutil
-import subprocess
 import sys
-import tempfile
+import time
 from pathlib import Path
 
+sys.path.insert(0, "D:/neiro/tools/browser")
+from neiro_browser import launch
+sys.path.insert(0, "D:/neiro/phenomemap/phone-bench")
+import cdp
+
 ROOT = Path(__file__).resolve().parent.parent
-EDGE_CANDIDATES = [
-    Path(r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"),
-    Path(r"C:\Program Files\Microsoft\Edge\Application\msedge.exe"),
-    Path(r"C:\Program Files\Google\Chrome\Application\chrome.exe"),
-]
 PATH_TAG = re.compile(r"<path\b[^>]*>")
 DROP_ATTRS = re.compile(r'\s(?:stroke-dasharray|stroke-dashoffset|clip-path)="[^"]*"')
 D_ATTR = re.compile(r'\sd="[^"]*"')
 
 
 def main() -> None:
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     ap = argparse.ArgumentParser()
     ap.add_argument("--port", type=int, default=8765)
     ap.add_argument("--svg", default=str(ROOT / "map.svg"))
@@ -62,21 +60,19 @@ def main() -> None:
         print("Пунктира с clip-path нет — файл уже обработан.")
         return
 
-    edge = next((p for p in EDGE_CANDIDATES if p.exists()), None)
-    if not edge:
-        sys.exit("Не найден Edge/Chrome")
     url = f"http://localhost:{args.port}/tools/trim-sector-dashes.html"
-    with tempfile.TemporaryDirectory() as tmp:
-        res = subprocess.run([
-            str(edge), "--headless=new", "--disable-gpu", f"--user-data-dir={Path(tmp) / 'profile'}",
-            "--virtual-time-budget=120000", "--dump-dom", url,
-        ], capture_output=True, timeout=600)
-        shutil.rmtree(Path(tmp) / "profile", ignore_errors=True)
-    dom = res.stdout.decode("utf-8", errors="replace")
-    m = re.search(r'<pre id="out">(.*?)</pre>', dom, re.S)
-    if not m or not m.group(1).strip():
-        sys.exit("Страница не вернула результат — сервер запущен? (python -m http.server 8765)")
-    data = json.loads(html.unescape(m.group(1)))
+    with launch(offline=True) as proc:
+        ws = cdp.WS(proc.page_url, timeout=600)
+        navigation = ws.call('Page.navigate', {'url': url})
+        if navigation.get('errorText'):
+            raise RuntimeError(navigation['errorText'])
+        deadline = time.monotonic() + 600
+        while cdp.evaluate(ws, 'document.title === "done"') is not True:
+            if time.monotonic() >= deadline:
+                sys.exit("Страница не вернула результат. Проверь локальный сервер на указанном порту.")
+            time.sleep(0.1)
+        result = cdp.evaluate(ws, 'document.getElementById("out").textContent')
+    data = json.loads(result)
     if not data.get("ok"):
         sys.exit("Ошибка на странице:\n" + data.get("error", "?"))
     plans = data["plans"]
