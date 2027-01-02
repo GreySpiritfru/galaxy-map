@@ -213,7 +213,7 @@
     },
     "bezdna-stations": {
       "articleId": "own/bezdna",
-      "title": "Станции",
+      "title": "Станции Кольца Авалона",
       "selector": {
         "type": "sibling-range",
         "from": "stations",
@@ -223,11 +223,11 @@
     },
     "bezdna-survival": {
       "articleId": "own/bezdna",
-      "title": "Условия выживания",
+      "title": "Условия выживания и правила погружения",
       "selector": {
         "type": "sibling-range",
         "from": "survival",
-        "to": "survival-5"
+        "to": "survival-8"
       },
       "order": 40
     },
@@ -319,7 +319,77 @@
         "from": "places",
         "to": "places-3"
       },
+      "order": 60
+    },
+    "kartograf-about": {
+      "articleId": "own/kartograf",
+      "title": "О корпорации",
+      "selector": {
+        "type": "sibling-range",
+        "from": "about",
+        "to": "about-2"
+      },
+      "order": 5
+    },
+    "bezdna-askalhorn": {
+      "articleId": "own/bezdna",
+      "title": "Аскалхорн и текущее состояние",
+      "selector": {
+        "type": "sibling-range",
+        "from": "askalhorn",
+        "to": "askalhorn-2"
+      },
+      "order": 60
+    },
+    "pustynya-nature": {
+      "articleId": "own/pustynya",
+      "title": "Природа",
+      "selector": {
+        "type": "sibling-range",
+        "from": "nature",
+        "to": "nature-1"
+      },
       "order": 10
+    },
+    "pustynya-worms": {
+      "articleId": "own/pustynya",
+      "title": "Песчаные черви",
+      "selector": {
+        "type": "sibling-range",
+        "from": "worms",
+        "to": "worms-1"
+      },
+      "order": 20
+    },
+    "pustynya-people": {
+      "articleId": "own/pustynya",
+      "title": "Население",
+      "selector": {
+        "type": "sibling-range",
+        "from": "people",
+        "to": "people-2"
+      },
+      "order": 30
+    },
+    "pustynya-cities": {
+      "articleId": "own/pustynya",
+      "title": "Передвижные города",
+      "selector": {
+        "type": "sibling-range",
+        "from": "cities",
+        "to": "cities-2"
+      },
+      "order": 40
+    },
+    "pustynya-lab": {
+      "articleId": "own/pustynya",
+      "title": "Лаборатория",
+      "selector": {
+        "type": "sibling-range",
+        "from": "lab",
+        "to": "lab-1"
+      },
+      "order": 50
     }
   }
 }

@@ -12,7 +12,7 @@
   },
   "https://greyspiritfru.github.io/galaxy-map/articles/own/bezdna": {
    "file": "articles/own/bezdna.json",
-   "hash": "90bc45807706dfc3",
+   "hash": "a0f03d3d6171e532",
    "images": [
     "articles/img/266793c9fba7a2e9.webp",
     "articles/img/9a00be100abcac56.webp",
@@ -20,7 +20,7 @@
    ],
    "own": true,
    "title": "Бездна",
-   "updated": "2026-11-12"
+   "updated": "2027-01-02"
   },
   "https://greyspiritfru.github.io/galaxy-map/articles/own/character-eyrin-houp": {
    "file": "articles/own/character-eyrin-houp.json",
@@ -113,7 +113,7 @@
   },
   "https://greyspiritfru.github.io/galaxy-map/articles/own/gux71": {
    "file": "articles/own/gux71.json",
-   "hash": "883b1b1f91693629",
+   "hash": "afc002efc56e78ac",
    "images": [
     "articles/img/3000a42e5ce4daba.webp",
     "articles/img/3523285f57ea744f.webp",
@@ -123,19 +123,19 @@
    ],
    "own": true,
    "title": "Гигаструктура G-UX71",
-   "updated": "2026-11-12"
+   "updated": "2027-01-02"
   },
   "https://greyspiritfru.github.io/galaxy-map/articles/own/kartograf": {
    "file": "articles/own/kartograf.json",
-   "hash": "6313fdf1d9298a00",
+   "hash": "56567521901fa0cf",
    "images": [],
    "own": true,
    "title": "Корпорация «Картограф»",
-   "updated": "2026-11-12"
+   "updated": "2027-01-02"
   },
   "https://greyspiritfru.github.io/galaxy-map/articles/own/pustynya": {
    "file": "articles/own/pustynya.json",
-   "hash": "f68da52bb1df93c4",
+   "hash": "e31a5317a34bfb8f",
    "images": [
     "articles/img/2f64325f83991516.webp",
     "articles/img/3f843b2cc4c40ea8.webp",
@@ -143,7 +143,7 @@
    ],
    "own": true,
    "title": "Пустынная планета",
-   "updated": "2026-11-12"
+   "updated": "2027-01-02"
   },
   "https://greyspiritfru.github.io/galaxy-map/articles/own/wiki-2f0fde8c838fbc96": {
    "file": "articles/own/wiki-2f0fde8c838fbc96.json",

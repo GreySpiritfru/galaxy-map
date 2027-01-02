@@ -261,7 +261,70 @@
       "to": "own/pustynya",
       "moduleId": "pustynya-places",
       "mode": "embed",
+      "order": 60
+    },
+    {
+      "id": "r-korporatsiya-kartograf-kartograf-about",
+      "type": "material",
+      "from": "korporatsiya-kartograf",
+      "to": "own/kartograf",
+      "moduleId": "kartograf-about",
+      "mode": "embed",
+      "order": 5
+    },
+    {
+      "id": "r-story-2-bezdna-askalhorn",
+      "type": "material",
+      "from": "story-2",
+      "to": "own/bezdna",
+      "moduleId": "bezdna-askalhorn",
+      "mode": "embed",
+      "order": 60
+    },
+    {
+      "id": "r-story-pustynya-pustynya-nature",
+      "type": "material",
+      "from": "story-pustynya",
+      "to": "own/pustynya",
+      "moduleId": "pustynya-nature",
+      "mode": "embed",
       "order": 10
+    },
+    {
+      "id": "r-story-pustynya-pustynya-worms",
+      "type": "material",
+      "from": "story-pustynya",
+      "to": "own/pustynya",
+      "moduleId": "pustynya-worms",
+      "mode": "embed",
+      "order": 20
+    },
+    {
+      "id": "r-story-pustynya-pustynya-people",
+      "type": "material",
+      "from": "story-pustynya",
+      "to": "own/pustynya",
+      "moduleId": "pustynya-people",
+      "mode": "embed",
+      "order": 30
+    },
+    {
+      "id": "r-story-pustynya-pustynya-cities",
+      "type": "material",
+      "from": "story-pustynya",
+      "to": "own/pustynya",
+      "moduleId": "pustynya-cities",
+      "mode": "embed",
+      "order": 40
+    },
+    {
+      "id": "r-story-pustynya-pustynya-lab",
+      "type": "material",
+      "from": "story-pustynya",
+      "to": "own/pustynya",
+      "moduleId": "pustynya-lab",
+      "mode": "embed",
+      "order": 50
     }
   ]
 }
